@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ak-intercept
+  namespace: identity
+spec:
+  externalIPs:
+  - 203.0.113.10
+  ports:
+  - name: https
+    port: 443
+    protocol: TCP
+    targetPort: 9000
+  selector:
+    app.kubernetes.io/component: server
+    app.kubernetes.io/instance: authentik
+    app.kubernetes.io/name: authentik
+  type: ClusterIP

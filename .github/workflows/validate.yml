@@ -472,9 +472,10 @@ jobs:
     needs: validate
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04-arm
-    # 스텝 3의 디렉터리당 렌더 한도(60초 + 정리 10초)와 맞춘 값 — 네트워크를 쓰는 디렉터리(오늘은 helm 차트 넷)가 두 쪽
-    # 모두 한도에 걸려도 약 9분 20초라 job이 끝까지 돌아 실패 행이 코멘트에 실린다. helm 디렉터리가 늘면 두 한도를 함께 본다
-    timeout-minutes: 15
+    # 스텝 3의 디렉터리당 렌더 한도(60초 + 정리 10초)와 맞춘 값 — 네트워크를 쓰는 helm 디렉터리가 PR 쪽 · main 쪽 모두
+    # 한도에 걸려도 (PR 쪽 수 + main 쪽 수) × 70초 + 여유 ≥ 3분 안에 끝나야 한다(그래야 job이 끝까지 돌아 렌더 실패 행이
+    # 코멘트에 실린다). T080 뒤 7 + 7 = 16분 20초 · SP-1 끝 예상 9 + 9 = 21분. helm 디렉터리를 더하는 PR이 이 값을 다시 계산한다
+    timeout-minutes: 25
     permissions:
       contents: read
     defaults:

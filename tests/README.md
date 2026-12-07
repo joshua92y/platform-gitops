@@ -12,7 +12,7 @@ required check `validate`가 부르는 검사 본체와 그 자기검사(무엇�
 | 2 | 경로 lint — `bash tests/validate.base.sh --only-author`(검사 6만) | PR만 | **main의 스크립트** — 러너가 가져온 `origin/main`의 끝에 있는 `tests/validate.sh`를 `git show`로 꺼낸 사본(`pull_request.base.sha`가 아니다 — PR이 말하는 base는 확인에만 쓴다: base ref가 `main`이 아니거나 base 커밋이 main의 이력 위에 없으면 실패). diff 기준도 `origin/main`의 끝이다. PR 쪽 코드가 한 줄도 돌기 전에, 러너에 원래 있는 git · bash · coreutils만으로 돈다 |
 | 2b | 자기검사 대상 판정 | PR · push | 워크플로 파일 안의 인라인 스크립트(git · bash만 · PR 쪽 코드를 실행하기 전). main push는 항상 돌리고, PR은 `origin/main`의 끝과 head의 merge-base ↔ head에서 `tests/` 또는 `.github/` 아래가 바뀐 경우에만 돌린다(출력 `selftest=run|skip` — 숫자로 읽히지 않는 낱말이다. 식에서 없는 출력은 0으로 읽히므로 `0`·`1`을 쓰면 출력이 없을 때 자기검사가 조용히 꺼진다). 판정에 실패하면(merge-base를 못 구함 · 둘 이상) 돌리는 쪽으로 넘어진다 |
 | 3 | 도구 설치 — kustomize v5.8.1 · yq v4.53.6 · gitleaks 8.30.1 · kubeconform v0.8.0 · helm v4.3.0(linux arm64) | PR · push | 워크플로 파일 안의 인라인 스크립트(저장소의 스크립트를 부르지 않는다). 받은 파일마다 sha256 대조, 설치 뒤 버전 대조 — 어긋나면 실패 |
-| 4 | 전체 검사 — `bash tests/validate.sh`(검사 0–14) | PR · push | PR 쪽 스크립트. PR 이벤트에서는 `PR_AUTHOR`·`PR_AUTHOR_ID`·`PR_SENDER`·`PR_SENDER_ID`·`VALIDATE_HEAD_SHA`를 넘기고, 기준 커밋 `VALIDATE_BASE_SHA`는 본문이 `origin/main`의 끝에서 정한다(스텝 2와 같은 기준 — 검사 6이 한 번 더 돈다 · 무해). push에서는 작성자와 발신자가 모두 비어 검사 6은 대상 없음이다 — push 이벤트에도 `sender`는 있지만 넘기지 않는다(작성자 없이 발신자만 가면 검사 6이 입력이 어긋났다고 보고 FAIL한다) |
+| 4 | 전체 검사 — `bash tests/validate.sh`(검사 0–15) | PR · push | PR 쪽 스크립트. PR 이벤트에서는 `PR_AUTHOR`·`PR_AUTHOR_ID`·`PR_SENDER`·`PR_SENDER_ID`·`VALIDATE_HEAD_SHA`를 넘기고, 기준 커밋 `VALIDATE_BASE_SHA`는 본문이 `origin/main`의 끝에서 정한다(스텝 2와 같은 기준 — 검사 6이 한 번 더 돈다 · 무해). push에서는 작성자와 발신자가 모두 비어 검사 6은 대상 없음이다 — push 이벤트에도 `sender`는 있지만 넘기지 않는다(작성자 없이 발신자만 가면 검사 6이 입력이 어긋났다고 보고 FAIL한다) |
 | 5 | 자기검사 — `bash tests/validate.tests.sh` | **main push는 항상 · PR은 2b가 고른 경우만** | PR 쪽 스크립트. 러너가 넣는 `CI=true`로 부분 실행을 거부하고 도구 누락(helm 포함)을 실패로 본다. 4 **뒤에** 둔다 — 자기검사가 픽스처 아래 `charts/`에 풀어 둔 차트를 4의 검사 8(gitleaks 파일 스캔)이 훑지 않게. (T075 보정 2026-11-18) 케이스가 약 300개로 늘어 job `validate`의 `timeout-minutes`를 15에서 30으로 올렸다(GP-1 리뷰 G1A-6 — 첫 CI에서 시간 초과로 한 바퀴를 버리지 않게 · 실측이 쌓이면 다시 줄인다) |
 | 6 | gitleaks 액션 — 커밋 히스토리 스캔 | PR · push | 액션(SHA 고정 — 액션이 자기 gitleaks를 받아 쓴다) |
 
@@ -44,7 +44,7 @@ required check `validate`가 부르는 검사 본체와 그 자기검사(무엇�
     - main 쪽 기준은 **실행 시점의** `origin/main` 끝이다. PR 브랜치가 뒤처져 있으면 PR 쪽(merge ref)에 main의 새 변경이 없어 그 변경이 diff에 거꾸로 섞여 보인다 — ruleset이 브랜치를 main 최신으로 요구하므로(strict) 머지 직전에는 같다.
     - 렌더는 `kustomize build`이지 Argo CD가 실제로 적용한 결과가 아니다 — Application이 source를 덮어쓰지 않는다는 검사 7.4(`spec.source`의 kustomize · helm · directory 설정 · multi-source · hydrator 금지)가 둘을 같게 만든다. 클러스터의 라이브 상태와의 차이(수동 변경 · drift)는 보이지 않는다.
     - 포크 PR에는 코멘트가 없다(job 요약만).
-    - helm 차트를 쓰는 컴포넌트는 렌더에 네트워크가 필요하다(차트 저장소). 렌더 한도는 디렉터리마다 60초(+ 정리 10초)이고 job 한도는 15분이다 — helm 디렉터리 넷이 두 쪽 모두 한도에 걸려도 약 9분 20초라 job이 끝까지 돌고, 내려받기가 실패한 디렉터리는 렌더 실패 행으로 코멘트에 실린다. **차트 저장소 장애가 그보다 길게 job을 붙잡아 job 한도를 넘기거나 `render-diff`가 다른 까닭으로 실패하면 코멘트가 갱신되지 않고 이전 커밋의 코멘트가 남는다** — 코멘트 머리의 PR head SHA를 본다. helm 디렉터리가 늘면 두 한도를 함께 본다(워크플로의 `render-diff` `timeout-minutes` 주석).
+    - helm 차트를 쓰는 컴포넌트는 렌더에 네트워크가 필요하다(차트 저장소). 렌더 한도는 디렉터리마다 60초(+ 정리 10초)이고 job 한도는 25분이다 — 네트워크를 쓰는 helm 디렉터리가 PR 쪽 · main 쪽 모두 한도에 걸려도 (PR 쪽 수 + main 쪽 수) × 70초 + 여유 ≥ 3분 안에 끝나도록 정한 값이라(T080 뒤 7 + 7 = 16분 20초 · SP-1 끝 예상 9 + 9 = 21분) job이 끝까지 돌고, 내려받기가 실패한 디렉터리는 렌더 실패 행으로 코멘트에 실린다. **차트 저장소 장애가 그보다 길게 job을 붙잡아 job 한도를 넘기거나 `render-diff`가 다른 까닭으로 실패하면 코멘트가 갱신되지 않고 이전 커밋의 코멘트가 남는다** — 코멘트 머리의 PR head SHA를 본다. helm 디렉터리를 더하는 PR이 이 한도를 다시 계산한다(워크플로의 `render-diff` `timeout-minutes` 주석).
     - **kustomization 디렉터리도 directory source 경로도 아닌 파일의 변경은 보이지 않는다** — `bootstrap/root-app.yaml` · `tests/` · `.github/` · 문서 등(그런 파일만 바꾼 PR은 "렌더 변경 없음"이다 — Application의 `source.path`를 바꿔 대상 경로가 달라지는 경우만 그 경로가 표에 나온다). 그 변경은 PR의 파일 diff로 본다.
     - **비결정 렌더는 감지하지 않는다** — 차트가 렌더마다 난수 · 시각 · 새 인증서를 넣으면 파일이 그대로여도 그 디렉터리가 바뀐 것으로 나온다(오늘의 차트 넷은 결정적이다).
     - Secret 값은 어디에도 싣지 않으므로 값의 **내용**이 어떻게 바뀌었는지는 보이지 않는다(바뀌었다는 사실만). directory source는 `*.yaml` · `*.yml` · `*.json`만 본다(`.jsonnet`은 평가하지 않는다).
@@ -89,7 +89,7 @@ required check `validate`가 부르는 검사 본체와 그 자기검사(무엇�
 | 파일 | 역할 |
 |---|---|
 | `validate.sh` | 검사 본체. 검사 순서·코드는 파일 머리 주석(tasks.md T033 문면 순서). sync-wave·네임스페이스·정책 세트·포트 각주·ClusterSecretStore 표 · 차트 저장소 허용 목록(`HELM_CHART_TABLE`) · 권한 경계 기준선(`RBAC_*`) · images 항목의 허용 키(`IMG_ENTRY_KEYS`) · 앱 렌더 검사의 pod 표와 딸린 표 · 금지 env · AppProject 허용 · 금지 목록 · 앱 Application 꼴(`APP_*` — T075)은 이 파일 안의 단일 사본이 유일한 정본 사본이다 |
-| `validate.tests.sh` | 자기검사. `fixtures/<case>/`마다 `validate.sh --root`를 돌려 기대 exit·메시지를 단언한다. 검사 6의 SHA 경로(merge-base ↔ HEAD · 교차 이력 · 이름 변경 · hunk 모양 · 제자리 교체 · submodule · textconv · git 밖 `--root`)와 도구 없는 PATH 케이스는 `tests/.tmp/`에 임시 git 저장소·심 디렉터리를 만들고 시작·종료 때 지운다(`.gitignore` 대상 — `--root`가 저장소 안이어야 해서 저장소 안에 둔다). T075의 앱 렌더 · 7.1 · 7.5 · 13.7 케이스(부정 픽스처 이름 = 설계 D9 표의 이름)도 `tests/.tmp/<케이스>`에 positive의 부분 사본 + 변이(JSON6902 패치 하나 · `yq -i` · 파일 하나)로 만든다(아래 「검사 3.9 · 13.7 · 14」). 승인 관문 `classify`의 자기 시험(`classify-*`)은 워크플로의 `run:` 글자를 yq로 꺼내 `tests/.tmp/classify`의 임시 git 저장소에서 돌린다 |
+| `validate.tests.sh` | 자기검사. `fixtures/<case>/`마다 `validate.sh --root`를 돌려 기대 exit·메시지를 단언한다. 검사 6의 SHA 경로(merge-base ↔ HEAD · 교차 이력 · 이름 변경 · hunk 모양 · 제자리 교체 · submodule · textconv · git 밖 `--root`)와 도구 없는 PATH 케이스는 `tests/.tmp/`에 임시 git 저장소·심 디렉터리를 만들고 시작·종료 때 지운다(`.gitignore` 대상 — `--root`가 저장소 안이어야 해서 저장소 안에 둔다). T075의 앱 렌더 · 7.1 · 7.5 · 13.7 케이스(부정 픽스처 이름 = 설계 D9 표의 이름)도 `tests/.tmp/<케이스>`에 positive의 부분 사본 + 변이(JSON6902 패치 하나 · `yq -i` · 파일 하나)로 만든다(아래 「검사 3.9 · 13.7 · 14」). 승인 관문 `classify`의 자기 시험(`classify-*`)은 워크플로의 `run:` 글자를 yq로 꺼내 `tests/.tmp/classify`의 임시 git 저장소에서 돌린다. (T080) 검사 15.0 받기의 함수 하네스(`ak-tgz-*`)는 `validate.sh`의 함수를 글자 그대로 떼어 `tests/.tmp/ak-tgz-driver.sh`로 만들고 가짜 `curl`(`tests/.tmp/ak-tgz-bin/`)로 돌린다 |
 | `fixtures/positive/` | 계약을 만족하는 최소 완전 트리(exit 0) — 새 검사를 추가하면 이 트리도 통과해야 한다. (T075) `clusters/oci-k3s/apps`는 Application 파일마다 하나(파일 24개 · 이름 = 파일 이름 — 14.0) · `apps/identity-admin/base`는 모노레포 `apps/identity-admin/deploy/base` 9파일의 바이트 사본(pod 표 정확 일치 — 3.9 · 14.1–14.4)이고 overlays dev · prod는 꼴만 맞는 저엔트로피 자리 값(dev `0`… · prod `1`… · prod `ACCESS_AUD_ADMIN` `2`… — 14.4 dev ≠ prod)을 JSON6902로 넣는다 · `clusters/oci-k3s/projects`(AppProject dev · prod — 13.7 통과 갈래) |
 | `fixtures/<code>/` | 검사 항목별 부정 픽스처(각 항목이 실제로 FAIL 코드를 내는 최소 예시). 비밀처럼 보이는 값은 넣지 않는다(gitleaks 실패 케이스는 "대상 0개"로 만든다) |
 | `fixtures/author/*.diff` | 검사 6(봇 작성자 경로 lint) 입력 |
@@ -113,12 +113,18 @@ PR_AUTHOR='<login>' PR_AUTHOR_ID=<id> PR_SENDER='<login>' PR_SENDER_ID=<id> VALI
 `validate.tests.sh`의 `run_case` 첫 인자다(검사 코드가 아니다 — 예: `app-source-`·`rel-scoped-`·`pol-webhook-src-`·`author-`). 바꾼 검사에
 걸리는 케이스와 `positive`를 함께 고르면 된다.
 
-필요 도구: `yq`(mikefarah v4) · `kustomize` · `kubeconform` · `gitleaks` (+ `helm`은 helmCharts가 있는 kustomization에만 — 자기검사의 `fixtures/pol-port`·`fixtures/rel-scoped/{typo-key,typo-parent,cloudflared,env-vars}`는 helm과 **네트워크**(차트 pull)가 필요하다. 풀린 차트는 픽스처 아래 `charts/`에 남고 `.gitignore` 대상이다. 검사 12의 `helm-src-{repo,version,legacy,block}`은 helm도 네트워크도 쓰지 않고(걸린 kustomization은 렌더하지 않는다), 임시 트리 케이스 `helm-src-argocd-*`·`helm-src-root-no-argocd`·`helm-src-chartsdir`은 helm만 쓴다 — 로컬 차트를 인플레이트 캐시 자리에 미리 둔다. 검사 13의 `rbac-*`는 kustomize만 쓴다 — helm도 네트워크도 쓰지 않는다). CI(`validate.yml` — 「CI 배선 상태」)는 helm을 포함한 다섯 도구를 sha256 핀으로 설치하고, PR 이벤트에서 `PR_AUTHOR`·`PR_AUTHOR_ID`·`PR_SENDER`·`PR_SENDER_ID`·`VALIDATE_BASE_SHA`·`VALIDATE_HEAD_SHA`를 넘긴다. 자기검사를 `CI=true`(또는 `VALIDATE_TESTS_REQUIRE_TOOLS=1`)로 돌리면 helm도 도구 게이트에 들어간다 — 없으면 케이스를 돌리기 전에 exit 1이다(로컬에서 두 스위치 없이 돌리면 helm 케이스만 "도구 없음" 단언으로 바뀐다). kubeconform 스키마 캐시는 `${TMPDIR:-/tmp}/kubeconform-cache`(`VALIDATE_KUBECONFORM_CACHE`로 변경 — CI는 `$RUNNER_TEMP/kubeconform-cache`) — 저장소 밖 임시 경로이며 저장소에 파일을 남기지 않는다. 검사 1의 CRD 스키마는 **저장소 렌더에 나온 `CustomResourceDefinition`에서 파생한 스키마가 1순위**이고 렌더에 없는 kind만 datreeio 카탈로그로 폴백한다(T053 · 계약 §validate.yml 1 · 2026-10-13 개정 — 스키마 출처가 라이브에 적용되는 차트 버전과 항상 같다). 파생 파일(`<group>/<kind 소문자>_<version>.json` — datreeio 카탈로그와 같은 배치)은 `${TMPDIR:-/tmp}/validate-crd-schemas.*`(mktemp · 저장소 밖 · 실행 뒤 EXIT trap으로 삭제)에 둔다 — 바꾸는 환경변수는 없다.
+필요 도구: `yq`(mikefarah v4) · `kustomize` · `kubeconform` · `gitleaks` (+ `helm`은 helmCharts가 있는 kustomization에만 — 자기검사의 `fixtures/pol-port`·`fixtures/rel-scoped/{typo-key,typo-parent,cloudflared,env-vars}`는 helm과 **네트워크**(차트 pull)가 필요하다. 풀린 차트는 픽스처 아래 `charts/`에 남고 `.gitignore` 대상이다. 검사 12의 `helm-src-{repo,version,legacy,block}`은 helm도 네트워크도 쓰지 않고(걸린 kustomization은 렌더하지 않는다), 임시 트리 케이스 `helm-src-argocd-*`·`helm-src-root-no-argocd`·`helm-src-chartsdir`은 helm만 쓴다 — 로컬 차트를 인플레이트 캐시 자리에 미리 둔다. 검사 13의 `rbac-*`는 kustomize만 쓴다 — helm도 네트워크도 쓰지 않는다. (T080) 검사 15의 `ak-*` 사례는 kustomize만 쓰는 렌더 사본이고, helm 사례 다섯
+`ak-helm-guard` · `ak-chart-pin` · `ak-chart-pin-nover`(변이 사례 — `ak-chart-pin` 트리) · `helm-src-authentik-allow` · `pol-port-authentik`은 helm과 **네트워크**(차트 pull —
+픽스처 아래 `charts/`에 풀어 두면 pull은 건너뛴다)가 필요하며, 그중 렌더가 되고 기록값 행이 있는 셋(`ak-chart-pin` · `helm-src-authentik-allow` · `pol-port-authentik`)은
+검사 15.0이 `curl`로 `https://charts.goauthentik.io/index.yaml`과 그 판의 tgz(오늘 `github.com` → `release-assets.githubusercontent.com` 리다이렉트)를 받는다
+(`ak-chart-pin-nover`는 기록값 행이 없어 받기 전에 FAIL) — `curl`은 머리의 도구 줄에 싣지 않고 15.0이 그때 찾는다). 15.0 받기의 함수 하네스 `ak-tgz-*`는 helm ·
+kustomize · 네트워크를 쓰지 않는다 — `validate.sh`의 함수를 글자 그대로 떼어 `tests/.tmp/ak-tgz-bin/curl`(가짜 — 시나리오의 index · tgz 파일을 돌려준다)로 부른다(도구는
+yq · `sha256sum`(없으면 `shasum`)과 기본 셸 도구뿐). CI(`validate.yml` — 「CI 배선 상태」)는 helm을 포함한 다섯 도구를 sha256 핀으로 설치하고, PR 이벤트에서 `PR_AUTHOR`·`PR_AUTHOR_ID`·`PR_SENDER`·`PR_SENDER_ID`·`VALIDATE_BASE_SHA`·`VALIDATE_HEAD_SHA`를 넘긴다. 자기검사를 `CI=true`(또는 `VALIDATE_TESTS_REQUIRE_TOOLS=1`)로 돌리면 helm도 도구 게이트에 들어간다 — 없으면 케이스를 돌리기 전에 exit 1이다(로컬에서 두 스위치 없이 돌리면 helm 케이스만 "도구 없음" 단언으로 바뀐다). kubeconform 스키마 캐시는 `${TMPDIR:-/tmp}/kubeconform-cache`(`VALIDATE_KUBECONFORM_CACHE`로 변경 — CI는 `$RUNNER_TEMP/kubeconform-cache`) — 저장소 밖 임시 경로이며 저장소에 파일을 남기지 않는다. 검사 1의 CRD 스키마는 **저장소 렌더에 나온 `CustomResourceDefinition`에서 파생한 스키마가 1순위**이고 렌더에 없는 kind만 datreeio 카탈로그로 폴백한다(T053 · 계약 §validate.yml 1 · 2026-10-13 개정 — 스키마 출처가 라이브에 적용되는 차트 버전과 항상 같다). 파생 파일(`<group>/<kind 소문자>_<version>.json` — datreeio 카탈로그와 같은 배치)은 `${TMPDIR:-/tmp}/validate-crd-schemas.*`(mktemp · 저장소 밖 · 실행 뒤 EXIT trap으로 삭제)에 둔다 — 바꾸는 환경변수는 없다.
 
 ## 규칙
 
-- `validate.sh`는 `--root` 트리(와 명시적으로 넘긴 diff 파일) 밖을 읽거나 쓰지 않고(예외: 저장소 밖 임시 경로 둘 — kubeconform 스키마 캐시 · 검사 1의 CRD 파생 스키마 디렉터리 `${TMPDIR:-/tmp}/validate-crd-schemas.*`(실행 뒤 삭제)), 스크립트가 직접 임시 파일을 만들지 않으며(파이프·변수만 — 단, CRD 파생 스키마 파일은 그 임시 디렉터리에만 쓰고, 검사 1의 kustomize `--enable-helm` 인플레이트가 `<kustomization>/charts/` 아래에 차트를 풀어 둔다. 빌드 산출물이며 `.gitignore` 대상이다), 자격·비밀을 요구하지 않는다.
-- 검사를 추가·변경하면: 부정 픽스처 1개 + `validate.tests.sh` 단언 + `fixtures/positive/` 통과를 함께 갱신한다. **예외(T075)**: 검사 3.9 · 7.1 · 7.5 · 11.6 · 11.7 · 13.7 · 14.x(와 검사 1 「네트워크 없는 렌더」의 심 케이스)의 부정 사례는 커밋하는 픽스처 디렉터리 대신 `validate.tests.sh`가 `tests/.tmp/<케이스>`에 만든다(positive의 앱 부분 사본 · 빈 트리 + 변이 하나 — 결함이 변이 한두 줄이라 디렉터리 100개를 커밋하지 않는다). 케이스 이름 = 설계 D9 표의 부정 픽스처 이름 · 리뷰 재현 이름이고, 단언 규칙(고유 `+[FAIL]` · `-[PASS] <코드>` · 다른 새 코드의 `-[FAIL]` — `AP_ALL`)은 위와 같다.
+- `validate.sh`는 `--root` 트리(와 명시적으로 넘긴 diff 파일) 밖을 읽거나 쓰지 않고(예외: 저장소 밖 임시 경로 셋 — kubeconform 스키마 캐시 · 검사 1의 CRD 파생 스키마 디렉터리 `${TMPDIR:-/tmp}/validate-crd-schemas.*`(실행 뒤 삭제) · (T080) 검사 15.0의 차트 tgz 대조 디렉터리 `${TMPDIR:-/tmp}/validate-ak-chart.*`(대조 뒤 곧바로 · EXIT trap으로 삭제)), 스크립트가 직접 임시 파일을 만들지 않으며(파이프·변수만 — 단, CRD 파생 스키마 파일과 15.0의 `index.yaml` · tgz는 그 임시 디렉터리에만 쓰고, 검사 1의 kustomize `--enable-helm` 인플레이트가 `<kustomization>/charts/` 아래에 차트를 풀어 둔다. 빌드 산출물이며 `.gitignore` 대상이다), 자격·비밀을 요구하지 않는다.
+- 검사를 추가·변경하면: 부정 픽스처 1개 + `validate.tests.sh` 단언 + `fixtures/positive/` 통과를 함께 갱신한다. **예외(T075)**: 검사 3.9 · 7.1 · 7.5 · 11.6 · 11.7 · 13.7 · 14.x(와 검사 1 「네트워크 없는 렌더」의 심 케이스)의 부정 사례는 커밋하는 픽스처 디렉터리 대신 `validate.tests.sh`가 `tests/.tmp/<케이스>`에 만든다(positive의 앱 부분 사본 · 빈 트리 + 변이 하나 — 결함이 변이 한두 줄이라 디렉터리 100개를 커밋하지 않는다). 케이스 이름 = 설계 D9 표의 부정 픽스처 이름 · 리뷰 재현 이름이고, 단언 규칙(고유 `+[FAIL]` · `-[PASS] <코드>` · 다른 새 코드의 `-[FAIL]` — `AP_ALL`)은 위와 같다. (T080) 검사 15.0의 받기 판정(URL · 응답 갈래)도 픽스처 디렉터리 대신 함수 하네스(`ak-tgz-*` — `tests/.tmp/ak-tgz/<케이스>`의 시나리오 파일 + 가짜 `curl`)로 본다.
 - **부분 트리 픽스처의 exit 1은 판정 근거가 아니다.** 부정 픽스처는 대개 최소 트리라 무관한 검사(5.1 POL-ns · 5.2 POL-set 등)도 FAIL해 결함이
   없어도 exit 1이다. 근거는 그 하위 검사에 **고유한** `+[FAIL] <코드> — …` 단언과, 그 그룹의 PASS 줄이 없다는 `-[PASS] <코드>` 음성 단언이다
   (검사 7.4·10의 픽스처는 모두 이 음성 단언을 건다 — 2026-09-28 검증 V-A7). 분기 하나를 지웠을 때 어떤 픽스처가 깨지는지로 단언의 고유성을 확인한다.
@@ -566,3 +572,60 @@ PR_AUTHOR='<login>' PR_AUTHOR_ID=<id> PR_SENDER='<login>' PR_SENDER_ID=<id> VALI
     admin 등가다(D7).
   - Application 문서가 `clusters/oci-k3s/apps` 밖(플랫폼 렌더 등)에 있는 경우 — 14.0 끝(project dev/prod 이름)은 그 디렉터리의 파일만 본다. `platform/**`의 렌더가
     Application을 만드는 길은 「남는 관문 밖」(admin 등가 — D7)이다.
+- 검사 15(`AK` — T080 · 계약 §validate.yml 4 「(T080 보정 2026-12-03) platform/authentik 렌더(검사 15 AK)」 ⓪–⑬ — 검사 번호 · 이름 · FAIL 조건의 정본은 설계
+  `design/t080-design.md` D5-2와 그 계약 줄이다. `validate.sh`의 `AK_*` 상수가 계약 줄의 유일한 코드 사본이고, 판 키 기록값 셋 `AK_CHART_PINS` · `AK_CHART_SECRET_KEYS` ·
+  `AK_IMAGE_PINS`(`<판>=<값>` — 판 올림 PR이 **같은 대입 문자열 안에 공백으로** 새 판 행을 더한다)만 계약 밖이다)가 **보는 것** — Authentik 차트는 기본값이 PSA restricted ·
+  최소 권한 · 비밀 분리와 어긋나고 `values.schema.json`이 없어 하위 키 오타가 조용히 무시되므로 values가 아니라 **렌더**(`platform/authentik`의 kustomize 렌더 하나)를 본다.
+  판정 재료는 렌더를 yq로 한 번 풀어 낸 노드 행(노드마다 부모 경로 · 키 · 종류 · 값 JSON)이고 판정은 셸이 경로로 찾아 한다(값은 JSON 글자로 비교 — 문자열 `"1"` ↔ 수 `1` ·
+  불리언 ↔ 문자열이 갈린다):
+  - 15.0 `AK-render` — fail-closed(렌더 없음 · Deployment `authentik-server` · `authentik-worker`가 이름마다 정확히 하나가 아님 · yq 추출 실패 · 단계 표식 값 이상 ·
+    저장소 루트에서 디렉터리 · Deployment 없음) · kustomization의 `helmCharts` `authentik` 항목이 있으면 그 판의 차트 tgz sha256 = `AK_CHART_PINS`. tgz는 그 repo의
+    `index.yaml`에서 그 판 항목(정확히 하나)의 `urls[0]`을 읽어(상대 URL은 repo URL 기준 — 절대 경로 참조는 repo의 스킴 · 호스트) `https://`일 때만 받는다. 받는 명령은
+    고정 인자 `curl -q -fsSL --proto =https --proto-redir =https --max-time 60 --max-filesize <상한>`(index · tgz 따로 1 MiB — 받은 뒤 크기도 본다)이고, 저장소 밖
+    임시 디렉터리에 받아 대조 뒤 곧바로 지운다(helm 캐시를 쓰지 않는다). 받기 실패 · 판 행 없음 · 다름 = FAIL — 줄에는 URL까지만(`urls[0]` 값 — 상대면 푼 값 · 리다이렉트
+    전 · 제어 문자는 `?` — 응답 본문 · curl 진단은 싣지 않고 종료 코드만). 12.1이 막은 repo에서는 받지 않는다(렌더가 없어 15.0이 먼저 FAIL).
+  - 15.1 `AK-svc` — 렌더의 **모든** Service의 노출 필드(type ClusterIP · 빈 값만 · `externalIPs` · `loadBalancerIP` · `loadBalancerSourceRanges` · `externalTrafficPolicy` ·
+    `nodePort` 0) · Service `authentik-server` 정확히 하나의 포트 = {`http` 9000→9000, `https` 443→9443}(이름 · port · targetPort).
+  - 15.2 `AK-sa` · 15.3 `AK-psa` — SA · RBAC 0 · `automountServiceAccountToken: false`(줄 없음 = FAIL) · securityContext 4항목(파드 · 모든 컨테이너 — init 포함) ·
+    `privileged` · `capabilities.add` · host 이름공간 · `hostPort` 0 · 컨테이너 꼴(주 컨테이너 하나 · init 0 · `command` 없음 — `command: []`도 있음 · `args` = [`server`] /
+    [`worker`] · `lifecycle` 없음) · 프로브 셋의 처리기 = `AK_PROBES`(시간 값은 보지 않는다 — startupProbe 임계를 바꾸는 것은 계약 변경이 아니다).
+  - 15.4 `AK-secret` — 차트 Secret 키 = 그 판 기록 행(판 = Deployment 라벨 `helm.sh/chart` — 두 Deployment의 판이 다르면 15.5가 잡으므로 server 라벨을 쓴다) · 금지 낱말 ·
+    `stringData` 0 · 비밀 낱말 env = secretKeyRef만(`optional` ≠ true) · 참조 Secret = 렌더 ES target(`authentik` 아님) · 짝 = `AK_ENV_REFS` · 필수 둘 한 번씩 ·
+    `envFrom` = [secretRef `authentik`] · ConfigMap 키 금지 낱말 0 · bootstrap 단계(`worker-only` = Secret `authentik-bootstrap` 참조 · `AUTHENTIK_BOOTSTRAP_*`는
+    worker에만 — 정확히 EMAIL · PASSWORD · TOKEN / `none` = 0) · ES 내용 = `AK_ES_DATA`(`spec.target` 키 = {`creationPolicy`, `name`} · `Owner` · `dataFrom` 0 —
+    `dataFrom: []`은 0으로 본다 · `data[]` 순서 · 개수 · 항목 키 · remoteRef 키 · 값).
+  - 15.5 `AK-image` · 15.6 `AK-env` · 15.7 `AK-node` · 15.8 `AK-reload` · 15.9 `AK-bp` · 15.12 `AK-res` · 15.13 `AK-vol` — image(판 = 라벨 = kustomization version ·
+    digest = `AK_IMAGE_PINS`) · env(SSLMODE `verify-full` · SSLROOTCERT `/etc/pg/ca.crt` · DISCOVER `false` 정확히 한 번 · `CONN_OPTIONS` 0 · `/etc/pg` ← `pg-main-ca`
+    readOnly · 이름 집합) · nodeSelector · Deployment 어노테이션 · configMap 볼륨의 ConfigMap · replicas · requests · limits(문자열 정확 일치 · CPU limit 0) ·
+    볼륨 · 마운트 = `AK_MOUNTS`(subPath 0).
+  - 15.10 `AK-objects` — 객체 (group, kind, ns, 이름) = `AK_OBJECTS`(단계 표식별 — Ingress는 `g2`일 때만 · ES `authentik-bootstrap`은 `worker-only`일 때만) ·
+    모든 객체 ns `identity` · 그 밖 0 · Ingress 꼴(spec 키 = {`ingressClassName`, `rules`} · class · host · 경로 `/` Prefix 하나 · 백엔드 포트 **이름** `http` ·
+    어노테이션 키 정확히 둘).
+  - 15.11 `AK-consumer` — **저장소의 모든 렌더**(부분 트리 포함 — 15.0의 대상 없음과 따로 돈다)에서 store `vault-platform` ExternalSecret의 키: 빈 마디 · `.` · `..`
+    마디 0(위치 무관) · path.Clean으로 정규화한 키 `platform/authentik`(· 아래) = `platform/authentik` 렌더에만 · `platform/db/authentik/owner` =
+    {`platform/cnpg-databases`, `platform/authentik`} 렌더에만 · 그 경로를 `dataFrom`(`extract` · path가 없거나 그 접두인 `find`)으로 잡기 0. 15.11 줄의 주어는 렌더
+    출처 이름 `<디렉터리> (rendered) ExternalSecret/<ns>/<name>`이다.
+  - 대상 없음: 부분 트리(픽스처)에서 `platform/authentik`이 없거나 그 렌더에 Deployment가 0개면 15.0–15.10 · 15.12 · 15.13은 「대상 없음」 PASS 줄에 담고 15.11만 돈다
+    (기존 픽스처는 모두 이 갈래다 — `positive`의 `platform/authentik`은 ES만 · 15.11 허용 자리). 그룹 PASS 줄은 15.x FAIL이 하나도 없을 때만 찍는다.
+  - 픽스처: 전용 트리 `fixtures/ak-render/<사례>/platform/authentik/`(G1 렌더의 Secret · Service · Deployment 둘 = `chart-render.yaml` + D4-2 · D4-3 그대로 + 사례별 변이
+    하나 — helm 0 · 네트워크 0 · 차트 Secret 해시 어노테이션 두 곳은 저엔트로피 표식) · helm 사례 넷(`ak-helm-guard` · `ak-chart-pin` · `helm-src/authentik-allow` ·
+    `pol-port-authentik`) + 변이 사례 `ak-chart-pin-nover`(`ak-chart-pin` 트리). **모든 사례가 단계 표식을 명시한 `validate.sh` 사본**(`tests/.tmp/validate.ak-<조합>.sh`
+    — 조합 여섯 + 변이 조합 둘)으로 돌아 실제 `validate.sh`의 표식
+    (PR-B `g2` · PR-D `none`)이 사례 기대에 닿지 않는다(설계 C-9). 사례 표 · 조항 · 사본 열의 정본은 설계 D5-4(113사례)다. 설계 D5-5의 변이 검사에서 살아남은
+    자리마다 사례를 더했다 — FAIL 줄을 하나씩 지운 사본에서 사례 18(`validate.tests.sh` 줄 끝 주석 「(변이)」 · 사본 조합 `bad` · `pinsnover` 포함), FAIL 줄 하나를
+    나눠 쓰는 하위 판정(정확 키 집합 · 값 대조)만 끈 사본에서 사례 10(「(하위 변이)」 — 15.3 httpGet 키 · port 이름 · 15.4 `envFrom` 항목 키 · `binaryData` · `dataFrom` ·
+    `remoteRef` 키 · 15.10 경로 값 · 15.11 `.` 마디 · 15.12 requests · limits 키). 저장소 루트 실행에서 찾은 15.11 결함(같은 렌더에 다른 store의 ES — 라이브
+    `platform/cnpg-databases`의 `vault-data`)의 회귀 사례 `ak-consumer-other-store`(「(회귀)」)도 더했다 — 렌더 사례 모두 142. 15.0의 URL · 응답 판정(`https://`만 ·
+    제어 문자 — 끝 줄바꿈 · NUL 포함 · 상대 URL 풀이 · 판 항목 정확히 하나 · `urls[0]` 꼴 · 받기 종료 코드 · 받은 뒤 크기 · sha256 · 고정 인자 · 임시 디렉터리 정리)과
+    kustomization `helmCharts` `authentik` 항목 수는 함수 하네스 `ak-tgz-*` 18사례가 네트워크 없이 본다(위 「필요 도구」). 사례를 두지 않은 FAIL 자리는 방어 갈래다 —
+    환경 실패(mktemp · sha256 도구 · sha256 계산) · 설정 오류(`AK_PROBES` 빈 칸 · 모르는 처리기 · 기록값 꼴) · 12.1 · 12.2가 렌더 전에 막는 꼴(허용 목록 밖 repo ·
+    version 없음) · 루트 모드 전용 fail-closed(디렉터리 · Deployment 없음) · kustomize가 만들지 않는 렌더(같은 객체 둘) · yq 추출 실패(`helmCharts` · 노드 행 · 15.11) ·
+    15.11 판독 불가 키(이스케이프 · 문자열 아님 — 3.1 키 꼴이 같은 키를 FAIL한다) · `urls[0]` base64 판독 실패(yq가 만든 base64는 늘 풀린다), 그리고 kustomization
+    version ≠ 라벨(helm 렌더는 라벨을 version에서 만든다 — kustomize 라벨 변환기로만 어긋난다). 다른 판정이 먼저 막는 하위 판정 넷(15.4 ⑧ `data[]` 항목 키 —
+    3.0 · kubeconform strict · 15.5 init 컨테이너 image — 15.3 · 15.9 같은 ns — 15.10 · 15.10 백엔드 키 — API 서버 · 이름 판정)도 등가 변이라 사례를 두지 않는다.
+- 검사 15가 **보지 않는 것**:
+  - 값(차트 Secret 키를 늘리지 않는 `authentik.*` 값 변경 — 예: `log_level`) · 프로브 시간 값 · env 값(정확 값 셋 밖) — PR 리뷰 몫(설계 D5-2 (r2)).
+  - 옛 `serviceAccount` 별칭(파드 `serviceAccount: <이름>`) — 15.2는 `serviceAccountName`만 본다. 효과는 없다: API 서버가 그 값을 `serviceAccountName`으로 옮기고 없는
+    SA를 거부하며 SA 객체는 15.10이 막는다(설계 D5-2 (r3) — 기록만).
+  - 라이브 상태(PSA 입장 · 실제 이미지 · ESO가 만든 Secret) — 라이브 대조는 모노레포 하네스 `identity` 계열. 15.0의 tgz 대조는 index가 가리키는 tgz가 기록값과 같은지를 보며
+    서명(attestation)은 보지 않는다(운영자 `gh attestation verify` — `platform/authentik/README.md` §0 · §6).
