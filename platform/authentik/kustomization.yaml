@@ -1,6 +1,170 @@
-# platform/authentik/ — Authentik
-# sync-wave: 계약 gitops-repo.md §sync-wave 단일 표 참조(wave 번호는 표에만 기재 — 중복 금지).
-# 빈 뼈대(T003) — 실제 매니페스트는 T031+에서 작성한다.
+# platform/authentik/ — Authentik 2026.11.0(차트 authentik 2026.11.0) · server + worker · 외부 PG(CNPG `authentik` · verify-full) · K8s 통합 끔 (T080)
+#
+# 정본 계약(모노레포 specs/003-platform-foundation/):
+#   - contracts/gitops-repo.md §sync-wave 단일 표(wave 번호는 그 표에만 — 여기 다시 적지 않는다) · §Application 규약(플랫폼 표준 syncPolicy ·
+#     워크로드 강화: helm 컴포넌트는 values에 securityContext 4항목 명시) · §이미지(태그에 @sha256 병기) · §ExternalSecret 규약(store vault-platform ·
+#     platform/ 접두 — validate 3.3) · §validate.yml 4 「(T047) 차트 저장소 허용 목록」 authentik 행 · 「(T080) platform/authentik 렌더」(검사 15 AK)
+#   - network-policy.md(ns identity = PSA restricted · ingress 9000 ← traefik · jt-dev · jt-prod / egress data 5432 · 외부 443 / kube-api 없음 · SMTP 없음)
+#   - identity-admin-api.md §호스트(:9000 = Service 포트 — 차트 기본 80을 바꾼다) · hostnames-and-access.md :25–26 · :45(auth. 공개 경로 · Access auth-admin)
+#   - data-model.md §8(kv platform/authentik = secret_key · bootstrap_password · bootstrap_token — bootstrap 둘은 G2 전 정리까지 / kv platform/db/authentik/owner)
+#   설계: 모노레포 specs/003-platform-foundation/design/t080-design.md(D4 · D5 · C-1–C-28).
+#
+# 단계: G1 = 이 파일 + externalsecrets.yaml + configmaps-blueprints.yaml(Ingress 없음 — 공개 경로 0) → bootstrap 정리(G2 전 — README §8) →
+#   G2 = ingress.yaml(라이브 Traefik ≥ 3.7.18 판정 · 정리 끝 뒤 · README §4).
+#   검사 15 AK의 단계 표식(계약 「(T080)」 줄이 정본 · tests/validate.sh가 사본): AK_INGRESS_PHASE = g1(Ingress 0) → g2(정확히 1 — G2 PR이 바꾼다) ·
+#   AK_BOOTSTRAP_PHASE = worker-only(→ G2 전 bootstrap 정리 PR이 none). 표식은 계약 줄을 먼저 고친 뒤 바꾼다.
+#
+# ⚠ 머지 = 배포다(automated). 머지 전에 운영자가 kv platform/authentik를 시드한다(README §0 P1 — 모노레포 블록 R · W). 시드 전에 머지하면 wave "0" ES가
+#   SecretSyncedError → 그 sync가 Failed → 같은 리비전으로는 다시 시작하지 않는다(platform/dragonfly/README.md §1 증상표 첫 행과 같은 꼴).
+# ⚠ 차트 함정(렌더 실측 2026-12-03 — 설계 D4-6):
+#   - 최상위 키(image · nodeSelector · env · volumes · replicas · strategy · containerSecurityContext · 프로브 셋 …)는 차트 가드가 렌더를 실패시킨다
+#     (templates/deprectations.yaml — Argo에서는 ComparisonError). 반드시 global.* · server.* · worker.* 아래에 쓴다.
+#   - values.schema.json이 없다 — 하위 키 오타는 조용히 무시되고 렌더는 성공한다. 방어는 렌더 검사 15 AK(README §2). 그래서 차트 기본과 같은 값
+#     (server.replicas · worker.replicas 1 · server.containerPorts.http 9000)도 명시한다 — 검사가 렌더 값을 계약 값과 대조한다.
+#   - server의 automountServiceAccountToken은 server.serviceAccountName이 있을 때만 렌더된다(templates/server/deployment.yaml:46–51).
+#   - authentik.* 는 통째로 차트 Secret `authentik`의 env(AUTHENTIK_<K>__<SK>)가 된다 — 비밀 값을 여기 두지 않는다(secret_key · postgresql.password는 비운다 =
+#     차트 Secret에서 빠진다). 비밀은 이름이 다른 ES Secret에서 global.env/worker.env의 secretKeyRef로만(envFrom을 더하지 않는다 — 검사 15.4).
+#   - Service 포트는 차트 기본 80이다 — servicePortHttp 9000을 지우지 않는다(JWKS · revoke · forward-auth가 :9000을 쓴다 · VD-T080-1).
+#   - 차트 캐시: kustomize는 차트를 charts/authentik-<판>/에 둔다 — 판을 올리면 캐시 미스라 곧바로 새로 받는다. 가려지는 것은 같은 판 문자열의
+#     재푸시뿐이고 그때만 repo-server 재시작(또는 그 charts/ 제거)이 필요하다(platform/cnpg README §2 단계 5 · platform/external-secrets README §2 단계 5와
+#     같은 결론 — repo-server 쪽은 라이브 미확인). 대조 수단 = 아래 tgz sha256(검사 15.0이 받은 tgz를 tests/validate.sh의 기록값과 대조한다).
+#   - 차트가 고정으로 두는 것(바꾸지 않는다): enableServiceLinks true · podAntiAffinity soft(replicas 1이라 무해) · strategy 줄 없음(K8s 기본 RollingUpdate —
+#     롤아웃 동안 파드 하나가 더 뜬다: 노드 A 일시 +약 0.5–1 GiB · VD-T080-mem).
+#
+# 이 디렉터리가 만들지 "않는" 것: Namespace · PSA 라벨 · NetworkPolicy(→ platform/policies/) · CNPG Database · DatabaseRole · 그 비밀번호 ES(→ platform/cnpg-databases/) ·
+#   CA 미러 pg-main-ca(→ platform/kafka-topics/) · 블루프린트 내용(→ T081 — 아래 자리표시 CM 셋과 같은 이름) · Vault 값(운영자 시드) · Redis/Dragonfly 연결(2025.10부터 불필요).
+#
+# 되돌리기(README §5): Application prune:false — revert 머지는 객체를 지우지 않는다. 공개 진입점 먼저(G2: kubectl -n identity delete ingress authentik) →
+#   Deployment 둘 → ES 셋(Secret이 GC된다) → CM 셋 · 차트 Secret · Service. DB `authentik`은 retain(platform/cnpg-databases) — 다시 설치하면 같은 secret_key를 쓴다.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources: []
+
+# ⚠ 전역 `namespace:` 변환기 · `commonLabels`를 두지 않는다(vault · reloader · cnpg-databases 선례) — 순수 매니페스트는 각자 metadata.namespace를 적는다.
+resources:
+  - externalsecrets.yaml          # 리소스 wave "0" — ExternalSecret 3(db owner · secret_key · bootstrap) — 시드 전 머지 금지(README §0)
+  - configmaps-blueprints.yaml    # 리소스 wave "0" — 빈 자리표시 ConfigMap 3(ak-bp-core · ak-bp-providers · ak-bp-events — T081이 같은 이름으로 채운다)
+
+helmCharts:
+  - name: authentik
+    repo: https://charts.goauthentik.io       # HTTPS helm repo — `oci://` 접두 금지
+    version: 2026.11.0                        # appVersion 2026.11.0. 대조용 실측(값 고정 아님): tgz sha256
+                                              #   7717d892931d6fa94026e5b175efdfed37c502a5edacd9854d503eb0326ef360 (2026-12-04 · index.yaml = 받은 tgz)
+                                              #   = tests/validate.sh 기록값(검사 15.0) — 판 올림 PR이 이 주석을 바꾸고 기록값에 새 판 행을 더한다
+    releaseName: authentik                    # 필수 — fullname = `authentik` → Service/Deployment `authentik-server` · `authentik-worker` · 차트 Secret `authentik`
+    namespace: identity
+    includeCRDs: false                        # 이 차트에는 CRD가 없다(명시만)
+    valuesInline:
+      global:
+        image:
+          repository: ghcr.io/goauthentik/server
+          tag: "2026.11.0"                    # = 차트 version(판 올림 때 함께 바꾼다 — 15 AK가 본다)
+          digest: sha256:2621c13c611ef730d1c8bbc807bd4d7e2e786738347352f1c9cc05dcbd005398   # 멀티아치 인덱스 digest(arm64 포함) — 렌더 = repo:tag@digest
+        deploymentAnnotations:
+          argocd.argoproj.io/sync-wave: "1"   # 리소스 수준 wave — ES(wave "0")가 SecretSynced(Healthy)여야 Deployment를 적용한다
+          reloader.stakater.com/auto: "true"  # T046 — ES Secret · pg-main-ca · 차트 Secret · blueprint CM 변경 → 롤아웃
+        nodeSelector:
+          role: platform                      # ⚠ 최상위 `nodeSelector:`는 차트 가드가 렌더를 실패시킨다(deprectations.yaml) — global 아래에만
+        securityContext:                      # 파드 수준(mergeOverwrite 기본) — 컨테이너 수준은 server/worker.containerSecurityContext
+          runAsNonRoot: true
+          runAsUser: 1000                     # 이미지 USER 1000
+          runAsGroup: 1000
+          seccompProfile:
+            type: RuntimeDefault
+        env:                                  # server · worker 공통(env가 차트 Secret envFrom보다 우선한다)
+          - name: AUTHENTIK_POSTGRESQL__SSLMODE
+            value: verify-full                # ⚠ 기본값: 문서 verify-ca · 코드(default.yml) disable — 어느 쪽이든 명시가 아니면 verify-full이 아니다
+          - name: AUTHENTIK_POSTGRESQL__SSLROOTCERT
+            value: /etc/pg/ca.crt             # CONN_OPTIONS(2026.5 폐기)는 쓰지 않는다
+          - name: AUTHENTIK_POSTGRESQL__PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: authentik-db-owner      # ES(kv platform/db/authentik/owner) — 차트 Secret `authentik`과 다른 이름
+                key: password
+          - name: AUTHENTIK_SECRET_KEY
+            valueFrom:
+              secretKeyRef:
+                name: authentik-secret-key    # ES(kv platform/authentik secret_key) — 첫 설치 뒤 바꾸지 않는다
+                key: secret_key
+          - name: AUTHENTIK_OUTPOSTS__DISCOVER
+            value: "false"                    # K8s 통합 자동 발견 끔(C1)
+          - name: AUTHENTIK_WEB__BASE_URL
+            value: https://auth.joshuatech.dev
+          - name: AUTHENTIK_DISABLE_STARTUP_ANALYTICS
+            value: "true"
+        volumes:
+          - name: pg-ca
+            secret:
+              secretName: pg-main-ca          # T056 미러(ca.crt만 — 소유 platform/kafka-topics)
+        volumeMounts:
+          - name: pg-ca
+            mountPath: /etc/pg
+            readOnly: true
+      authentik:                              # → 차트 Secret `authentik`(비밀 아닌 설정만 · secret_key · password는 비운다 = 차트 Secret에서 빠진다)
+        error_reporting:
+          enabled: false
+        postgresql:
+          host: pg-main-rw.data.svc           # 서버 인증서 SAN과 같은 이름(verify-full)
+          name: authentik
+          user: authentik_owner               # DatabaseRole 이름 = 정본(platform/cnpg-databases)
+          port: 5432
+      blueprints:
+        configMaps:                           # worker만 /blueprints/mounted/cm-<이름>으로 마운트 · optional 없음 → CM이 없으면 FailedMount
+          - ak-bp-core
+          - ak-bp-providers
+          - ak-bp-events
+      postgresql:
+        enabled: false
+      serviceAccount:
+        create: false                         # 하위 차트 authentik-remote-cluster(SA · Role · RoleBinding · ClusterRole · CRB) 렌더 0
+      server:
+        replicas: 1                           # 차트 기본과 같다 — 과제 문면 「replicas 1」 · 검사 15.12가 렌더 값을 본다(명시 = 오타 방어)
+        serviceAccountName: default           # ⚠ 이 키가 있어야 아래 automount가 렌더된다(server/deployment.yaml:46–51)
+        automountServiceAccountToken: false
+        containerPorts:
+          http: 9000                          # 차트 기본값 — validate 5.4b(HELM_PORT_KEYS)가 대조하도록 명시
+        service:
+          servicePortHttp: 9000               # 차트 기본 80 → 계약 9000(iaa:17 · VD-T080-1)
+        ingress:
+          enabled: false                      # Ingress는 G2의 ingress.yaml 순수 매니페스트
+        containerSecurityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            cpu: 100m
+            memory: 512Mi
+          limits:
+            memory: 1Gi                       # CPU limit 없음(저장소 관례)
+      worker:
+        replicas: 1                           # 차트 기본과 같다 — 검사 15.12
+        automountServiceAccountToken: false
+        env:                                  # bootstrap = worker 몫(문서 · Q5 a) — G1 전용 · G2 전 정리 PR이 이 셋을 지운다(Q4′ — README §8)
+          - name: AUTHENTIK_BOOTSTRAP_EMAIL
+            value: contact@joshuatech.dev
+          - name: AUTHENTIK_BOOTSTRAP_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: authentik-bootstrap
+                key: bootstrap_password
+          - name: AUTHENTIK_BOOTSTRAP_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: authentik-bootstrap
+                key: bootstrap_token
+        containerSecurityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            cpu: 100m
+            memory: 512Mi
+          limits:
+            memory: 1536Mi

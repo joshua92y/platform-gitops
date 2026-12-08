@@ -1,0 +1,127 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - externalsecrets.yaml
+  - configmaps-blueprints.yaml
+helmCharts:
+  - name: authentik
+    repo: https://charts.goauthentik.io
+    version: 2026.8.7
+    releaseName: authentik
+    namespace: identity
+    includeCRDs: false
+    valuesInline:
+      global:
+        image:
+          repository: ghcr.io/goauthentik/server
+          tag: "2026.8.7"
+          digest: sha256:1675a017c46ba7f4f15333aeafeeb64538c581673bcbcd36af872cdf7de4e7f7
+        deploymentAnnotations:
+          argocd.argoproj.io/sync-wave: "1"
+          reloader.stakater.com/auto: "true"
+        nodeSelector:
+          role: platform
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+          seccompProfile:
+            type: RuntimeDefault
+        env:
+          - name: AUTHENTIK_POSTGRESQL__SSLMODE
+            value: verify-full
+          - name: AUTHENTIK_POSTGRESQL__SSLROOTCERT
+            value: /etc/pg/ca.crt
+          - name: AUTHENTIK_POSTGRESQL__PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: authentik-db-owner
+                key: password
+          - name: AUTHENTIK_SECRET_KEY
+            valueFrom:
+              secretKeyRef:
+                name: authentik-secret-key
+                key: secret_key
+          - name: AUTHENTIK_OUTPOSTS__DISCOVER
+            value: "false"
+          - name: AUTHENTIK_WEB__BASE_URL
+            value: https://auth.joshuatech.dev
+          - name: AUTHENTIK_DISABLE_STARTUP_ANALYTICS
+            value: "true"
+        volumes:
+          - name: pg-ca
+            secret:
+              secretName: pg-main-ca
+        volumeMounts:
+          - name: pg-ca
+            mountPath: /etc/pg
+            readOnly: true
+      authentik:
+        error_reporting:
+          enabled: false
+        postgresql:
+          host: pg-main-rw.data.svc
+          name: authentik
+          user: authentik_owner
+          port: 5432
+      blueprints:
+        configMaps:
+          - ak-bp-core
+          - ak-bp-providers
+          - ak-bp-events
+      postgresql:
+        enabled: false
+      serviceAccount:
+        create: false
+      server:
+        replicas: 1
+        serviceAccountName: default
+        automountServiceAccountToken: false
+        containerPorts:
+          http: 8000
+        service:
+          servicePortHttp: 9000
+        ingress:
+          enabled: false
+        containerSecurityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            cpu: 100m
+            memory: 512Mi
+          limits:
+            memory: 1Gi
+      worker:
+        replicas: 1
+        automountServiceAccountToken: false
+        env:
+          - name: AUTHENTIK_BOOTSTRAP_EMAIL
+            value: contact@joshuatech.dev
+          - name: AUTHENTIK_BOOTSTRAP_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: authentik-bootstrap
+                key: bootstrap_password
+          - name: AUTHENTIK_BOOTSTRAP_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: authentik-bootstrap
+                key: bootstrap_token
+        containerSecurityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            cpu: 100m
+            memory: 512Mi
+          limits:
+            memory: 1536Mi
