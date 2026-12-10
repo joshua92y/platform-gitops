@@ -22,7 +22,7 @@
 # upstream NetworkPolicy 5장도 제거한다(리뷰 반영): install.yaml이 동봉하는 argocd NP는 `argocd-server-network-policy`가 `ingress: [{}]`(전 출발지),
 #   controller·repo-server·notifications NP가 `namespaceSelector: {}`(전 ns → metrics)라 계약 매트릭스보다 넓다. NetworkPolicy는 합집합이라
 #   T041 `platform/policies`(default-deny + allow-dns + allow-same-namespace + allow-kube-api + 매트릭스 행)로는 좁힐 수 없고 유일한 수정 지점이 여기다.
-#   계약 대조(network-policy.md): argocd가 필요로 하는 행 — allow-same-namespace 7 ns에 argocd(35행) · allow-kube-api 10 ns에 argocd(36행) ·
+#   계약 대조(network-policy.md): argocd가 필요로 하는 행 — allow-same-namespace 7 ns에 argocd(35행) · allow-kube-api 11 ns에 argocd(36행) ·
 #   kube-system(traefik) → argocd 8080(77행) · monitoring → argocd 8082·8083·8084(89행) · argocd → 외부 443 github/quay/auth(112행) — 전부 있음.
 #   T041 default-deny 적용 전까지 argocd ns는 NetworkPolicy 없음(다른 ns와 같은 과도기).
 #

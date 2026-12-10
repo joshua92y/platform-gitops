@@ -132,13 +132,14 @@ fail_case() {
 run_case() {
   selected "$1" || return 0
   local name=$1 root=$2 want=$3; shift 3
-  local -a envs=() args=() asserts=()
+  local -a envs=() args=() asserts=() cwd_args=()
   local script=$VALIDATE
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --env) envs+=("$2"); shift 2 ;;
       --arg) args+=("$2"); shift 2 ;;
       --script) script=$2; shift 2 ;;
+      --cwd) cwd_args=(-C "$2"); shift 2 ;;
       *) asserts+=("$1"); shift ;;
     esac
   done
@@ -148,7 +149,7 @@ run_case() {
   out=$(env -u GITHUB_EVENT_NAME -u VALIDATE_REQUIRE_AUTHOR -u PR_AUTHOR -u PR_AUTHOR_ID -u PR_SENDER -u PR_SENDER_ID \
         -u CHANGED_FILES -u CHANGED_DIFF \
         -u VALIDATE_BASE_SHA -u VALIDATE_HEAD_SHA -u VALIDATE_ONLY_AUTHOR -u VALIDATE_BOT_AUTHORS -u VALIDATE_BOT_IDS \
-        "${envs[@]}" bash "$script" --root "$root" "${args[@]}" 2>&1) || rc=$?
+        "${cwd_args[@]}" "${envs[@]}" bash "$script" --root "$root" "${args[@]}" 2>&1) || rc=$?
   N=$((N + 1))
   local problems=()
   if [[ $rc != "$want" ]]; then ok=0; problems+=("exit $rc ≠ 기대 $want"); fi
@@ -2626,6 +2627,36 @@ if any_selected "${AKT_CASES[@]}"; then
 else
   skip_cases "${AKT_CASES[@]}"
 fi
+
+# T082 D5-4 — 렌더 및 저장소 전체 검사, 차트 받은 바이트의 검증.
+# ⑮는 Deployment가 없는 부분 트리에서도 ES target과 operator 바인딩의 소유 객체를 식별한다.
+fga_test_xr_local_duplicate() {
+  local root=$1 manifest clone
+  case $2 in
+    es) manifest=$(fga_test_es openfga-preshared "$fga_test_safe_data") || return 1 ;;
+    rb) manifest='apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: openfga-operator, namespace: identity}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: openfga-operator}
+subjects: [{kind: ServiceAccount, name: openfga-operator, namespace: identity}]' ;;
+  esac
+  clone=$(printf '%s\n' "$manifest" | yq '.metadata.namespace = "fixture"') || return 1
+  fga_test_resource_dir "$root/platform/openfga" "$manifest
+---
+$clone"
+}
+
+fga_suite() {
+  # 핀 표를 바꾸는 사례와 일반 사례는 같은 원본을 검사한다.
+  local original=$VALIDATE VALIDATE="$TMP/validate.fga.sh"
+  # D5-4 기대 집합 넓힘(같은 변이를 보는 계약 조항)은 사례 표의 기대 번호에 적는다(리뷰 cases F10).
+  mkdir -p "$TMP"
+  cp -- "$original" "$VALIDATE"
+  source "$FIX/fga-render/cases.sh"
+  fga_custom xr-local-es-ns '15' k empty fga_test_xr_local_duplicate es
+  fga_custom xr-local-rb-ns '15' k empty fga_test_xr_local_duplicate rb
+}
+fga_suite
 
 # --- 작성자(봇) 경로 lint: positive 트리 + diff 입력 ---------------------------------
 run_case author-bot-ok "$FIX/positive" 0 \
