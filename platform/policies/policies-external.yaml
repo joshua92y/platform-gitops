@@ -22,7 +22,7 @@
 #     `vault` → `169.254.169.254` 80 행 = `allow-imds` ·
 #     "노드 A private IP → `vault` 8200" 행과 "노드 A private IP 및 노드 A flannel 터널 장치 주소
 #     → `cert-manager`·`external-secrets`·`cnpg-system`" 행 = `allow-apiserver-webhook` ·
-#     "위 10 ns → 노드 A private IP 6443" 행 = `allow-kube-api`.
+#     "위 11 ns → 노드 A private IP 6443" 행 = `allow-kube-api`.
 #
 # 형식(계약 §외부 egress 규칙 형식):
 #   - 광역 ipBlock(0.0.0.0/0) 규칙은 `ports` 필수 + `except` 4개

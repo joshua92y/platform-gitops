@@ -7,8 +7,8 @@
 # 현재 상태(T059가 채웠다 — 2026-10-29): 렌더 **5장**(전부 ns jt-dev) = ConfigMap `assert-config` + ExternalSecret 2(`assert-data-env` ·
 #   `assert-kafka-env` — store `vault-dev` · `dev/` 키만) + Job 2(`data-assert` · `kafka-assert`). 리소스 수준 sync-wave = ConfigMap · ES `"0"` →
 #   Job `"1"`(Application 표의 숫자가 아니다 — 이 Application 안의 적용 순서).
-#   - authz 보류(결정 D4): `job-authz-assert.yaml` · `externalsecret-assert-authz-env.yaml`은 파일로만 있고 kustomization 밖이다 — kv `dev/openfga/*`
-#     미시드 · OpenFGA 뼈대(T082)라 지금 넣으면 ES `SecretSyncedError` · Job 즉시 FAIL → Degraded. T085(US4 E2E)가 resources 두 줄로 다시 넣는다.
+#   - authz 보류(결정 D4): `job-authz-assert.yaml` · `externalsecret-assert-authz-env.yaml`은 kustomization 밖에 있다. OpenFGA 배포(T082) 뒤에도
+#     kv `dev/openfga/*` 미시드 상태에서 적용하면 ES `SecretSyncedError` · Job 즉시 FAIL → Degraded. T085(US4 E2E)가 resources 두 줄로 다시 넣는다.
 #   - ES 분할(결정 D5): 옛 공유 ES `assert-env`(8키 · kv 6경로) → Job별 ES — 자격 격리 + 부분 실패 격리(한 ES의 경로 하나가 없어도 다른 Job은 돈다).
 #   - 재실행 모델 B(결정 D6): hook이 아닌 일반 리소스. `ttlSecondsAfterFinished` 7일 뒤 Job이 사라지면 selfHeal이 다시 만든다(= 주간 재검사) ·
 #     수동 재실행 = 운영자(admin kubeconfig) `kubectl -n jt-dev delete job <이름>` → selfHeal. Job `spec.template`은 immutable이라 Job 스펙을 바꾸는 PR은

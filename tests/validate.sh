@@ -290,6 +290,10 @@
 #                           platform/authentik 렌더에만 · platform/db/authentik/owner = AK_KV_OWNER_DIRS 렌더에만 · dataFrom(extract · find)으로 잡기 0
 #   15.12 AK-res            replicas 1 · requests = {cpu 100m, memory 512Mi} · limits = {memory 1Gi | 1536Mi} · CPU limit 0(문자열 정확 일치)
 #   15.13 AK-vol            볼륨 · 마운트 = AK_MOUNTS(순서 무관 · 정확히 한 번 · subPath · subPathExpr 0 · 볼륨마다 출처 종류 하나)
+# 16 FGA (T082)             platform/openfga 렌더와 차트 tgz · Git이 추적하는 charts/ 캐시 0(16.0), Service · RBAC · 파드 보안 · 비밀 ·
+#                           이미지 · env · 배치 · 어노테이션 · 훅 · 객체 집합 · 리소스 · 볼륨(16.1–12). 모든 렌더의 ExternalSecret ·
+#                           ClusterExternalSecret 소비자와 operator 전용 객체(16.13 · 16.15), identity의 kube API 정책(16.14 — null은
+#                           키 없음과 같고 판독할 수 없는 꼴은 닿는다고 본다)은 부분 트리에서도 확인한다.
 #
 # 입력(환경변수 또는 인자):
 #   --root <dir>            | VALIDATE_ROOT        검사 대상 트리(기본: 저장소 루트). 저장소 밖은 거부
@@ -327,12 +331,12 @@
 #   VALIDATE_KUBECONFORM_CACHE kubeconform 스키마 캐시 디렉터리(기본 ${TMPDIR:-/tmp}/kubeconform-cache — 저장소 밖 임시 경로)
 #   GITHUB_EVENT_NAME=pull_request|pull_request_target | VALIDATE_REQUIRE_AUTHOR=1   PR_AUTHOR 또는 PR_SENDER가 비어 있으면 검사 6 FAIL
 #
-# 원칙: --root 트리(와 명시적으로 넘긴 입력 파일) 밖을 읽거나 쓰지 않는다(예외: 저장소 밖 임시 경로 셋 — kubeconform 스키마 캐시 ·
+# 원칙: --root 트리(와 명시적으로 넘긴 입력 파일) 밖의 임시 경로는 다음 네 가지다 — kubeconform 스키마 캐시 ·
 #       검사 1의 CRD 파생 스키마 디렉터리 ${TMPDIR:-/tmp}/validate-crd-schemas.*(mktemp · EXIT trap으로 삭제 · T053 — 바꾸는 환경변수 없음) ·
-#       (T080) 검사 15.0의 차트 tgz 대조 디렉터리 ${TMPDIR:-/tmp}/validate-ak-chart.*(mktemp · 대조 뒤 곧바로 · EXIT trap으로 삭제)).
-#       스크립트가 직접 임시 파일을 만들지 않는다(파이프·변수만 — 단, CRD 파생 스키마 파일과 15.0의 index.yaml · tgz는 그 임시 디렉터리에만 쓴다) — 또 검사 1의
+#       검사 15.0 · 16.0의 차트 tgz 대조 디렉터리 ${TMPDIR:-/tmp}/validate-ak-chart.* · validate-fga-chart.*(mktemp · 대조 직후 및 EXIT 정리).
+#       CRD 파생 스키마와 차트 대조용 index.yaml · tgz는 각 임시 디렉터리에만 쓴다. 검사 1의
 #       kustomize --enable-helm 인플레이트가 <kustomization>/charts/ 아래에 차트를 풀어 둔다(빌드 산출물 · .gitignore 대상). 자격·비밀을 요구하지 않는다.
-#       네트워크: 검사 1의 helm 차트 pull · kubeconform 스키마 · (T080) 검사 15.0의 authentik 차트 index.yaml · tgz(curl — https만 · helm 캐시를 쓰지 않는다).
+#       네트워크: 검사 1의 helm 차트 pull · kubeconform 스키마 · 검사 15.0과 16.0의 authentik · openfga 차트 index.yaml · tgz(curl · HTTPS 전용).
 #       결과는 [PASS]/[FAIL]/[WARN]/[SKIP] 한 줄씩이며 FAIL이 하나라도 있으면 exit 1(SKIP은 exit에 영향 없음 —
 #       단, 요약에 "불완전"으로 표시).
 # =============================================================================
@@ -439,7 +443,7 @@ POLICY_SETS='
 default-deny ALL13
 allow-dns ALL13
 allow-same-namespace argocd,data,cnpg-system,external-secrets,cert-manager,monitoring,identity
-allow-kube-api argocd,vault,external-secrets,cert-manager,cnpg-system,data,monitoring,system-upgrade,reloader,cloudflared
+allow-kube-api argocd,vault,external-secrets,cert-manager,cnpg-system,data,monitoring,system-upgrade,reloader,cloudflared,identity
 allow-apiserver-webhook cert-manager,external-secrets,cnpg-system,vault EXCLUSIVE
 deny-imds kube-system EXCLUSIVE
 allow-imds vault EXCLUSIVE
@@ -606,6 +610,7 @@ cloudnative-pg https://cloudnative-pg.github.io/charts
 plugin-barman-cloud https://cloudnative-pg.github.io/charts
 strimzi-kafka-operator oci://quay.io/strimzi-helm
 authentik https://charts.goauthentik.io
+openfga https://openfga.github.io/helm-charts
 '
 # 12.4 — Argo CD 설정이 사는 kustomization 디렉터리, 그 렌더의 ConfigMap(ns/이름)과 data 키, 그 값에 있어야 할 낱말.
 #   yq 식(YQ_ARGOCD_CM)이 strenv로 읽으므로 export한다.
@@ -879,6 +884,61 @@ AK_CHART_SECRET_KEYS='2026.8.7=AUTHENTIK_EMAIL__PORT,AUTHENTIK_EMAIL__TIMEOUT,AU
 # 셋째 기록값(계약 밖 · 15.5): AK_IMAGE_PINS = <판>=<이미지 digest>(멀티아치 인덱스 — L7 attestation과 같은 digest). 표식 사본 장치는 이 줄을 건드리지 않지만
 #   판 올림 규칙은 위 둘과 같다(같은 대입 문자열 안에 공백으로 새 판 행 · 옛 판 행은 남긴다 · 둘째 대입 줄 · `+=` 금지 — 뒤 대입이 앞 행을 지운다).
 AK_IMAGE_PINS='2026.8.7=sha256:1675a017c46ba7f4f15333aeafeeb64538c581673bcbcd36af872cdf7de4e7f7 2026.11.0=sha256:2621c13c611ef730d1c8bbc807bd4d7e2e786738347352f1c9cc05dcbd005398'
+
+# 검사 16 FGA. 계약 §validate.yml 4 ⓪–⑮의 코드 사본(설계 D5-2).
+# 마지막 기록값 세 표는 차트/이미지 판 올림 때 새 행을 추가한다(D5-3).
+FGA_DIR='platform/openfga'
+FGA_RELEASE_NS='identity'
+FGA_DEPLOYS='openfga openfga-operator'
+FGA_CONTAINERS='openfga=openfga openfga-operator=operator'
+FGA_ARGS='openfga=run openfga-operator=--leader-elect,--watch-namespace=identity,--metrics-bind-address=0,--backoff-limit=3,--active-deadline-seconds=0,--ttl-seconds-after-finished=300'
+FGA_CPORTS='openfga|grpc|8081 openfga|http|8080 openfga|profiler|3001 openfga|playground|3000 openfga-operator|healthz|8081'
+FGA_PROBES='openfga|readinessProbe|grpc|8081 openfga|livenessProbe|grpc|8081 openfga-operator|livenessProbe|httpGet|/healthz|healthz openfga-operator|readinessProbe|httpGet|/readyz|healthz'
+FGA_SERVICE='openfga'
+FGA_SVC_PORTS='grpc:8081:grpc http:8080:http'
+FGA_SVC_SELECTOR='app.kubernetes.io/name=openfga app.kubernetes.io/instance=openfga'
+FGA_SA='openfga=false openfga-operator=-'                      # <이름>=<automountServiceAccountToken: false | - = 키 없음>
+FGA_ROLE='openfga-operator'
+FGA_ROLE_RULES='apps|deployments|get,list,watch|- apps|deployments/status|patch|openfga batch|jobs|create,get,list,watch|- batch|jobs|delete,patch|openfga-migrate |configmaps|create,get,list,watch|- |configmaps|update|openfga-migration-status coordination.k8s.io|leases|create|- coordination.k8s.io|leases|get,update|openfga-operator-leader |events|create,patch|-'   # <group>|<resource>|<verbs 정렬>|<resourceNames 정렬 · - = 키 없음> — r0 고침 〔VB-3〕(C-27)
+FGA_RB_SUBJECT='ServiceAccount|openfga-operator|identity'
+FGA_ENV='OPENFGA_DATASTORE_ENGINE=postgres OPENFGA_DATASTORE_URI=@ OPENFGA_DATASTORE_MAX_OPEN_CONNS=10 OPENFGA_DATASTORE_MAX_IDLE_CONNS=5 OPENFGA_DATASTORE_METRICS_ENABLED=false OPENFGA_GRPC_ADDR=0.0.0.0:8081 OPENFGA_HTTP_ENABLED=true OPENFGA_HTTP_ADDR=0.0.0.0:8080 OPENFGA_HTTP_CORS_ALLOWED_ORIGINS=* OPENFGA_HTTP_CORS_ALLOWED_HEADERS=* OPENFGA_AUTHN_METHOD=preshared OPENFGA_AUTHN_PRESHARED_KEYS=@ OPENFGA_PLAYGROUND_ENABLED=false OPENFGA_PLAYGROUND_PORT=3000 OPENFGA_LOG_FORMAT=json OPENFGA_LOG_LEVEL=info OPENFGA_LOG_TIMESTAMP_FORMAT=Unix OPENFGA_CHECK_QUERY_CACHE_ENABLED=true OPENFGA_REQUEST_DURATION_DATASTORE_QUERY_COUNT_BUCKETS=50,200 OPENFGA_METRICS_ENABLED=false OPENFGA_METRICS_ADDR=0.0.0.0:2112'   # @ = valueFrom(아래 짝)
+FGA_ENV_REFS='OPENFGA_DATASTORE_URI=openfga-datastore/uri OPENFGA_AUTHN_PRESHARED_KEYS=openfga-preshared/keys'
+FGA_OP_ENV='POD_NAMESPACE=fieldRef:metadata.namespace'
+FGA_ES_DATA='openfga-datastore|openfga-datastore|uri|platform/db/openfga/owner|url openfga-preshared|openfga-preshared|keys|platform/openfga/preshared|key'
+FGA_NODE_SELECTOR='role=platform'
+FGA_DEPLOY_ANNOT='argocd.argoproj.io/sync-wave=1 reloader.stakater.com/auto=true openfga.dev/migration-enabled=true openfga.dev/container-name=openfga openfga.dev/migration-trigger=~^[0-9a-f]{16}$'
+FGA_POD_ANNOT='prometheus.io/scrape prometheus.io/path prometheus.io/port'
+FGA_OBJECTS='/ServiceAccount/identity/openfga /ServiceAccount/identity/openfga-operator rbac.authorization.k8s.io/Role/identity/openfga-operator rbac.authorization.k8s.io/RoleBinding/identity/openfga-operator /Service/-|identity/openfga apps/Deployment/-|identity/openfga apps/Deployment/identity/openfga-operator external-secrets.io/ExternalSecret/identity/openfga-datastore external-secrets.io/ExternalSecret/identity/openfga-preshared'
+FGA_REPLICAS=1
+FGA_RESOURCES='openfga|requests|cpu=50m,memory=128Mi openfga|limits|memory=256Mi openfga-operator|requests|cpu=10m,memory=64Mi openfga-operator|limits|memory=128Mi'
+FGA_MOUNTS='openfga|vol|pg-ca|secret|pg-main-ca openfga|mnt|pg-ca|/etc/pg|ro'
+FGA_IMAGE_REPO='openfga/openfga'
+FGA_OP_IMAGE_REPO='ghcr.io/openfga/openfga-operator'
+export FGA_CHART_NAME='openfga'
+FGA_KV_PATH='platform/openfga'
+FGA_KV_OWNER='platform/db/openfga/owner'
+FGA_KV_OWNER_DIRS='platform/cnpg-databases platform/openfga'
+FGA_KV_ENV_PREFIXES='dev/openfga prod/openfga'
+FGA_KV_ENV_DIRS='apps/*/base apps/*/overlays/* platform/policies/tests'   # r0 고침 〔VA-1〕 — apps/identity-admin/base ES가 dev/openfga/* 를 읽는다 · 펼침은 read -r -a(〔VA-12〕)
+FGA_NP_NAME='allow-kube-api'
+FGA_NP_SELECTOR='app.kubernetes.io/name=openfga-operator app.kubernetes.io/instance=openfga'
+FGA_NP_SPEC_KEYS='egress podSelector policyTypes'                 # r0 고침 〔VB-1〕 — ingress 키 0
+FGA_NP_POLICYTYPES='Egress'
+FGA_NP_RULE_KEYS='ports to'
+FGA_NP_PORTS='TCP/6443'                                           # endPort 0 · cidr = 기존 상수 NODE_A_PRIVATE_CIDR(새 값 0)
+FGA_SPEC_KEYS='replicas selector template'                        # r0 고침 〔VB-12〕 — Deployment spec
+FGA_POD_KEYS='openfga=automountServiceAccountToken,containers,nodeSelector,securityContext,serviceAccountName,volumes openfga-operator=containers,nodeSelector,securityContext,serviceAccountName'
+FGA_CONTAINER_KEYS='openfga=args,env,image,imagePullPolicy,livenessProbe,name,ports,readinessProbe,resources,securityContext,volumeMounts operator=args,env,image,imagePullPolicy,livenessProbe,name,ports,readinessProbe,resources,securityContext'
+FGA_XR_OP_SA='identity/openfga-operator'                          # r0 고침 〔VB-2〕 — ⑮
+FGA_XR_ES_TARGETS='openfga-datastore openfga-preshared'
+FGA_XR_SELECT_LABELS='app.kubernetes.io/part-of=openfga app.kubernetes.io/component=authorization-controller'
+FGA_XR_ANNOT_PREFIX='openfga.dev/'
+FGA_CURL_MAX_TIME=60
+FGA_INDEX_MAX_BYTES=1048576
+FGA_TGZ_MAX_BYTES=1048576
+FGA_CHART_PINS='0.4.3=8399df1a6d1b2df3f41bfc9d6938b50a39a3798fec892a8bb93278f05dd1906b'
+FGA_IMAGE_PINS='v1.23.0=sha256:2a1b4ef95f2f27e6d420f11cf14390b4f537e699de8d18b6a07d8b355e11cf02'
+FGA_OP_IMAGE_PINS='0.1.0=sha256:bb0c5c12c9c70e1c030d7830a492f5dc13d44f6042340b397c7ea589c5b4fd78'
 
 # ExternalSecret 규약 정규식(계약 §validate.yml ExternalSecret 검사)
 RE_KEY='^(platform|dev|prod)/[a-z0-9_./-]+$'
@@ -6287,6 +6347,1107 @@ check_15_authentik() {
 }
 
 # -----------------------------------------------------------------------------
+# 검사 16 FGA — 로컬 렌더는 검사 15의 타입 보존 노드 표를 재사용한다.
+# 교차 렌더 검사(⑬–⑮)는 로컬 Deployment가 없는 부분 트리에서도 실행한다.
+# -----------------------------------------------------------------------------
+FGA_CHECK_NAMES=(render svc rbac psa secret image env nodesel annot hook objects resources volumes kv np xref)
+fga_fail() { # 번호 · 출처와 객체 · 진단(비밀 값이나 노드 주소는 출력하지 않는다)
+  fail "16.$1 FGA-${FGA_CHECK_NAMES[$1]}" "$2: $3"
+}
+fga_subj() { # 문서 번호 → 렌더 출처와 kind/ns/name. namespace 생략은 '-'다.
+  AK_S="$AK_L ${AK_DKIND[$1]}/${AK_DNS[$1]:--}/${AK_DNAME[$1]}"
+}
+fga_keys() { # 쉼표로 구분한 정확 키 집합 · 문서 · 경로
+  local expected=$1
+  shift
+  local -a AK_KS=() AK_A=() AK_E=()
+  ak_get "$@" && [[ $AK_K == map ]] || return 1
+  IFS=, read -r -a AK_E <<< "$expected"
+  ak_keys "$@"; ak_kplain
+  ak_cmp
+}
+fga_value() { # JSON 스칼라(문자열/수/불리언 구별) · 문서 · 경로
+  local expected=$1 tag
+  shift
+  case $expected in
+    '"'* ) tag='!!str' ;;
+    true|false) tag='!!bool' ;;
+    *) tag='!!int' ;;
+  esac
+  ak_get "$@" && [[ $AK_K == scalar && $AK_G == "$tag" && $AK_V == "$expected" ]]
+}
+
+# 16.0 FGA-render — OpenFGA 차트 index와 tgz. 운영 경로와 함수 하네스가 같은 다운로드,
+# 상대 URL 풀이, 형식 · 크기 · 해시 판정을 쓴다(설계 C-18 · D5-1 · D5-3).
+FGA_TMP_DIR=''
+fga_pin_valid() { # <chart|image> <기록값> — chart는 hex만, image는 sha256:까지
+  local LC_ALL=C
+  case $1 in
+    chart) [[ $2 =~ ^[0-9a-f]{64}$ ]] ;;
+    image) [[ $2 =~ ^sha256:[0-9a-f]{64}$ ]] ;;
+    *) return 1 ;;
+  esac
+}
+fga_tmp_cleanup() {
+  if [[ -n ${FGA_TMP_DIR:-} && -d $FGA_TMP_DIR && $FGA_TMP_DIR == */validate-fga-chart.* ]]; then
+    rm -f -- "$FGA_TMP_DIR/index.yaml" "$FGA_TMP_DIR/chart.tgz"
+    rmdir -- "$FGA_TMP_DIR"
+  fi
+  FGA_TMP_DIR=''
+}
+fga_chart_tgz() { # <kustomization 절대 경로> → FGA_CHART_TXT(PASS 줄 조각) · FGA_CHART_VER(그 판 — 16.5가 라벨과 대조한다)
+  local kfile=$1 rk rows n repo ver subj want iurl url disp line nu b64 rc sz got org
+  local -a sha=()
+  rk=$(rel "$kfile"); FGA_CHART_VER=''; FGA_CHART_TXT=''
+  # shellcheck disable=SC2016
+  if ! rows=$(yq -N 'explode(.) | ((.helmCharts | select(kind == "seq")) // []) | .[] | select(kind == "map") | select(((.name // "") | tostring) == strenv(FGA_CHART_NAME)) | [ ((.repo // "") | tostring), ((.version // "") | tostring) ] | join(strenv(YQ_SEP))' "$kfile" 2>/dev/null | tr -d '\r' | sed '/^[[:space:]]*$/d'); then
+    fail "16.0 FGA-render" "$rk: yq 추출 실패(helmCharts) — 차트 tgz를 대조할 수 없다(fail-closed · ⓪)"
+    return 0
+  fi
+  if [[ -z $rows ]]; then FGA_CHART_TXT="chart tgz 대조 0(helmCharts '$FGA_CHART_NAME' 없음 — 렌더 사본)"; return 0; fi
+  n=$(printf '%s\n' "$rows" | wc -l | tr -d '[:space:]')
+  if [[ $n != 1 ]]; then fail "16.0 FGA-render" "$rk helmCharts '$FGA_CHART_NAME': 항목 ${n}개 — 정확히 하나(판을 정할 수 없다 · fail-closed · ⓪)"; return 0; fi
+  repo=${rows%%"$YQ_SEP"*}; ver=${rows#*"$YQ_SEP"}
+  subj="$rk helmCharts '$FGA_CHART_NAME' ${ver:-(version 없음)}"
+  if [[ -z $ver || $ver == *"$YQ_SEP"* ]]; then fail "16.0 FGA-render" "$subj: version을 읽지 못했다 — 판을 정할 수 없다(fail-closed · 12.2와 같은 결함 · ⓪)"; return 0; fi
+  FGA_CHART_VER=$ver
+  if ! ak_row "$FGA_CHART_PINS" "$ver"; then
+    fail "16.0 FGA-render" "$subj: 차트 tgz 기록값 없음 — tests/validate.sh FGA_CHART_PINS에 판 '$ver' 행이 정확히 하나 있어야 한다(판 올림 PR이 같은 대입 문자열 안에 한 줄 더한다 · ⓪)"
+    return 0
+  fi
+  want=$AK_ROW
+  if ! fga_pin_valid chart "$want"; then fail "16.0 FGA-render" "$subj: FGA_CHART_PINS '$ver' 행의 값이 64자리 소문자 hex가 아니다(fail-closed · ⓪)"; return 0; fi
+  if [[ $repo != https://* ]]; then fail "16.0 FGA-render" "$subj: tgz 받기 실패 — repo '$repo'가 https://로 시작하지 않는다(받지 않는다 · ⓪)"; return 0; fi
+  if [[ -z ${TOOL_OK[curl]:-} ]]; then detect_tool curl; fi
+  if ! need_tool "16.0 FGA-render" curl; then fail '16.0 FGA-render' "$subj: curl 없음 — 차트 tgz를 대조할 수 없다(⓪)"; return 0; fi
+  if command -v sha256sum >/dev/null 2>&1; then sha=(sha256sum); elif command -v shasum >/dev/null 2>&1; then sha=(shasum -a 256)
+  else fail "16.0 FGA-render" "$subj: sha256 도구 없음(sha256sum · shasum) — 차트 tgz를 대조할 수 없다(fail-closed · ⓪)"; return 0; fi
+  fga_tmp_cleanup
+  if ! FGA_TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/validate-fga-chart.XXXXXX" 2>/dev/null) || [[ ! -d $FGA_TMP_DIR ]]; then
+    FGA_TMP_DIR=''
+    fail "16.0 FGA-render" "$subj: tgz 받기 실패 — 임시 디렉터리를 만들 수 없다(${TMPDIR:-/tmp}/validate-fga-chart.XXXXXX · ⓪)"
+    return 0
+  fi
+  trap 'fga_tmp_cleanup; crd_schema_cleanup' EXIT
+  iurl="${repo%/}/index.yaml"
+  rc=0
+  curl -q -fsSL --proto =https --proto-redir =https --max-time "$FGA_CURL_MAX_TIME" --max-filesize "$FGA_INDEX_MAX_BYTES" -o "$FGA_TMP_DIR/index.yaml" "$iurl" >/dev/null 2>&1 || rc=$?
+  if [[ $rc != 0 ]]; then fga_tmp_cleanup; fail "16.0 FGA-render" "$subj: tgz 받기 실패 — index.yaml $iurl(curl 종료 코드 $rc · ⓪)"; return 0; fi
+  sz=$(wc -c < "$FGA_TMP_DIR/index.yaml" | tr -d '[:space:]')
+  if [[ ! $sz =~ ^[0-9]+$ || $sz -gt $FGA_INDEX_MAX_BYTES ]]; then fga_tmp_cleanup; fail "16.0 FGA-render" "$subj: tgz 받기 실패 — index.yaml ${sz}바이트 > 상한 $FGA_INDEX_MAX_BYTES(⓪)"; return 0; fi
+  # urls[0]을 base64로 받아 끝 줄바꿈 · NUL도 보존해 제어 문자로 거부한다(15.0과 같은 규칙).
+  # shellcheck disable=SC2016
+  if ! line=$(FGA_V_WANT=$ver yq -N '((.entries | select(kind == "map") | .[strenv(FGA_CHART_NAME)] | select(kind == "seq")) // []) | .[] | select(kind == "map") | select(((.version // "") | tostring) == strenv(FGA_V_WANT)) | [ ((((.urls | select(kind == "seq")) // []) | length) | tostring), ((((.urls | select(kind == "seq")) // [])[0] | select(tag == "!!str") | @base64) // "-") ] | join(strenv(YQ_SEP))' "$FGA_TMP_DIR/index.yaml" 2>/dev/null | tr -d '\r' | sed '/^[[:space:]]*$/d'); then
+    fga_tmp_cleanup; fail "16.0 FGA-render" "$subj: tgz 받기 실패 — index.yaml 판독 실패($iurl · ⓪)"; return 0
+  fi
+  if [[ -z $line ]]; then fga_tmp_cleanup; fail "16.0 FGA-render" "$subj: tgz 받기 실패 — index.yaml($iurl)에 '$FGA_CHART_NAME' $ver 항목 없음(⓪)"; return 0; fi
+  if [[ $line == *$'\n'* ]]; then fga_tmp_cleanup; fail "16.0 FGA-render" "$subj: tgz 받기 실패 — index.yaml($iurl)에 '$FGA_CHART_NAME' $ver 항목 둘 이상(⓪)"; return 0; fi
+  nu=${line%%"$YQ_SEP"*}; b64=${line#*"$YQ_SEP"}
+  if [[ ! $nu =~ ^[1-9][0-9]*$ || -z $b64 || $b64 == - || $b64 == *"$YQ_SEP"* ]]; then fga_tmp_cleanup; fail "16.0 FGA-render" "$subj: tgz 받기 실패 — index.yaml '$FGA_CHART_NAME' $ver 항목의 urls[0]이 문자열이 아니다(urls ${nu}개 · ⓪)"; return 0; fi
+  if ! url=$(printf '%s' "$b64" | base64 -d 2>/dev/null | LC_ALL=C tr '\000' '\001' && printf x); then fga_tmp_cleanup; fail "16.0 FGA-render" "$subj: tgz 받기 실패 — urls[0] 판독 실패(⓪)"; return 0; fi; url=${url%x}
+  if [[ $url =~ ^[A-Za-z][A-Za-z0-9+.-]*: ]]; then :                         # 절대 URL(스킴이 있다 — RFC 3986)
+  elif [[ $url == //* ]]; then url="${repo%%:*}:$url"                     # 네트워크 경로 참조 — repo의 스킴
+  elif [[ $url == /* ]]; then
+    org=${repo#*://}; org="${repo%%://*}://${org%%[/?#]*}"; url="$org$url"  # 절대 경로 참조 — repo의 스킴 · 호스트
+  else url="${repo%/}/$url"                                               # 상대 경로 참조 — repo URL 끝에 `/` 하나
+  fi
+  disp=$(printf '%s' "$url" | LC_ALL=C tr '[:cntrl:]' '?')
+  if [[ $url != https://* ]]; then fga_tmp_cleanup; fail "16.0 FGA-render" "$subj: tgz 받기 실패 — URL $disp 이 https://로 시작하지 않는다(받지 않는다 · ⓪)"; return 0; fi
+  if [[ $url != "$disp" ]]; then fga_tmp_cleanup; fail "16.0 FGA-render" "$subj: tgz 받기 실패 — URL $disp 에 제어 문자(받지 않는다 · ⓪)"; return 0; fi
+  rc=0
+  curl -q -fsSL --proto =https --proto-redir =https --max-time "$FGA_CURL_MAX_TIME" --max-filesize "$FGA_TGZ_MAX_BYTES" -o "$FGA_TMP_DIR/chart.tgz" "$url" >/dev/null 2>&1 || rc=$?
+  if [[ $rc != 0 ]]; then fga_tmp_cleanup; fail "16.0 FGA-render" "$subj: tgz 받기 실패 — $disp(curl 종료 코드 $rc · ⓪)"; return 0; fi
+  sz=$(wc -c < "$FGA_TMP_DIR/chart.tgz" | tr -d '[:space:]')
+  if [[ ! $sz =~ ^[0-9]+$ || $sz -gt $FGA_TGZ_MAX_BYTES ]]; then fga_tmp_cleanup; fail "16.0 FGA-render" "$subj: tgz 받기 실패 — $disp ${sz}바이트 > 상한 $FGA_TGZ_MAX_BYTES(⓪)"; return 0; fi
+  got=$("${sha[@]}" "$FGA_TMP_DIR/chart.tgz" 2>/dev/null | cut -c1-64) || got=''
+  fga_tmp_cleanup
+  if [[ ! $got =~ ^[0-9a-f]{64}$ ]]; then fail "16.0 FGA-render" "$subj: 차트 tgz sha256 계산 실패($disp · ⓪)"; return 0; fi
+  if [[ $got != "$want" ]]; then fail "16.0 FGA-render" "$subj: 차트 tgz sha256 $got ≠ 기록값 $want(FGA_CHART_PINS '$ver' 행) — $disp(⓪)"; return 0; fi
+  FGA_CHART_TXT="chart tgz = 기록값($ver · sha256 ${want:0:12}…)"
+}
+
+# 16.1 · 16.7 · 16.14 — 공백으로 구분한 key=value 목록과 맵의 키·문자열 값이 각각 정확히 같아야 한다.
+fga_labels() {
+  local pairs=$1 entry keys=''
+  local -a entries
+  shift
+  read -r -a entries <<< "$pairs"
+  for entry in "${entries[@]}"; do
+    keys+="${keys:+,}${entry%%=*}"
+    fga_value "\"${entry#*=}\"" "$@" "${entry%%=*}" || return 1
+  done
+  fga_keys "$keys" "$@"
+}
+
+fga_service() {
+  local d i n name port count=0 subject="$AK_L Service/-/$FGA_SERVICE"
+  for ((d = 0; d < AK_NDOC; d++)); do
+    [[ ${AK_DKIND[d]} == Service ]] || continue
+    count=$((count + 1))
+    fga_subj "$d"
+    if [[ ${AK_DNAME[d]} != "$FGA_SERVICE" ]]; then fga_fail 1 "$AK_S" "Service 이름 ≠ $FGA_SERVICE"; fi
+    if ak_get "$d" spec type && [[ $AK_V != '"ClusterIP"' && $AK_V != '""' ]]; then
+      fga_fail 1 "$AK_S" 'spec.type — ClusterIP 또는 빈 값이어야 한다'
+    fi
+    for name in externalIPs loadBalancerIP loadBalancerSourceRanges externalTrafficPolicy; do
+      if ak_get "$d" spec "$name"; then fga_fail 1 "$AK_S" "spec.$name 노출 필드가 있다"; fi
+    done
+    fga_labels "$FGA_SVC_SELECTOR" "$d" spec selector || fga_fail 1 "$AK_S" 'spec.selector가 서버의 선택 라벨과 다르다'
+    ak_seqlen "$d" spec ports || true
+    n=$AK_N; AK_A=()
+    for ((i = 0; i < n; i++)); do
+      if ak_get "$d" spec ports "$i" nodePort; then fga_fail 1 "$AK_S" "spec.ports[$i].nodePort 노출 필드가 있다"; fi
+      ak_s "$d" spec ports "$i" name || true; name=$AK_SV
+      if ak_get "$d" spec ports "$i" port && [[ $AK_G == '!!int' ]]; then port=$AK_V; else port='?'; fi
+      ak_s "$d" spec ports "$i" targetPort || true
+      AK_A+=("$name:$port:$AK_SV")
+    done
+    read -r -a AK_E <<< "$FGA_SVC_PORTS"
+    ak_cmp || fga_fail 1 "$AK_S" 'spec.ports의 이름·포트·targetPort가 FGA_SVC_PORTS와 다르다'
+  done
+  if [[ $count != 1 ]]; then fga_fail 1 "$subject" "Service ${count}개 — 정확히 하나여야 한다"; fi
+}
+
+# 16.2 — Role 규칙의 순서와 verbs 순서는 자유다. 각 규칙이 정확히 한 번 일치해야 한다.
+fga_role_rules() {
+  local d=$1 i j r n match groups resources names group resource verbs rn rule_keys
+  local -a remaining
+  read -r -a remaining <<< "$FGA_ROLE_RULES"
+  ak_seqlen "$d" rules && [[ $AK_N == ${#remaining[@]} ]] || return 1
+  n=$AK_N
+  for ((i = 0; i < n; i++)); do
+    ak_jlist "$d" rules "$i" apiGroups; groups=$AK_JL
+    ak_jlist "$d" rules "$i" resources; resources=$AK_JL
+    ak_jlist "$d" rules "$i" resourceNames; names=$AK_JL
+    match=''
+    for r in "${!remaining[@]}"; do
+      IFS='|' read -r group resource verbs rn <<< "${remaining[r]}"
+      [[ $groups == "[\"$group\"]" && $resources == "[\"$resource\"]" ]] || continue
+      rule_keys=apiGroups,resources,verbs
+      if [[ $rn == - ]]; then
+        [[ $names == 없음 ]] || continue
+      else
+        [[ $names == "[\"$rn\"]" ]] || continue
+        rule_keys+=,resourceNames
+      fi
+      match=$r
+      break
+    done
+    [[ -n $match ]] || return 1
+    unset 'remaining[match]'
+    fga_keys "$rule_keys" "$d" rules "$i" || return 1
+    IFS=',' read -r -a AK_E <<< "$verbs"
+    ak_seqlen "$d" rules "$i" verbs && [[ $AK_N == ${#AK_E[@]} ]] || return 1
+    AK_A=()
+    for ((j = 0; j < ${#AK_E[@]}; j++)); do
+      ak_s "$d" rules "$i" verbs "$j" || return 1
+      AK_A+=("$AK_SV")
+    done
+    ak_cmp || return 1
+  done
+  [[ ${#remaining[@]} == 0 ]]
+}
+
+fga_automount() { # <FGA_SA 행 값> <문서> [파드 spec 경로]
+  local expected=$1
+  shift
+  if [[ $expected == - ]]; then ! ak_get "$@" automountServiceAccountToken
+  else fga_value "$expected" "$@" automountServiceAccountToken
+  fi
+}
+
+fga_binding() {
+  local d=$1 kind name ns
+  IFS='|' read -r kind name ns <<< "$FGA_RB_SUBJECT"
+  fga_value '"rbac.authorization.k8s.io"' "$d" roleRef apiGroup &&
+    fga_value '"Role"' "$d" roleRef kind &&
+    fga_value "\"$FGA_ROLE\"" "$d" roleRef name &&
+    ak_seqlen "$d" subjects && [[ $AK_N == 1 ]] &&
+    fga_value "\"$kind\"" "$d" subjects 0 kind &&
+    fga_value "\"$name\"" "$d" subjects 0 name &&
+    fga_value "\"$ns\"" "$d" subjects 0 namespace || return 1
+  if ak_get "$d" subjects 0 apiGroup; then [[ $AK_V == '""' ]]; fi
+}
+
+fga_rbac() {
+  local d kind name row
+  local -a identities=() accounts
+  read -r -a accounts <<< "$FGA_SA"
+  for ((d = 0; d < AK_NDOC; d++)); do
+    kind=${AK_DKIND[d]}; name=${AK_DNAME[d]}
+    case $kind in
+      ServiceAccount|Role|RoleBinding|ClusterRole|ClusterRoleBinding) identities+=("$kind/$name"); fga_subj "$d" ;;
+      *) continue ;;
+    esac
+    case $kind in
+      ServiceAccount)
+        if ! ak_row "$FGA_SA" "$name" || ! fga_automount "$AK_ROW" "$d"; then
+          fga_fail 2 "$AK_S" 'ServiceAccount 이름 또는 automountServiceAccountToken이 FGA_SA와 다르다'
+        fi ;;
+      Role) fga_role_rules "$d" || fga_fail 2 "$AK_S" 'rules의 권한·이름 제한이 FGA_ROLE_RULES와 다르다' ;;
+      RoleBinding) fga_binding "$d" || fga_fail 2 "$AK_S" 'roleRef 또는 subjects가 operator Role·SA 한 쌍과 다르다' ;;
+      ClusterRole|ClusterRoleBinding) fga_fail 2 "$AK_S" '클러스터 범위 RBAC 객체가 있다' ;;
+    esac
+  done
+  AK_A=("${identities[@]}")
+  AK_E=("Role/$FGA_ROLE" "RoleBinding/$FGA_ROLE")
+  for row in "${accounts[@]}"; do AK_E+=("ServiceAccount/${row%%=*}"); done
+  ak_cmp || fga_fail 2 "$AK_L Role/$FGA_RELEASE_NS/$FGA_ROLE" 'ServiceAccount·Role·RoleBinding의 이름 또는 개수가 다르다'
+  for row in "${accounts[@]}"; do
+    name=${row%%=*}; d=${AK_DI[$name]}; fga_subj "$d"
+    fga_value "\"$name\"" "$d" spec template spec serviceAccountName || fga_fail 2 "$AK_S" "serviceAccountName ≠ $name"
+    fga_automount "${row#*=}" "$d" spec template spec || fga_fail 2 "$AK_S" '파드 automountServiceAccountToken이 FGA_SA와 다르다'
+  done
+}
+
+fga_container_security() {
+  local -a context=("$@" securityContext)
+  fga_value false "${context[@]}" allowPrivilegeEscalation &&
+    fga_value true "${context[@]}" runAsNonRoot &&
+    fga_value true "${context[@]}" readOnlyRootFilesystem &&
+    fga_value '"RuntimeDefault"' "${context[@]}" seccompProfile type || return 1
+  ak_jlist "${context[@]}" capabilities drop
+  [[ $AK_JL == '["ALL"]' ]] || return 1
+  if ak_get "${context[@]}" privileged && [[ $AK_V != false ]]; then return 1; fi
+  ! ak_get "${context[@]}" capabilities add
+}
+
+fga_container_ports() { # <Deployment 이름> <문서> <컨테이너 경로...>
+  local dep=$1 i n name row
+  local -a rows
+  shift
+  read -r -a rows <<< "$FGA_CPORTS"
+  AK_E=(); AK_A=()
+  for row in "${rows[@]}"; do
+    if [[ ${row%%|*} == "$dep" ]]; then AK_E+=("${row#*|}"); fi
+  done
+  ak_seqlen "$@" ports && [[ $AK_N == ${#AK_E[@]} ]] || return 1
+  n=$AK_N
+  for ((i = 0; i < n; i++)); do
+    if ak_get "$@" ports "$i" hostPort; then return 1; fi
+    ak_s "$@" ports "$i" name || return 1; name=$AK_SV
+    ak_get "$@" ports "$i" containerPort && [[ $AK_G == '!!int' ]] || return 1
+    AK_A+=("$name|$AK_V")
+  done
+  ak_cmp
+}
+
+fga_probes() { # <Deployment 이름> <문서> <컨테이너 경로...> — 시간·임계 값은 자유다.
+  local dep=$1 row owner probe handler arg port key
+  local -a rows
+  shift
+  read -r -a rows <<< "$FGA_PROBES"
+  if ak_get "$@" startupProbe; then return 1; fi
+  for row in "${rows[@]}"; do
+    IFS='|' read -r owner probe handler arg port <<< "$row"
+    [[ $owner == "$dep" ]] || continue
+    ak_keys "$@" "$probe"; ak_kplain
+    for key in "${AK_A[@]}"; do
+      case $key in
+        "$handler"|initialDelaySeconds|periodSeconds|timeoutSeconds|successThreshold|failureThreshold|terminationGracePeriodSeconds) ;;
+        *) return 1 ;;
+      esac
+    done
+    case $handler in
+      grpc)
+        fga_keys port "$@" "$probe" grpc &&
+          fga_value "$arg" "$@" "$probe" grpc port || return 1 ;;
+      httpGet)
+        fga_keys path,port "$@" "$probe" httpGet &&
+          fga_value "\"$arg\"" "$@" "$probe" httpGet path &&
+          fga_value "\"$port\"" "$@" "$probe" httpGet port || return 1 ;;
+      *) return 1 ;;
+    esac
+  done
+  return 0
+}
+
+fga_psa() {
+  local dep d cn i n mi expected
+  local -a deploys args container pod=(spec template spec)
+  read -r -a deploys <<< "$FGA_DEPLOYS"
+  for dep in "${deploys[@]}"; do
+    d=${AK_DI[$dep]}; fga_subj "$d"
+    fga_keys "${FGA_SPEC_KEYS// /,}" "$d" spec || fga_fail 3 "$AK_S" 'Deployment spec 키 집합이 다르다'
+    if ! ak_row "$FGA_POD_KEYS" "$dep" || ! fga_keys "$AK_ROW" "$d" "${pod[@]}"; then
+      fga_fail 3 "$AK_S" '파드 spec 키 집합이 다르다'
+    fi
+    if ! fga_value true "$d" "${pod[@]}" securityContext runAsNonRoot ||
+       ! fga_value '"RuntimeDefault"' "$d" "${pod[@]}" securityContext seccompProfile type; then
+      fga_fail 3 "$AK_S" '파드 securityContext의 runAsNonRoot 또는 seccompProfile.type이 다르다'
+    fi
+    ak_row "$FGA_CONTAINERS" "$dep" || true; cn=$AK_ROW
+    ak_seqlen "$d" "${pod[@]}" containers || true; n=$AK_N
+    if [[ $n != 1 ]]; then fga_fail 3 "$AK_S" "컨테이너 ${n}개 — '$cn' 하나여야 한다"; fi
+    mi=-1
+    for ((i = 0; i < n; i++)); do
+      if ak_s "$d" "${pod[@]}" containers "$i" name && [[ $AK_SV == "$cn" ]]; then mi=$i; break; fi
+    done
+    AK_MI[$dep]=$mi
+    if [[ $mi == -1 ]]; then fga_fail 3 "$AK_S" "컨테이너 '$cn' 없음"; continue; fi
+    container=("$d" "${pod[@]}" containers "$mi")
+    if ! ak_row "$FGA_CONTAINER_KEYS" "$cn" || ! fga_keys "$AK_ROW" "${container[@]}"; then
+      fga_fail 3 "$AK_S" "컨테이너 '$cn' 키 집합이 다르다"
+    fi
+    fga_container_security "${container[@]}" || fga_fail 3 "$AK_S" "컨테이너 '$cn' securityContext가 다르다"
+    ak_row "$FGA_ARGS" "$dep" || true
+    IFS=',' read -r -a args <<< "$AK_ROW"
+    expected=''
+    for i in "${args[@]}"; do expected+="${expected:+,}\"$i\""; done
+    ak_jlist "${container[@]}" args
+    if [[ $AK_JL != "[$expected]" ]]; then fga_fail 3 "$AK_S" "컨테이너 '$cn' args의 값 또는 순서가 다르다"; fi
+    fga_container_ports "$dep" "${container[@]}" || fga_fail 3 "$AK_S" "컨테이너 '$cn' ports가 다르거나 hostPort가 있다"
+    fga_probes "$dep" "${container[@]}" || fga_fail 3 "$AK_S" "컨테이너 '$cn' 프로브 처리기가 다르다"
+  done
+  return 0
+}
+
+# 16.4 — 모든 컨테이너의 비밀 참조를 센다. 값은 진단 줄에 싣지 않는다.
+fga_secret_refs() {
+  local d group count i j n name wanted
+  local server=${FGA_DEPLOYS%% *}
+  local -a pod=() env=() refs=()
+  for ((d=0; d<AK_NDOC; d++)); do
+    ak_podspec "$d" || continue
+    read -r -a pod <<< "$AK_PSP"
+    fga_subj "$d"
+    for group in containers initContainers ephemeralContainers; do
+      ak_seqlen "$d" "${pod[@]}" "$group" || continue
+      count=$AK_N
+      for ((i=0; i<count; i++)); do
+        if ak_get "$d" "${pod[@]}" "$group" "$i" envFrom; then
+          fga_fail 4 "$AK_S" "$group[$i].envFrom 금지"
+        fi
+        ak_seqlen "$d" "${pod[@]}" "$group" "$i" env || continue
+        n=$AK_N
+        for ((j=0; j<n; j++)); do
+          env=("${pod[@]}" "$group" "$i" env "$j")
+          name=''
+          if ak_s "$d" "${env[@]}" name; then name=$AK_SV; fi
+          if ak_row "$FGA_ENV_REFS" "$name"; then
+            wanted=$AK_ROW
+            if ak_get "$d" "${env[@]}" value; then
+              fga_fail 4 "$AK_S" "env $name 리터럴 금지"
+            fi
+          else
+            wanted=''
+          fi
+          ak_get "$d" "${env[@]}" valueFrom secretKeyRef || continue
+          if [[ -z $wanted ]]; then
+            fga_fail 4 "$AK_S" "$group[$i].env[$j]에 허용하지 않은 secretKeyRef"
+            continue
+          fi
+          if [[ $d != "${AK_DI[$server]}" || $group != containers || $i != "${AK_MI[$server]:--1}" ]]; then
+            fga_fail 4 "$AK_S" "$name secretKeyRef는 컨테이너 $server 전용"
+            continue
+          fi
+          refs+=("$name=$wanted")
+          if ! fga_keys 'name,valueFrom' "$d" "${env[@]}" ||
+             ! fga_keys 'secretKeyRef' "$d" "${env[@]}" valueFrom ||
+             ! fga_keys 'key,name' "$d" "${env[@]}" valueFrom secretKeyRef ||
+             ! fga_value "\"${wanted%/*}\"" "$d" "${env[@]}" valueFrom secretKeyRef name ||
+             ! fga_value "\"${wanted#*/}\"" "$d" "${env[@]}" valueFrom secretKeyRef key; then
+            fga_fail 4 "$AK_S" "$name secretKeyRef ≠ $wanted (optional · 리터럴 금지)"
+          fi
+        done
+      done
+    done
+  done
+  AK_A=("${refs[@]}"); read -r -a AK_E <<< "$FGA_ENV_REFS"
+  if ! ak_cmp; then
+    fga_subj "${AK_DI[$server]}"
+    fga_fail 4 "$AK_S" "컨테이너 $server 비밀 참조 ≠ FGA_ENV_REFS 각 한 번"
+  fi
+}
+
+fga_secret() {
+  local d name target key path property
+  local -a expected=() actual=()
+  local -A records=()
+  local row
+  for row in $FGA_ES_DATA; do
+    name=${row%%|*}
+    records["$name"]=${row#*|}
+    expected+=("$name")
+  done
+  for ((d=0; d<AK_NDOC; d++)); do
+    fga_subj "$d"
+    case ${AK_DKIND[d]} in
+      Secret|ConfigMap) fga_fail 4 "$AK_S" "렌더의 Secret · ConfigMap 금지" ;;
+      ExternalSecret)
+        name=${AK_DNAME[d]}
+        actual+=("$name")
+        [[ -n $name && -n ${records["$name"]:-} ]] || continue
+        IFS='|' read -r target key path property <<< "${records["$name"]}"
+        if ! fga_keys 'creationPolicy,name' "$d" spec target ||
+           ! fga_value "\"$target\"" "$d" spec target name ||
+           ! fga_value '"Owner"' "$d" spec target creationPolicy; then
+          fga_fail 4 "$AK_S" "spec.target ≠ name $target · creationPolicy Owner"
+        fi
+        if ak_get "$d" spec dataFrom || ! ak_seqlen "$d" spec data || [[ $AK_N != 1 ]] ||
+           ! fga_keys 'remoteRef,secretKey' "$d" spec data 0 ||
+           ! fga_keys 'key,property' "$d" spec data 0 remoteRef ||
+           ! fga_value "\"$key\"" "$d" spec data 0 secretKey ||
+           ! fga_value "\"$path\"" "$d" spec data 0 remoteRef key ||
+           ! fga_value "\"$property\"" "$d" spec data 0 remoteRef property; then
+          fga_fail 4 "$AK_S" "spec.data ≠ FGA_ES_DATA의 한 항목 또는 dataFrom 존재"
+        fi
+        if ! fga_value '"ClusterSecretStore"' "$d" spec secretStoreRef kind ||
+           ! fga_value '"vault-platform"' "$d" spec secretStoreRef name ||
+           ! fga_value '"0"' "$d" metadata annotations argocd.argoproj.io/sync-wave; then
+          fga_fail 4 "$AK_S" "store는 ClusterSecretStore vault-platform, sync-wave는 문자열 0이어야 한다"
+        fi ;;
+    esac
+  done
+  AK_A=("${actual[@]}"); AK_E=("${expected[@]}")
+  if ! ak_cmp; then fga_fail 4 "$AK_L" "ExternalSecret 이름 집합 ≠ FGA_ES_DATA 각 한 번"; fi
+  fga_secret_refs
+}
+
+# 16.5 — 두 태그와 판별 기록값을 각각 대조한다. 하위 차트 판은 서버 차트 판과 독립이다.
+fga_image() {
+  local deploy d mi repo pins version digest chart prefix
+  local semver='^[0-9]+\.[0-9]+\.[0-9]+([-+_][0-9A-Za-z._+-]+)?$'
+  for deploy in $FGA_DEPLOYS; do
+    d=${AK_DI[$deploy]}; mi=${AK_MI[$deploy]:--1}
+    fga_subj "$d"
+    if [[ $deploy == "${FGA_DEPLOYS%% *}" ]]; then
+      repo=$FGA_IMAGE_REPO; pins=$FGA_IMAGE_PINS; prefix=$FGA_CHART_NAME-
+    else
+      repo=$FGA_OP_IMAGE_REPO; pins=$FGA_OP_IMAGE_PINS; prefix=$deploy-
+    fi
+    if ! ak_s "$d" metadata labels helm.sh/chart || [[ $AK_SV != "$prefix"* || ! ${AK_SV#"$prefix"} =~ $semver ]]; then
+      fga_fail 5 "$AK_S" "helm.sh/chart ≠ $prefix<차트 판>"
+    elif [[ $deploy == "${FGA_DEPLOYS%% *}" ]]; then
+      chart=${AK_SV#"$prefix"}
+      if ! ak_row "$FGA_CHART_PINS" "$chart" || ! fga_pin_valid chart "$AK_ROW" ||
+         [[ -n $FGA_CHART_VER && $FGA_CHART_VER != "$chart" ]]; then
+        fga_fail 5 "$AK_S" "helm.sh/chart 판 ≠ 차트 기록값 행 또는 helmCharts 판"
+      fi
+    fi
+    if [[ $mi -lt 0 ]]; then fga_fail 5 "$AK_S" "이미지를 대조할 컨테이너 없음"; continue; fi
+    if ! ak_s "$d" metadata labels app.kubernetes.io/version || ! ak_row "$pins" "$AK_SV" || ! fga_pin_valid image "$AK_ROW"; then
+      fga_fail 5 "$AK_S" "app.kubernetes.io/version에 대응하는 이미지 digest 기록값 없음 또는 형식 오류"
+    else
+      version=$AK_SV; digest=$AK_ROW
+      if ! fga_value "\"$repo:$version@$digest\"" "$d" spec template spec containers "$mi" image; then
+        fga_fail 5 "$AK_S" "컨테이너 이미지의 저장소 · 태그 · digest가 기록값과 다름"
+      fi
+    fi
+    if ! fga_value '"IfNotPresent"' "$d" spec template spec containers "$mi" imagePullPolicy; then
+      fga_fail 5 "$AK_S" "imagePullPolicy ≠ IfNotPresent"
+    fi
+  done
+}
+
+# 16.6 — env 순서는 자유다. '*'도 리터럴이며 두 참조의 키와 짝은 16.4에서 확인한다.
+fga_env() {
+  local deploy d mi n i name value table row
+  local -a rows=() expected=() actual=() env=()
+  local -A values=()
+  for deploy in $FGA_DEPLOYS; do
+    d=${AK_DI[$deploy]}; mi=${AK_MI[$deploy]:--1}
+    fga_subj "$d"
+    if [[ $mi -lt 0 ]]; then fga_fail 6 "$AK_S" "env를 대조할 컨테이너 없음"; continue; fi
+    if [[ $deploy == "${FGA_DEPLOYS%% *}" ]]; then table=$FGA_ENV; else table=$FGA_OP_ENV; fi
+    read -r -a rows <<< "$table"
+    expected=(); actual=(); values=()
+    for row in "${rows[@]}"; do
+      name=${row%%=*}; expected+=("$name"); values["$name"]=${row#*=}
+    done
+    if ! ak_seqlen "$d" spec template spec containers "$mi" env; then
+      fga_fail 6 "$AK_S" "컨테이너 env가 목록이 아님"
+      continue
+    fi
+    n=$AK_N
+    for ((i=0; i<n; i++)); do
+      env=(spec template spec containers "$mi" env "$i")
+      if ! ak_s "$d" "${env[@]}" name; then fga_fail 6 "$AK_S" "env[$i].name을 읽을 수 없음"; continue; fi
+      name=$AK_SV; actual+=("$name")
+      [[ -n $name && -n ${values["$name"]+present} ]] || continue
+      value=${values["$name"]}
+      case $value in
+        @)
+          if ! fga_keys 'name,valueFrom' "$d" "${env[@]}" || ! ak_get "$d" "${env[@]}" valueFrom || [[ $AK_K != map ]]; then
+            fga_fail 6 "$AK_S" "env $name ≠ valueFrom"
+          fi ;;
+        fieldRef:*)
+          if ! fga_keys 'name,valueFrom' "$d" "${env[@]}" ||
+             ! fga_keys 'fieldRef' "$d" "${env[@]}" valueFrom ||
+             ! fga_value "\"${value#fieldRef:}\"" "$d" "${env[@]}" valueFrom fieldRef fieldPath; then
+            fga_fail 6 "$AK_S" "env $name ≠ $value"
+          fi ;;
+        *)
+          if ! fga_keys 'name,value' "$d" "${env[@]}" || ! fga_value "\"$value\"" "$d" "${env[@]}" value; then
+            fga_fail 6 "$AK_S" "env $name 리터럴이 계약과 다름"
+          fi ;;
+      esac
+    done
+    AK_A=("${actual[@]}"); AK_E=("${expected[@]}")
+    if ! ak_cmp; then fga_fail 6 "$AK_S" "env 이름 집합이 계약과 다름 (각 이름 한 번)"; fi
+  done
+}
+
+# 16.7–16.12 — 검사 16이 읽은 렌더의 노드 표를 사용한다.
+fga_nodesel() {
+  local name d field
+  for name in $FGA_DEPLOYS; do
+    d=${AK_DI[$name]}; fga_subj "$d"
+    if ! fga_labels "$FGA_NODE_SELECTOR" "$d" spec template spec nodeSelector; then
+      fga_fail 7 "$AK_S" "nodeSelector ≠ {$FGA_NODE_SELECTOR}(⑦)"
+    fi
+    for field in affinity tolerations topologySpreadConstraints; do
+      if ak_get "$d" spec template spec "$field"; then fga_fail 7 "$AK_S" "파드 $field 금지(⑦)"; fi
+    done
+  done
+}
+
+fga_annot() {
+  local name d row key expected pattern keys path
+  local -a rules pod_keys
+  read -r -a rules <<< "$FGA_DEPLOY_ANNOT"
+  read -r -a pod_keys <<< "$FGA_POD_ANNOT"
+  for name in $FGA_DEPLOYS; do
+    d=${AK_DI[$name]}; fga_subj "$d"
+    if [[ $name == "$FGA_SERVICE" ]]; then
+      keys=''
+      for row in "${rules[@]}"; do
+        key=${row%%=*}; expected=${row#*=}; keys+=${keys:+,}$key
+        if [[ $expected == '~'* ]]; then
+          pattern=${expected#'~'}
+          if ! ak_s "$d" metadata annotations "$key" || [[ ! $AK_SV =~ $pattern ]]; then
+            fga_fail 8 "$AK_S" "어노테이션 $key 값의 형식 불일치(⑧)"
+          fi
+        elif ! fga_value "\"$expected\"" "$d" metadata annotations "$key"; then
+          fga_fail 8 "$AK_S" "어노테이션 $key ≠ '$expected'(⑧)"
+        fi
+      done
+      if ! fga_keys "$keys" "$d" metadata annotations; then fga_fail 8 "$AK_S" "metadata.annotations 키 집합 ≠ FGA_DEPLOY_ANNOT(⑧)"; fi
+      keys=''
+      for key in "${pod_keys[@]}"; do keys+=${keys:+,}$key; done
+      if ! fga_keys "$keys" "$d" spec template metadata annotations; then fga_fail 8 "$AK_S" "파드 템플릿 어노테이션 키 집합 ≠ FGA_POD_ANNOT(⑧)"; fi
+    else
+      for path in 'metadata' 'spec template metadata'; do
+        if ak_get "$d" $path annotations && ! fga_keys '' "$d" $path annotations; then
+          fga_fail 8 "$AK_S" "operator $path 어노테이션은 0개여야 한다(⑧)"
+        fi
+      done
+    fi
+  done
+}
+
+fga_hook() {
+  local d path key
+  local -a paths
+  for ((d = 0; d < AK_NDOC; d++)); do
+    fga_subj "$d"
+    case ${AK_DKIND[d]} in Job|CronJob|Pod) fga_fail 9 "$AK_S" "렌더에 ${AK_DKIND[d]} 금지(⑨)" ;; esac
+    paths=(metadata)
+    if ak_podspec "$d" && [[ $AK_PSP != spec ]]; then paths+=("${AK_PSP% spec} metadata"); fi
+    for path in "${paths[@]}"; do
+      ak_keys "$d" $path annotations; ak_kplain
+      for key in "${AK_A[@]}"; do
+        if [[ $key == helm.sh/hook* || $key == argocd.argoproj.io/hook ]]; then fga_fail 9 "$AK_S" "$path 훅 어노테이션 금지(⑨)"; fi
+      done
+    done
+  done
+}
+
+fga_objects() {
+  local row group kind ns name id d want_ns
+  local -A namespaces=() seen=()
+  for row in $FGA_OBJECTS; do
+    IFS=/ read -r group kind ns name <<< "$row"
+    namespaces["$group/$kind/$name"]=$ns
+  done
+  for ((d = 0; d < AK_NDOC; d++)); do
+    fga_subj "$d"; ap_gk "${AK_DAPI[d]}" "${AK_DKIND[d]}"
+    id="$AP_GK/${AK_DNAME[d]}"; want_ns=${namespaces["$id"]:-}
+    if [[ -z $want_ns ]]; then fga_fail 10 "$AK_S" "FGA_OBJECTS에 없는 객체(⑩)"; continue; fi
+    if [[ -n ${seen["$id"]:-} ]]; then fga_fail 10 "$AK_S" "같은 객체가 둘 이상(⑩)"; fi
+    seen["$id"]=1
+    # -|identity인 두 객체는 namespace 키 생략만 허용한다. 빈 문자열이나 리터럴 '-'는 생략이 아니다.
+    if [[ ${AK_DHASNS[d]} == 0 && $want_ns == '-|'* ]]; then continue; fi
+    if [[ ${AK_DHASNS[d]} == 0 || ${AK_DNS[d]} != "${want_ns#'-|'}" ]]; then
+      fga_fail 10 "$AK_S" "metadata.namespace ≠ FGA_OBJECTS의 $want_ns(⑩)"
+    fi
+  done
+  for row in $FGA_OBJECTS; do
+    IFS=/ read -r group kind ns name <<< "$row"
+    if [[ -z ${seen["$group/$kind/$name"]:-} ]]; then
+      fga_fail 10 "$AK_L $kind/${ns%%|*}/$name" "FGA_OBJECTS의 객체 없음(⑩)"
+    fi
+  done
+}
+
+fga_resources() {
+  local name d mi row workload section fields
+  for name in $FGA_DEPLOYS; do
+    d=${AK_DI[$name]}; mi=${AK_MI[$name]:--1}; fga_subj "$d"
+    if ! fga_value "$FGA_REPLICAS" "$d" spec replicas; then fga_fail 11 "$AK_S" "replicas ≠ $FGA_REPLICAS(⑪)"; fi
+    if [[ $mi -lt 0 ]]; then fga_fail 11 "$AK_S" "resources를 검사할 지정 컨테이너 없음(⑪)"; continue; fi
+    for row in $FGA_RESOURCES; do
+      IFS='|' read -r workload section fields <<< "$row"
+      [[ $workload == "$name" ]] || continue
+      if ! fga_labels "${fields//,/ }" "$d" spec template spec containers "$mi" resources "$section"; then
+        fga_fail 11 "$AK_S" "컨테이너 resources.$section ≠ {$fields}(⑪)"
+      fi
+    done
+  done
+}
+
+fga_volumes() {
+  local name d mi row workload part volume value detail nv nm
+  local -a path pod=(spec template spec)
+  for name in $FGA_DEPLOYS; do
+    d=${AK_DI[$name]}; mi=${AK_MI[$name]:--1}; fga_subj "$d"
+    nv=0; nm=0
+    for row in $FGA_MOUNTS; do
+      IFS='|' read -r workload part volume value detail <<< "$row"
+      [[ $workload == "$name" ]] || continue
+      case $part in
+        vol)
+          path=("${pod[@]}" volumes "$nv"); nv=$((nv + 1))
+          if ! fga_keys "name,$value" "$d" "${path[@]}" ||
+             ! fga_value "\"$volume\"" "$d" "${path[@]}" name ||
+             ! fga_keys 'secretName' "$d" "${path[@]}" "$value" ||
+             ! fga_value "\"$detail\"" "$d" "${path[@]}" "$value" secretName; then
+            fga_fail 12 "$AK_S" "볼륨 $volume ≠ Secret $detail(secretName만 · ⑫)"
+          fi ;;
+        mnt)
+          path=("${pod[@]}" containers "$mi" volumeMounts "$nm"); nm=$((nm + 1))
+          [[ $mi -ge 0 ]] || continue
+          if ! fga_keys 'name,mountPath,readOnly' "$d" "${path[@]}" ||
+             ! fga_value "\"$volume\"" "$d" "${path[@]}" name ||
+             ! fga_value "\"$value\"" "$d" "${path[@]}" mountPath ||
+             [[ $detail != ro ]] || ! fga_value true "$d" "${path[@]}" readOnly; then
+            fga_fail 12 "$AK_S" "마운트 $volume ≠ $value(readOnly · subPath 없음 · ⑫)"
+          fi ;;
+      esac
+    done
+    if ! ak_seqlen "$d" "${pod[@]}" volumes || [[ $AK_N != "$nv" ]]; then fga_fail 12 "$AK_S" "파드 볼륨 수 ≠ $nv(⑫)"; fi
+    if [[ $mi -lt 0 ]]; then fga_fail 12 "$AK_S" "마운트를 검사할 지정 컨테이너 없음(⑫)"; continue; fi
+    if ! ak_seqlen "$d" "${pod[@]}" containers "$mi" volumeMounts || [[ $AK_N != "$nm" ]]; then fga_fail 12 "$AK_S" "컨테이너 마운트 수 ≠ $nm(⑫)"; fi
+  done
+}
+
+# 16.2 · 16.13 · 16.15 — 렌더마다 한 번만 추출한다. ES는 모든 store가 대상이다.
+# D/X/F 행은 data/extract/find의 경로를 JSON으로 싣는다. Secret 값, 어노테이션 값은 추출하지 않는다.
+# ClusterExternalSecret은 spec.externalSecretSpec을 ES spec처럼 읽는다(E · D · X · F) — 만들어지는 ES 이름은 externalSecretName
+#   (없거나 비면 CES 이름)이고 실효 target은 target.name(없거나 비면 그 ES 이름)이다. ES의 빈 target.name도 이름 생략과 같다.
+# P행의 파드 템플릿 kind는 ak_podspec과 같은 목록이다(ReplicationController 포함).
+YQ_FGA_CROSS='select(kind == "map" and (.kind | tag) == "!!str") |
+  document_index as $doc | (.apiVersion // "-") as $api | .kind as $k | (.metadata.namespace // "-") as $ns | (.metadata.name // "-") as $n |
+  (
+    (select($k == "Role" or $k == "RoleBinding" or $k == "ServiceAccount" or $k == "Secret") | ["N", ($doc | tostring), $api, $k, $ns, $n]),
+    (select($k == "RoleBinding" or $k == "ClusterRoleBinding") |
+      .subjects[]? | select(.kind == "ServiceAccount") | ["B", ($doc | tostring), $api, $k, $ns, $n, (.namespace // "-"), (.name // "-")]),
+    (select($k == "ExternalSecret" or $k == "ClusterExternalSecret") |
+      ((select($k == "ClusterExternalSecret") | .spec.externalSecretName | select(. != "")) // $n) as $esName |
+      ((select($k == "ExternalSecret") | .spec), (select($k == "ClusterExternalSecret") | .spec.externalSecretSpec)) |
+      ((["E", ($doc | tostring), $api, $k, $ns, $n, ((.target.name | select(. != "")) // $esName)]),
+       (.data[]? | select(kind == "map" and has("remoteRef")) | ["D", ($doc | tostring), $api, $k, $ns, $n, (.remoteRef.key | to_json(0))]),
+       (.dataFrom[]? | select(kind == "map" and has("extract")) | ["X", ($doc | tostring), $api, $k, $ns, $n, (.extract.key | to_json(0))]),
+       (.dataFrom[]? | select(kind == "map" and has("find")) | ["F", ($doc | tostring), $api, $k, $ns, $n, (.find.path | to_json(0))]))),
+    (select((.metadata.annotations // {} | keys | any_c(. == (strenv(FGA_XR_ANNOT_PREFIX) + "*")))) | ["A", ($doc | tostring), $api, $k, $ns, $n]),
+    (select($k == "Deployment") | .metadata.labels | select(kind == "map") | . as $lbl |
+      select(strenv(FGA_XR_SELECT_LABELS) | split(" ") | all_c(split("=") as $pair | $lbl[$pair[0]] == $pair[1])) | ["L", ($doc | tostring), $api, $k, $ns, $n]),
+    (((select($k == "Pod") | .metadata.labels),
+      (select($k == "Deployment" or $k == "StatefulSet" or $k == "DaemonSet" or $k == "ReplicaSet" or $k == "ReplicationController" or $k == "Job") | .spec.template.metadata.labels),
+      (select($k == "CronJob") | .spec.jobTemplate.spec.template.metadata.labels)) | select(kind == "map") | . as $lbl |
+      select(strenv(FGA_NP_SELECTOR) | split(" ") | all_c(split("=") as $pair | $lbl[$pair[0]] == $pair[1])) | ["P", ($doc | tostring), $api, $k, $ns, $n])
+  ) | join(strenv(YQ_SEP))'
+
+fga_kv_dir_allowed() { # <렌더 디렉터리> <허용 경로들> — * 한 개는 정확히 한 마디
+  local pattern i
+  local -a actual patterns parts
+  IFS=/ read -r -a actual <<< "$1"
+  read -r -a patterns <<< "$2"
+  for pattern in "${patterns[@]}"; do
+    IFS=/ read -r -a parts <<< "$pattern"
+    [[ ${#actual[@]} == "${#parts[@]}" ]] || continue
+    for ((i = 0; i < ${#parts[@]}; i++)); do
+      [[ ${actual[i]} == ${parts[i]} ]] || break
+    done
+    [[ $i != "${#parts[@]}" ]] || return 0
+  done
+  return 1
+}
+
+fga_kv_ref() { # <D|X|F> <경로 JSON> <렌더 디렉터리> <객체 표시>
+  local type=$1 path_json=$2 dir=$3 subject=$4 key norm prefix allowed='' find_hit=0
+  local -a env_prefixes
+  if [[ $path_json == null ]]; then
+    if [[ $type == F ]]; then fga_fail 13 "$subject" 'dataFrom.find.path 없음 — 보호 경로 전체가 검색 범위에 든다(⑬)'; fi
+    return 0
+  fi
+  if ! ap_unjson "$path_json"; then fga_fail 13 "$subject" 'ExternalSecret 키 판독 실패(⑬)'; return 0; fi
+  key=$AP_S
+  if ak_badseg "$key"; then fga_fail 13 "$subject" 'ExternalSecret 키에 빈 마디 · . · ..가 있다(⑬)'; fi
+  ak_clean "$key"
+  norm=$AK_CLEAN
+  read -r -a env_prefixes <<< "$FGA_KV_ENV_PREFIXES"
+  if [[ $norm == "$FGA_KV_OWNER" ]]; then allowed=$FGA_KV_OWNER_DIRS
+  elif [[ $norm == "$FGA_KV_PATH" || $norm == "$FGA_KV_PATH"/* ]]; then allowed=$FGA_DIR
+  else
+    for prefix in "${env_prefixes[@]}"; do
+      if [[ $norm == "$prefix" || $norm == "$prefix"/* ]]; then allowed=$FGA_KV_ENV_DIRS; break; fi
+    done
+  fi
+  case $type in
+    D)
+      if [[ -n $allowed ]] && ! fga_kv_dir_allowed "$dir" "$allowed"; then
+        fga_fail 13 "$subject" 'data[].remoteRef.key의 소비자가 허용 디렉터리 밖이다(⑬)'
+      fi ;;
+    X)
+      if [[ -n $allowed ]]; then fga_fail 13 "$subject" 'dataFrom.extract가 보호 경로를 읽는다(⑬)'; fi ;;
+    F)
+      for prefix in "$FGA_KV_PATH" "$FGA_KV_OWNER" "${env_prefixes[@]}"; do
+        if [[ $prefix == "$norm"/* ]]; then find_hit=1; break; fi
+      done
+      if [[ $norm == . || -n $allowed || $find_hit == 1 ]]; then
+        fga_fail 13 "$subject" 'dataFrom.find가 보호 경로를 검색한다(⑬)'
+      fi ;;
+  esac
+}
+
+fga_cross_render() {
+  local i dir type doc api group kind ns name val other subject server operator
+  local object expected reason owner doc_id check_id
+  local -a objects
+  local -A owner_group=() owner_ns=() seen_doc=() checked_doc=()
+  local -x FGA_XR_SELECT_LABELS="$FGA_XR_SELECT_LABELS" FGA_NP_SELECTOR="$FGA_NP_SELECTOR" FGA_XR_ANNOT_PREFIX="$FGA_XR_ANNOT_PREFIX"
+  read -r server operator <<< "$FGA_DEPLOYS"
+  read -r -a objects <<< "$FGA_OBJECTS"
+  for object in "${objects[@]}"; do
+    IFS=/ read -r group kind ns name <<< "$object"
+    owner_group["$kind/$name"]=$group
+    owner_ns["$kind/$name"]=$ns
+  done
+  for ((i = 0; i < SRC_N; i++)); do
+    [[ ${SRC_KIND[i]} == rendered ]] || continue
+    dir=${SRC_PATH[i]}
+    if ! ap_extract "$i" "$YQ_FGA_CROSS" 'N=5 B=7 E=6 D=6 X=6 F=6 A=5 L=5 P=5'; then
+      fga_fail 0 "${SRC_LABEL[i]}" '저장소 렌더 간 참조 yq 추출 실패(② · ⑬ · ⑮)'
+      continue
+    fi
+    while IFS=$YQ_SEP read -r type doc api kind ns name val other; do
+      [[ -n $type ]] || continue
+      subject="${SRC_LABEL[i]} $kind/$ns/$name"
+      expected=''; reason=''
+      case $type in
+        D|X|F) fga_kv_ref "$type" "$val" "$dir" "$subject" ;;
+        B)
+          # RoleBinding의 SA 주체가 namespace를 생략하면 그 바인딩의 ns를 쓴다.
+          if [[ $kind == RoleBinding && ( -z $val || $val == - ) ]]; then val=$ns; fi
+          if [[ $FGA_STATE == ok && $val == "$FGA_RELEASE_NS" && $other == "$server" ]]; then
+            fga_fail 2 "$subject" '서버 ServiceAccount가 바인딩의 주체다(②)'
+          fi
+          if [[ $val/$other == "$FGA_XR_OP_SA" ]]; then
+            expected="RoleBinding/$FGA_ROLE"; reason='operator ServiceAccount 바인딩'
+          fi ;;
+        N)
+          if [[ $kind == Secret && " $FGA_XR_ES_TARGETS " == *" $name "* ]]; then
+            fga_fail 15 "$subject" '예약한 ExternalSecret target과 이름이 같은 Secret(⑮)'
+          elif [[ $kind != Secret && $name == "$operator" && $dir != "$FGA_DIR" ]]; then
+            fga_fail 15 "$subject" 'operator 이름을 가진 Role · RoleBinding · ServiceAccount가 다른 렌더에 있다(⑮)'
+          fi ;;
+        E)
+          [[ -n $val ]] || val=$name
+          if [[ " $FGA_XR_ES_TARGETS " == *" $val "* ]]; then
+            expected="ExternalSecret/$val"; reason='예약 Secret의 ExternalSecret'
+          fi ;;
+        A|L)
+          expected="Deployment/$server"; reason='operator가 보는 라벨 또는 어노테이션' ;;
+        P)
+          expected="Deployment/$operator"; reason='operator 정책 선택자와 일치하는 파드 라벨' ;;
+      esac
+      [[ -n $expected ]] || continue
+      # 한 객체가 두 조건(A/L)에 맞거나 한 바인딩에 같은 SA가 두 번 있어도 문서는 하나다.
+      # namespace를 생략한 서버와 identity를 명시한 서버는 소유자가 같고 문서가 다르다.
+      doc_id="$i:$doc"; check_id="$doc_id $expected"
+      [[ -z ${checked_doc[$check_id]:-} ]] || continue
+      checked_doc[$check_id]=1
+      group=''; [[ $api != */* ]] || group=${api%/*}
+      owner="$kind/$name"
+      if [[ $dir != "$FGA_DIR" || $owner != "$expected" || -z ${owner_ns[$expected]:-} ||
+            $group != "${owner_group[$expected]:-}" || "|${owner_ns[$expected]:-}|" != *"|$ns|"* ]]; then
+        fga_fail 15 "$subject" "$reason — 허용 객체 $expected의 렌더·group·namespace·이름을 벗어난다(⑮)"
+      elif [[ -n ${seen_doc[$expected]:-} && ${seen_doc[$expected]} != "$doc_id" ]]; then
+        fga_fail 15 "$subject" "$reason — 허용 객체 $expected에 해당하는 문서가 둘 이상이다(⑮)"
+      else
+        seen_doc[$expected]=$doc_id
+      fi
+    done <<< "$AP_X"
+  done
+}
+
+# 16.14 — cidr 문자열이 IPv4 CIDR로 읽히는가(RE_CIDR · 옥텟 ≤ 255 · 접두 ≤ 32).
+fga_np_ipv4_cidr() {
+  local cidr=$1 a b c d
+  [[ $cidr =~ $RE_CIDR ]] || return 1
+  ((10#${cidr##*/} <= 32)) || return 1
+  IFS=. read -r a b c d <<< "${cidr%/*}"
+  ((10#$a <= 255 && 10#$b <= 255 && 10#$c <= 255 && 10#$d <= 255))
+}
+
+# 16.14 — IPv4 노드와 무관한 IPv6 CIDR인가: 16진 그룹(1–4자리)만으로 된 주소(`::`는 한 번 이하 · 그룹 8개, `::`가 있으면 7개 이하) ·
+#   접두 ≤ 128 · 주소가 IPv4 대응 대역(::ffff:0:0/96) 밖. 점 표기 IPv4가 든 꼴과 IPv4 대응 꼴은 IPv4 주소로 풀리므로
+#   (Go net.ParseCIDR · IP.To4) 여기서 거짓이고, 호출자는 판독 실패(닿음)로 본다.
+fga_np_ipv6_other() {
+  local cidr=$1 addr head tail i
+  local g='[0-9A-Fa-f]{1,4}'
+  local re="^$g(:$g)*\$" re8="^$g(:$g){7}\$"
+  local -a groups=() hg=() tg=()
+  [[ $cidr =~ ^([0-9A-Fa-f:]+)/([0-9]{1,3})$ ]] || return 1
+  addr=${BASH_REMATCH[1]}
+  ((10#${BASH_REMATCH[2]} <= 128)) || return 1
+  if [[ $addr == *::* ]]; then
+    head=${addr%%::*}; tail=${addr#*::}
+    [[ ( -z $head || $head =~ $re ) && ( -z $tail || $tail =~ $re ) ]] || return 1
+    if [[ -n $head ]]; then IFS=: read -r -a hg <<< "$head"; fi
+    if [[ -n $tail ]]; then IFS=: read -r -a tg <<< "$tail"; fi
+    ((${#hg[@]} + ${#tg[@]} <= 7)) || return 1
+    groups=("${hg[@]}")
+    for ((i = ${#hg[@]} + ${#tg[@]}; i < 8; i++)); do groups+=(0); done
+    groups+=("${tg[@]}")
+  else
+    [[ $addr =~ $re8 ]] || return 1
+    IFS=: read -r -a groups <<< "$addr"
+  fi
+  for ((i = 0; i < 5; i++)); do
+    if ((16#${groups[i]} != 0)); then return 0; fi
+  done
+  ((16#${groups[5]} != 16#ffff))
+}
+
+# 16.14 — IPv4 CIDR의 비트 접두를 비교한다. 노드 주소와 대역 값은 진단에 싣지 않는다. IPv4 CIDR로 읽히지 않으면 1이므로
+#   목적지 판정에는 fga_np_ipv4_cidr로 판독 실패를 먼저 가른다(except 항목에서는 판독 실패 = 빼지 않음).
+fga_np_contains_node() {
+  local cidr=$1 network target prefix a b c d
+  fga_np_ipv4_cidr "$cidr" || return 1
+  prefix=$((10#${cidr##*/}))
+  IFS=. read -r a b c d <<< "${cidr%/*}"
+  network=$(((10#$a << 24) | (10#$b << 16) | (10#$c << 8) | 10#$d))
+  IFS=. read -r a b c d <<< "${NODE_A_PRIVATE_CIDR%/*}"
+  target=$(((10#$a << 24) | (10#$b << 16) | (10#$c << 8) | 10#$d))
+  (( (network >> (32 - prefix)) == (target >> (32 - prefix)) ))
+}
+
+# Kubernetes는 YAML null을 키가 없는 것과 같게 읽는다(디코드 결과가 같다). 선택 목록은 누락 · null 모두 길이 0이고,
+#   목록도 null도 아닌 꼴은 판독 실패(1)다.
+fga_np_list_length() {
+  if ak_seqlen "$@"; then return 0; fi
+  [[ $AK_G == '!!null' ]] || return 1
+  AK_N=0
+}
+
+# ports 항목 하나가 FGA_NP_PORTS(TCP/6443)를 덮는가. 덮거나 판독할 수 없으면 0(fail-closed).
+#   protocol 없음 · null = TCP · 문자열 UDP · SCTP만 덮지 않는다(그 밖의 꼴은 덮는다고 본다).
+#   port 없음 · null = 전 포트 · 정수가 아닌 값(이름 포트 포함)은 덮는다고 본다 — 이름 포트는 노드 주소 쪽에서 풀어 볼 수 없다.
+#   endPort 없음 · null = 단일 포트 · 정수가 아니거나 범위가 거꾸로면 덮는다고 본다.
+fga_np_port_covers() { # <문서> <ports 항목 경로 세그먼트>...
+  local proto=${FGA_NP_PORTS%/*} port=${FGA_NP_PORTS#*/} start end
+  ak_get "$@" && [[ $AK_K == map ]] || return 0
+  if ak_get "$@" protocol && [[ $AK_G != '!!null' ]]; then
+    if [[ $AK_G == '!!str' && $AK_V =~ ^\"(TCP|UDP|SCTP)\"$ && $AK_V != "\"$proto\"" ]]; then return 1; fi
+  fi
+  if ! ak_get "$@" port || [[ $AK_G == '!!null' ]]; then return 0; fi
+  [[ $AK_G == '!!int' && $AK_V =~ ^[0-9]{1,5}$ ]] || return 0
+  start=$((10#$AK_V)); end=$start
+  if ak_get "$@" endPort && [[ $AK_G != '!!null' ]]; then
+    [[ $AK_G == '!!int' && $AK_V =~ ^[0-9]{1,5}$ ]] || return 0
+    end=$((10#$AK_V))
+  fi
+  ((1 <= start && start <= end && end <= 65535)) || return 0
+  ((start <= port && port <= end))
+}
+
+# 다른 identity 정책의 egress 한 규칙(⑭ 배타) — 포트 축과 목적지 축을 따로 판정한다.
+#   ports · to가 없거나 null이면 전체다. ipBlock.except는 그 peer만 좁힌다. ports가 목록이 아니면 포트 축은 덮는다고 보고,
+#   to가 목록이 아니거나 peer · ipBlock · cidr를 판독할 수 없으면 닿는다고 본다(판독하지 못한 규칙을 「닿지 않음」으로 통과시키지 않는다).
+#   cidr는 IPv4 CIDR로 읽히면 노드를 담는지 비교하고, IPv4 대응이 아닌 IPv6 CIDR이면 노드가 아니며, 그 밖의 문자열(앞자리 0 옥텟 ·
+#   세 자리 접두 · IPv4 대응 IPv6 · 꼴이 틀린 값)은 판독 실패라 닿는다고 본다(계약 ⑭ 「읽을 수 없는 cidr — IPv6만 노드 아님」).
+#   ipBlock이 없거나 null인 peer는 파드 · 네임스페이스 선택자라 노드 주소가 아니다.
+fga_np_reaches_api() {
+  local d=$1 rule=$2 i j n nex port_ok=0 excluded
+  local -a path=(spec egress "$rule")
+  if ! fga_np_list_length "$d" "${path[@]}" ports || ((AK_N == 0)); then
+    port_ok=1
+  else
+    n=$AK_N
+    for ((i = 0; i < n && port_ok == 0; i++)); do
+      if fga_np_port_covers "$d" "${path[@]}" ports "$i"; then port_ok=1; fi
+    done
+  fi
+  ((port_ok)) || return 1
+  fga_np_list_length "$d" "${path[@]}" to || return 0
+  n=$AK_N
+  if ((n == 0)); then return 0; fi
+  for ((i = 0; i < n; i++)); do
+    ak_get "$d" "${path[@]}" to "$i" && [[ $AK_K == map ]] || return 0
+    if ! ak_get "$d" "${path[@]}" to "$i" ipBlock || [[ $AK_G == '!!null' ]]; then continue; fi
+    [[ $AK_K == map ]] && ak_s "$d" "${path[@]}" to "$i" ipBlock cidr || return 0
+    if ! fga_np_ipv4_cidr "$AK_SV"; then
+      if fga_np_ipv6_other "$AK_SV"; then continue; fi
+      return 0
+    fi
+    fga_np_contains_node "$AK_SV" || continue
+    fga_np_list_length "$d" "${path[@]}" to "$i" ipBlock except || return 0
+    nex=$AK_N; excluded=0
+    for ((j = 0; j < nex; j++)); do
+      if ak_s "$d" "${path[@]}" to "$i" ipBlock except "$j" && fga_np_contains_node "$AK_SV"; then excluded=1; break; fi
+    done
+    if ((excluded == 0)); then return 0; fi
+  done
+  return 1
+}
+
+fga_np_spec() {
+  local d=$1
+  fga_keys "${FGA_NP_SPEC_KEYS// /,}" "$d" spec &&
+    fga_keys matchLabels "$d" spec podSelector &&
+    fga_labels "$FGA_NP_SELECTOR" "$d" spec podSelector matchLabels &&
+    ak_jlist "$d" spec policyTypes && [[ $AK_JL == "[\"$FGA_NP_POLICYTYPES\"]" ]] &&
+    ak_seqlen "$d" spec egress && [[ $AK_N == 1 ]] &&
+    fga_keys "${FGA_NP_RULE_KEYS// /,}" "$d" spec egress 0 &&
+    ak_seqlen "$d" spec egress 0 to && [[ $AK_N == 1 ]] &&
+    fga_keys ipBlock "$d" spec egress 0 to 0 &&
+    fga_keys cidr "$d" spec egress 0 to 0 ipBlock &&
+    fga_value "\"$NODE_A_PRIVATE_CIDR\"" "$d" spec egress 0 to 0 ipBlock cidr &&
+    ak_seqlen "$d" spec egress 0 ports && [[ $AK_N == 1 ]] &&
+    fga_keys port,protocol "$d" spec egress 0 ports 0 &&
+    fga_value "\"${FGA_NP_PORTS%/*}\"" "$d" spec egress 0 ports 0 protocol &&
+    fga_value "${FGA_NP_PORTS#*/}" "$d" spec egress 0 ports 0 port
+}
+
+fga_np() {
+  local i idx=-1 d name n=0 rule nr subject policy
+  for ((i = 0; i < SRC_N; i++)); do
+    if [[ ${SRC_KIND[$i]} == rendered && ${SRC_PATH[$i]} == platform/policies ]]; then idx=$i; break; fi
+  done
+  ((idx >= 0)) || return 0
+  # openfga 렌더의 operator가 있을 때만 파드 템플릿을 대조한다.
+  if [[ -n ${AK_DI[openfga-operator]+present} ]]; then
+    d=${AK_DI[openfga-operator]}
+    if ! fga_labels "$FGA_NP_SELECTOR" "$d" spec template metadata labels; then
+      fga_subj "$d"; fga_fail 14 "$AK_S" "operator 파드 라벨 집합이 $FGA_NP_NAME 선택자와 다르다"
+    fi
+    if [[ -n ${AK_DI[openfga]+present} ]]; then
+      d=${AK_DI[openfga]}
+      if ak_row "$FGA_NP_SELECTOR" app.kubernetes.io/name && fga_value "\"$AK_ROW\"" "$d" spec template metadata labels app.kubernetes.io/name; then
+        fga_subj "$d"; fga_fail 14 "$AK_S" "서버 파드의 app.kubernetes.io/name이 operator와 같다"
+      fi
+    fi
+  fi
+  local -A AK_T=() AK_CH=()
+  local AK_NDOC=0
+  local -x FGA_POLICY_NS=$FGA_RELEASE_NS
+  local YQ_AK_TREE="select(.kind == \"NetworkPolicy\" and .metadata.namespace == strenv(FGA_POLICY_NS)) | $YQ_AK_TREE"
+  policy="${SRC_LABEL[$idx]} NetworkPolicy/$FGA_RELEASE_NS/$FGA_NP_NAME"
+  if ! ak_load "$idx"; then fga_fail 14 "$policy" "정책 렌더의 yq 추출 실패"; return 0; fi
+  for ((d = 0; d < AK_NDOC; d++)); do
+    # 선택되지 않은 문서의 번호는 비어 있다.
+    ak_get "$d" kind || continue
+    if ! ak_s "$d" metadata name; then fga_fail 14 "$policy" "정책 이름 판독 실패"; continue; fi
+    name=$AK_SV
+    if [[ $name == "$FGA_NP_NAME" ]]; then
+      n=$((n + 1))
+      fga_np_spec "$d" || fga_fail 14 "$policy" "spec 불일치 — operator 선택자와 단일 노드 /32 대상 $FGA_NP_PORTS 규칙을 요구한다"
+      continue
+    fi
+    subject="${SRC_LABEL[$idx]} NetworkPolicy/$FGA_RELEASE_NS/$name"
+    # spec.egress가 없거나 null이면 규칙 0이다(Kubernetes 디코드와 같다). 목록도 null도 아니면 판독 실패다.
+    if ! fga_np_list_length "$d" spec egress; then fga_fail 14 "$subject" "egress 규칙 목록 판독 실패"; continue; fi
+    nr=$AK_N
+    for ((rule = 0; rule < nr; rule++)); do
+      if fga_np_reaches_api "$d" "$rule"; then fga_fail 14 "$subject" "egress[$rule]가 노드 API($FGA_NP_PORTS)에 닿는다"; fi
+    done
+  done
+  if ((n != 1)); then fga_fail 14 "$policy" "정책이 ${n}개 — 정확히 하나여야 한다"; fi
+  return 0
+}
+
+fga_local_render() {
+  local kfile tracked_cache parent idx=-1 i d name nd=0 invalid=0
+  local -A counts=()
+  local -a deploys=()
+  read -r -a deploys <<< "$FGA_DEPLOYS"
+  if ! kfile=$(kust_file_in "$ROOT/$FGA_DIR"); then
+    if [[ $ROOT == "$REPO_ROOT" ]]; then fga_fail 0 "$AK_L" 'kustomization 없음 — 저장소 루트에 필수'
+    else FGA_STATE=none-dir; fi
+    return 0
+  fi
+  # ⓪ 차트 캐시: kustomize --enable-helm은 <디렉터리>/charts/<차트>-<판>/<차트>가 있으면 받지 않고 그 사본을 렌더한다
+  #   (Argo repo-server도 같은 체크아웃에서 같다). 그래서 커밋된 캐시는 fga_chart_tgz의 tgz 대조를 비켜 간다. 렌더가 만든 추적되지 않는
+  #   캐시(.gitignore 대상)는 허용하고, Git 인덱스가 이 charts/ 아래 파일을 하나라도 추적하면 실패한다.
+  if ! tracked_cache=$(git -C "$ROOT" ls-files -- "$FGA_DIR/charts" 2>/dev/null); then
+    # Git 밖의 사본은 디스크에 캐시가 없을 때만 통과한다. Git 작업 트리 안에서 인덱스를 읽지 못하면 실패한다.
+    parent=$ROOT
+    while [[ -n $parent && ! -e "$parent/.git" && ! -L "$parent/.git" ]]; do parent=${parent%/*}; done
+    if [[ -n $parent || -n ${GIT_DIR:-} || -e "$ROOT/$FGA_DIR/charts" || -L "$ROOT/$FGA_DIR/charts" ]]; then
+      fga_fail 0 "$FGA_DIR/charts" 'Git 인덱스를 읽을 수 없어 차트 캐시 추적 여부를 확인할 수 없다(⓪)'
+      return 0
+    fi
+  elif [[ -n $tracked_cache ]]; then
+    fga_fail 0 "$FGA_DIR/charts" 'Git 인덱스에 추적 파일이 있다 — Helm 인플레이트 캐시는 추적할 수 없다(⓪)'
+    return 0
+  fi
+  if grep -Eq '^[[:space:]]*helmCharts:' "$kfile" && ! need_tool "16 FGA" helm; then FGA_STATE=skip; return 0; fi
+  for ((i = 0; i < SRC_N; i++)); do
+    if [[ ${SRC_KIND[i]} == rendered && ${SRC_PATH[i]} == "$FGA_DIR" ]]; then idx=$i; break; fi
+  done
+  if [[ $idx == -1 ]]; then fga_fail 0 "$AK_L" '렌더 결과 없음 — 검사 1의 kustomize build 진단 참조'; return 0; fi
+  if ! ak_load "$idx" || ! ak_objects; then fga_fail 0 "$AK_L" 'yq 추출 실패 — kind · apiVersion · metadata.name 또는 노드 행을 판독할 수 없음'; return 0; fi
+  fga_chart_tgz "$kfile"
+  for ((d = 0; d < AK_NDOC; d++)); do
+    [[ ${AK_DKIND[d]} == Deployment ]] || continue
+    nd=$((nd + 1))
+    for name in "${deploys[@]}"; do
+      if [[ ${AK_DNAME[d]} == "$name" ]]; then
+        counts[$name]=$((${counts[$name]:-0} + 1))
+        AK_DI[$name]=$d
+      fi
+    done
+  done
+  if [[ $nd == 0 ]]; then
+    if [[ $ROOT == "$REPO_ROOT" ]]; then fga_fail 0 "$AK_L" 'Deployment 0개 — 저장소 루트에 필수'
+    else FGA_STATE=none-deploy; fi
+    return 0
+  fi
+  for name in "${deploys[@]}"; do
+    case ${counts[$name]:-0} in
+      0) fga_fail 0 "$AK_L" "Deployment $name 없음"; invalid=1 ;;
+      1) ;;
+      *) fga_fail 0 "$AK_L" "Deployment $name ${counts[$name]}개 — 정확히 하나"; invalid=1 ;;
+    esac
+  done
+  [[ $invalid == 0 ]] || return 0
+  FGA_STATE=ok
+  fga_service; fga_rbac; fga_psa; fga_secret; fga_image; fga_env
+  fga_nodesel; fga_annot; fga_hook; fga_objects; fga_resources; fga_volumes
+}
+
+check_16_openfga() {
+  header 16 'OpenFGA 렌더, ExternalSecret 소비자, operator 정책과 권한(계약 §validate.yml 4 ⓪–⑮)'
+  need_tool "16 FGA" yq || return 0
+  need_tool "16 FGA" kustomize || return 0
+  local before=$N_FAIL message='' FGA_STATE=fail FGA_CHART_VER='' FGA_CHART_TXT=''
+  local AK_L="$FGA_DIR (rendered)"
+  local -A AK_DI=() AK_MI=()
+  fga_local_render
+  fga_np
+  fga_cross_render
+  case $FGA_STATE in
+    ok) message="객체 $AK_NDOC개 · 서버와 operator 계약 · $FGA_CHART_TXT" ;;
+    none-dir) message="$FGA_DIR 없음 — 부분 트리(픽스처)라 대상 없음" ;;
+    none-deploy) message='Deployment 0개 — 부분 트리(픽스처)라 대상 없음' ;;
+    *) return 0 ;;
+  esac
+  finish_group "16 FGA" "$FGA_DIR (rendered): $message · 저장소 전체 소비자 · 정책 · 참조 검사" "$before"
+}
+
+# -----------------------------------------------------------------------------
 # 실행
 # -----------------------------------------------------------------------------
 if [[ $ONLY_AUTHOR == 1 ]]; then
@@ -6331,6 +7492,7 @@ check_13_rbac
 check_13_appproject  # 13.7(T075) — AppProject의 자리와 dev/prod 꼴(전 렌더 · 부분 트리에서도 그대로)
 check_14_app         # 14.0–14.8(T075) — 앱 렌더 검사(pod 표)
 check_15_authentik   # 15.0–15.13(T080) — platform/authentik 렌더 검사 · 15.11은 저장소 렌더 전체
+check_16_openfga     # 16.0–16.15(T082)
 
 printf '\n== 요약 ==\n'
 printf 'PASS %d · FAIL %d · WARN %d · SKIP %d\n' "$N_PASS" "$N_FAIL" "$N_WARN" "$N_SKIP"

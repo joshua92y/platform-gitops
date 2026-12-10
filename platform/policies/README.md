@@ -31,7 +31,7 @@
 | 파일 | 내용 | 객체 수 | 정본 |
 |---|---|---|---|
 | `namespaces.yaml` | Namespace 14개 + PSA 라벨(`enforce`=`warn`=`audit`) + 삭제 보호 어노테이션 | 14 | `network-policy.md` §네임스페이스 표 |
-| `policies-common.yaml` | 공통 정책 세트 5종 + 조건부 2종 | 49 | 같은 문서 §정책 세트(공통 5종 표 + 조건부 2종 표) |
+| `policies-common.yaml` | 공통 정책 세트 5종 + 조건부 2종 | 50 | 같은 문서 §정책 세트(공통 5종 표 + 조건부 2종 표) |
 | `policies-matrix.yaml` | 클러스터 **내부** 허용 매트릭스(도착 ingress 22 + 출발 egress 11) | 33 | 같은 문서 §허용 매트릭스 — 클러스터 내부 |
 | `policies-external.yaml` | 클러스터 **밖**·노드 IP egress | 13 | 같은 문서 §허용 매트릭스 — 클러스터 밖 · 노드 IP |
 | `quota.yaml` | `jt-dev`·`jt-prod`의 ResourceQuota + LimitRange | 4 | `spec.md` FR-039 · `gitops-repo.md` §네임스페이스 |
@@ -59,7 +59,7 @@
 
 | 종류 | 이름 |
 |---|---|
-| 공통 세트 | `default-deny` · `allow-dns` · `allow-same-namespace` · `allow-kube-api` · `allow-apiserver-webhook` |
+| 공통 세트 | `default-deny` · `allow-dns` · `allow-same-namespace` · `allow-kube-api`(`identity`는 openfga-operator 파드만) · `allow-apiserver-webhook` |
 | 조건부 | `deny-imds`(`kube-system` 전용) · `allow-imds`(`vault` 전용) |
 | 도착 ns ingress | `allow-from-<출발>` · `allow-scrape-from-monitoring` · `allow-otlp-from-<출발>` |
 | 출발 ns egress(내부) | `allow-egress-to-<도착>` · `allow-egress-scrape` |
@@ -81,7 +81,7 @@
 위 §계약 인용 규약을 볼 것. 파일 약어: **C** = `policies-common.yaml` ·
 **M** = `policies-matrix.yaml` · **E** = `policies-external.yaml`.
 
-### 3.1 공통 세트 · 조건부 (C, 49장)
+### 3.1 공통 세트 · 조건부 (C, 50장)
 
 계약 §정책 세트의 표는 정책 이름이 곧 행 키다. 매트릭스 쪽에도 짝이 있는 행은 그 행 키를 함께 적는다.
 
@@ -90,7 +90,7 @@
 | §정책 세트 `default-deny` | ingress·egress 전면 차단 | `default-deny` | `kube-system` 제외 13 | 13 |
 | §정책 세트 `allow-dns` + §내부 매트릭스 `전 ns → kube-dns 53` | → `kube-system` kube-dns 53 UDP·TCP | `allow-dns` | 같은 13 | 13 |
 | §정책 세트 `allow-same-namespace` | 자기 ns 안 통신 | `allow-same-namespace` | `argocd` `data` `cnpg-system` `external-secrets` `cert-manager` `monitoring` `identity` | 7 |
-| §정책 세트 `allow-kube-api` + §외부 매트릭스 `위 10 ns → 노드 A private IP 6443` | → 노드 A/32 6443(K8s API) | `allow-kube-api` | `argocd` `vault` `external-secrets` `cert-manager` `cnpg-system` `data` `monitoring` `system-upgrade` `reloader` `cloudflared` | 10 |
+| §정책 세트 `allow-kube-api` + §외부 매트릭스 `위 11 ns → 노드 A private IP 6443` | → 노드 A/32 6443(K8s API) | `allow-kube-api` | `argocd` `vault` `external-secrets` `cert-manager` `cnpg-system` `data` `monitoring` `system-upgrade` `reloader` `cloudflared` `identity`(openfga-operator 파드만) | 11 |
 | §정책 세트 `allow-apiserver-webhook` + §외부 매트릭스의 `노드 A private IP → vault 8200` 행 및 `노드 A private IP 및 노드 A flannel 터널 장치 주소 → cert-manager · external-secrets · cnpg-system` 행 | ← 노드 A/32(webhook · port-forward) **+ 노드 A flannel-wg/32**(`cert-manager` · `cnpg-system` = T042 PR-A · `external-secrets` = T045 G1p) ※ | `allow-apiserver-webhook` | `cert-manager` 10250 · `external-secrets` 10250 · `cnpg-system` 9443 · `vault` 8200 | 4 |
 | §정책 세트 `deny-imds` | IMDS만 제외한 egress 허용 1장 | `deny-imds` | `kube-system` 전용 | 1 |
 | §정책 세트 `allow-imds` + §외부 매트릭스 `vault → 169.254.169.254 80` | → IMDS 169.254.169.254:80 | `allow-imds` | `vault` 전용 | 1 |
@@ -166,7 +166,7 @@
 | `cloudflared` → 노드 A 22 · 노드 B 22 | `allow-egress-ssh-nodes`(2행 = 1장 2목적지) | E |
 | 노드 A private IP → `vault` 8200 | `allow-apiserver-webhook` | C |
 | 노드 A private IP **및** 노드 A flannel 터널 장치 주소 → `cert-manager`·`external-secrets`·`cnpg-system` | 〃 | C |
-| 위 10 ns → 노드 A private IP 6443 | `allow-kube-api` | C |
+| 위 11 ns(`identity`는 openfga-operator 파드만) → 노드 A private IP 6443 | `allow-kube-api` | C |
 
 `allow-egress-external-443` 9장 = `identity` `jt-dev` `jt-prod` `cert-manager` `vault` `argocd`
 `data` `monitoring` `system-upgrade`. NetworkPolicy는 FQDN을 지원하지 않으므로 계약의 "용도"
@@ -177,17 +177,17 @@
 ## 4. 검산
 
 ```bash
-kustomize build platform/policies | kubeconform -strict -summary   # Valid 125 / Invalid 0
+kustomize build platform/policies | kubeconform -strict -summary   # Valid 126 / Invalid 0
 kustomize build platform/policies | yq -N '.kind' | sort | uniq -c
-#   14 Namespace · 95 NetworkPolicy · 2 ResourceQuota · 2 LimitRange
-#    1 ServiceAccount · 2 ClusterRole · 3 ClusterRoleBinding · 3 Role · 3 RoleBinding   = 125
+#   14 Namespace · 96 NetworkPolicy · 2 ResourceQuota · 2 LimitRange
+#    1 ServiceAccount · 2 ClusterRole · 3 ClusterRoleBinding · 3 Role · 3 RoleBinding   = 126
 kustomize build platform/policies | yq -N 'select(.kind=="NetworkPolicy") | .metadata.name' | sort | uniq -c
-#   default-deny 13 · allow-dns 13 · allow-same-namespace 7 · allow-kube-api 10 ·
-#   allow-apiserver-webhook 4 · deny-imds 1 · allow-imds 1  (= 공통 49)
-#   + 내부 매트릭스 33 + 외부·노드 13 = 95
+#   default-deny 13 · allow-dns 13 · allow-same-namespace 7 · allow-kube-api 11 ·
+#   allow-apiserver-webhook 4 · deny-imds 1 · allow-imds 1  (= 공통 50)
+#   + 내부 매트릭스 33 + 외부·노드 13 = 96
 ```
 
-NetworkPolicy 95 = 공통 49 + 내부 33 + 외부 13. 이 수치가 바뀌면 계약 표가 먼저 바뀌었어야 한다.
+NetworkPolicy 96 = 공통 50 + 내부 33 + 외부 13. 이 수치가 바뀌면 계약 표가 먼저 바뀌었어야 한다.
 전체 lint는 저장소 루트에서 `bash tests/validate.sh`(검사 5.0–5.6이 이 디렉터리를 본다).
 
 ---
@@ -303,7 +303,7 @@ kubectl delete networkpolicy -A -l app.kubernetes.io/part-of=platform-policies
 | ~~`cnpg-system` → `data` 8000(operator → instance status, 추정) 행 없음~~ **해소(2026-10-13 · T053 선행)** — 계약 §내부 매트릭스에 행 `cnpg-system`(operator pod만 — `app.kubernetes.io/name=cloudnative-pg`) → `data` 8000 추가(모노레포, T052 리뷰 K1) + 정책 한 쌍 `data/allow-from-cnpg-operator` · `cnpg-system/allow-egress-to-data`(이 PR, §3.2 표) | (해소) CNPG operator → 인스턴스 manager API 8000(`/pg/status` 상태 수집 · 백업 요청 · in-place update — CNPG 1.30 security.md·networking.md "the operator needs to communicate to each instance on TCP port 8000"). 계약 §정책 세트 `allow-same-namespace` 사유의 "CNPG operator ↔ instance"는 오분류였다(operator `cnpg-system` · 인스턴스 `data` — 다른 ns) — 같은 날 정정 | 계약 먼저(모노레포 2026-10-13 커밋) → 정책 한 쌍(이 PR). 5432는 열지 않는다(VD — T053에서 operator 로그로 판정; 필요해지면 계약 행 → 정책 순서로) |
 | ~~`allow-apiserver-webhook`의 ipBlock = 노드 A/32 — 노드 B 배치 webhook은 flannel-wg 주소로 도착할 수 있음~~ **해소(2026-09-09 · T042 PR-A)** — VD-W 실측: apiserver → 파드 IP 직접 dial의 출발 IP는 노드 A flannel-wg 주소 `10.42.0.0`(노드 A podCIDR의 네트워크 주소)이다 | (해소) cert-manager 10250 · cnpg-system 9443(T042 PR-A) · external-secrets 10250(T045 G1p)에 `10.42.0.0/32` **add-only** 추가 — 기존 `10.0.7.78/32`는 유지 | ~~계약 정정 대기~~ **해소(모노레포 `d5f8a82`, PR #13 머지 전)** — §정책 세트 `allow-apiserver-webhook` 행과 §외부 매트릭스 webhook 행의 출발 열에 "노드 A flannel 터널 장치 주소"가 들어갔고, webhook 행에 잘못 걸려 있던 port-forward 근거 문장은 삭제된 뒤 "이 정책의 두 행은 메커니즘이 다르다" 항으로 대체됐다 · **잔여 1건 `external-secrets` 해소(T045 G1p · D6 = A, 2026-09-17)** — 계약이 webhook 행에 열거하는 세 ns 중 이 ns에만 flannel 주소가 없던 **미결 결정**을 add-only로 닫았다(기존 `10.0.7.78/32` + TCP 10250 유지). 값의 검증 수단은 **머지 전 노드 A 실측**(`ip -4 -o addr show flannel-wg`의 장치 주소 · `ip route get <다른 노드(B)의 파드 IP>`의 `src` = 노드 간 경로의 출발 주소)과 하네스 `np-set-5`(노드 객체 유도값 대조)이고, **2026-09-18 실측으로 확정됐다(세 값 일치 = `10.42.0.0`: 장치 주소 · `ip route get 10.42.1.14`의 `src` · `.spec.podCIDR` `10.42.0.0/24`의 네트워크 주소)**. 기록은 모노레포 런북 `docs/runbooks/bootstrap.md` §3 T045 절이다. **증명 범위의 한계**: ESO와 API 서버가 모두 노드 A라 동일 노드에서는 kube-router의 LOCAL 예외로 flannel 주소 없이도 **통과한다**(그 예외의 체인 실물도 2026-09-18에 확인했다 — ESO webhook 파드 대상 `KUBE-POD-FW-*`에 `--src-type LOCAL -j ACCEPT` 1행. 같은 노드 경로의 출발지는 `cni0` 브리지 `10.42.0.1`이라 허용 집합 밖이었다) — 2026-09-17 G1 머지 후 · G1p 머지 전 server-side dry-run 실측(`exit 0` + `created (server dry run)`, 음성 대조 = `admission webhook "validate.externalsecret.external-secrets.io" denied the request`). 즉 **오늘의 성공은 이 추가와 무관하게 성립했다** — 이 ns의 flannel `/32`는 오늘 어떤 트래픽으로도 실증되지 않았고 **노드 간 webhook 경로는 미실측**이다. 그래서 이것은 기능 복구가 아니라 **계약 준수 + 파드가 노드 B로 옮겨져도 깨지지 않게 하는 선제 적용**이다(cnpg-system 행과 같은 취지). `platform-policies` Application은 `automated{prune:false, selfHeal:true}`라 **머지가 곧 적용**이다 |
 | ~~cert-manager `dns01RecursiveNameservers`가 1.1.1.1**/8.8.8.8** — 매트릭스에는 1.1.1.1/32 행만~~ **해소(커밋 2026-09-09 `8cb1149` · 확인 2026-09-10)** | (해소) 설계 결정 D2 = A로 values를 계약에 맞췄다 — `platform/cert-manager/kustomization.yaml`의 `dns01RecursiveNameservers`가 `"1.1.1.1:53"` **단독**이고 `dns01RecursiveNameserversOnly: true`가 짝이다. 계약 행 1개 · 정책 1장 · values 셋이 일치한다 | **규율**: 8.8.8.8이든 다른 리졸버든 되넣으려면 ① 계약 §외부 매트릭스에 행 추가 ② `policies-external.yaml`에 정책 1장 추가 ③ 그다음 values. values만 먼저 고치면 그 리졸버로 나가는 질의가 정책에 막혀 조용히 타임아웃하고, 증상은 "DNS-01이 pending에서 안 넘어간다"로만 보인다 |
-| `identity`에 `allow-kube-api` 없음(Authentik outpost의 in-cluster API 시도) | 오류 로그 가능(기능 영향 없음 추정) | Authentik 태스크에서 관찰 |
+| `identity`에서는 `openfga-operator` 파드만 `allow-kube-api`를 쓴다(T082) | Authentik outpost가 in-cluster API에 접근하면 오류 로그가 남을 수 있다 | Authentik 태스크에서 관찰 |
 | `agent-view`의 `applications` 권한: `tasks.md` T041 문면은 `argocd-applications-view` get·list, `hostnames-and-access.md` §클러스터(K8s)의 `agent-view-extra` 항은 get·list·watch | `kubectl get app -w` 거부 | converge에서 문면·계약 통일(현재는 `tasks.md` 문면을 따름) |
 | CoreDNS 업스트림이 IMDS 주소(`169.254.169.254`)이면 `deny-imds`(ports 없음)가 외부 이름 해석을 끊는다 | 적용 시 전면 DNS 실패 | 적용 전 노드 실측(VD-DNS) — IMDS면 계약 개정 후 예외 1장 |
 | 계약의 `cloudflared` → 외부 7844·443 행이 **프로토콜을 적지 않는다**(매트릭스에 프로토콜 열이 없다) | 문면만 보면 "TCP만"으로 읽을 여지가 있고, 그 판독을 따르면 QUIC이 막혀 http2로 **조용히 폴백**한다(기능은 유지, 성능·재연결 특성 저하) | **정책 쪽은 이미 정해졌다** — 2026-09-08 사용자 결정 A(용도 열의 "QUIC/HTTP2"를 그대로 읽는다)로 `allow-egress-tunnel`은 **UDP 7844 + TCP 7844 + TCP 443**을 선언한다(`policies-external.yaml`이 정본). 남은 것은 계약 문면뿐: 매트릭스에 프로토콜 열을 두거나 그 행의 포트 열을 `7844(UDP·TCP) · 443(TCP)`로 적어 해석 여지를 없앤다(동작 변경 아님). 확인은 cloudflared 로그의 `Registered tunnel connection` `protocol=quic` |
@@ -314,7 +314,7 @@ kubectl delete networkpolicy -A -l app.kubernetes.io/part-of=platform-policies
 
 | 상수 | 값 | 쓰이는 곳 |
 |---|---|---|
-| 노드 A private IP | `10.0.7.78` | `allow-kube-api`(6443) · `allow-apiserver-webhook` · `allow-egress-kubelet` · `allow-egress-ssh-nodes` |
+| 노드 A private IP | `10.0.7.78` | `allow-kube-api`(6443 · `identity`에서는 openfga-operator 파드만) · `allow-apiserver-webhook` · `allow-egress-kubelet` · `allow-egress-ssh-nodes` |
 | 노드 A flannel-wg 주소 | `10.42.0.0` (= 노드 A `.spec.podCIDR` `10.42.0.0/24`의 **네트워크 주소**) | `allow-apiserver-webhook`(`cert-manager` 10250 · `external-secrets` 10250 · `cnpg-system` 9443) — apiserver가 **다른 노드의** 파드 IP로 직접 dial할 때의 출발 IP(같은 노드 파드로 가는 경로는 `cni0`를 타고 `src`가 `10.42.0.1`(브리지 주소)이라 flannel 주소가 아니다 — 2026-09-18 실측. cert-manager·cnpg-system = VD-W 실측 2026-09-09 · external-secrets = T045 G1p D6 = A 2026-09-17, 값의 검증 수단은 머지 전 노드 A 실측(`flannel-wg` 장치 주소 · **다른 노드(B)의 파드 IP**로의 `ip route get` `src`)과 하네스 `np-set-5`이며, **2026-09-18 실측으로 확정됐다 — 세 값 일치 = `10.42.0.0`**. 기록은 모노레포 런북 `docs/runbooks/bootstrap.md` §3 T045 절). 노드 재조인·재이미지 시 `.spec.podCIDR`과 **재대조**할 것 — 리스가 바뀌면 이 규칙은 조용히 무력해진다 |
 | 노드 B private IP | `10.0.10.193` | `allow-egress-kubelet` · `allow-egress-ssh-nodes` |
 | IMDS | `169.254.169.254` | `deny-imds`(except) · `allow-imds`(:80) · 외부 규칙 except |

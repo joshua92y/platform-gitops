@@ -44,7 +44,7 @@ required check `validate`가 부르는 검사 본체와 그 자기검사(무엇�
     - main 쪽 기준은 **실행 시점의** `origin/main` 끝이다. PR 브랜치가 뒤처져 있으면 PR 쪽(merge ref)에 main의 새 변경이 없어 그 변경이 diff에 거꾸로 섞여 보인다 — ruleset이 브랜치를 main 최신으로 요구하므로(strict) 머지 직전에는 같다.
     - 렌더는 `kustomize build`이지 Argo CD가 실제로 적용한 결과가 아니다 — Application이 source를 덮어쓰지 않는다는 검사 7.4(`spec.source`의 kustomize · helm · directory 설정 · multi-source · hydrator 금지)가 둘을 같게 만든다. 클러스터의 라이브 상태와의 차이(수동 변경 · drift)는 보이지 않는다.
     - 포크 PR에는 코멘트가 없다(job 요약만).
-    - helm 차트를 쓰는 컴포넌트는 렌더에 네트워크가 필요하다(차트 저장소). 렌더 한도는 디렉터리마다 60초(+ 정리 10초)이고 job 한도는 25분이다 — 네트워크를 쓰는 helm 디렉터리가 PR 쪽 · main 쪽 모두 한도에 걸려도 (PR 쪽 수 + main 쪽 수) × 70초 + 여유 ≥ 3분 안에 끝나도록 정한 값이라(T080 뒤 7 + 7 = 16분 20초 · SP-1 끝 예상 9 + 9 = 21분) job이 끝까지 돌고, 내려받기가 실패한 디렉터리는 렌더 실패 행으로 코멘트에 실린다. **차트 저장소 장애가 그보다 길게 job을 붙잡아 job 한도를 넘기거나 `render-diff`가 다른 까닭으로 실패하면 코멘트가 갱신되지 않고 이전 커밋의 코멘트가 남는다** — 코멘트 머리의 PR head SHA를 본다. helm 디렉터리를 더하는 PR이 이 한도를 다시 계산한다(워크플로의 `render-diff` `timeout-minutes` 주석).
+- helm 차트를 쓰는 컴포넌트는 렌더에 네트워크가 필요하다(차트 저장소). 렌더 한도는 디렉터리마다 60초(+ 정리 10초)이고 job 한도는 25분이다 — 네트워크를 쓰는 helm 디렉터리가 PR 쪽 · main 쪽 모두 한도에 걸려도 (PR 쪽 수 + main 쪽 수) × 70초 + 여유 ≥ 3분 안에 끝나도록 정한 값이라(T082 뒤 8 + 8 = 18분 40초 · SP-1 끝 예상 9 + 9 = 21분) job이 끝까지 돌고, 내려받기가 실패한 디렉터리는 렌더 실패 행으로 코멘트에 실린다. **차트 저장소 장애가 그보다 길게 job을 붙잡아 job 한도를 넘기거나 `render-diff`가 다른 까닭으로 실패하면 코멘트가 갱신되지 않고 이전 커밋의 코멘트가 남는다** — 코멘트 머리의 PR head SHA를 본다. helm 디렉터리를 더하는 PR이 이 한도를 다시 계산한다(워크플로의 `render-diff` `timeout-minutes` 주석).
     - **kustomization 디렉터리도 directory source 경로도 아닌 파일의 변경은 보이지 않는다** — `bootstrap/root-app.yaml` · `tests/` · `.github/` · 문서 등(그런 파일만 바꾼 PR은 "렌더 변경 없음"이다 — Application의 `source.path`를 바꿔 대상 경로가 달라지는 경우만 그 경로가 표에 나온다). 그 변경은 PR의 파일 diff로 본다.
     - **비결정 렌더는 감지하지 않는다** — 차트가 렌더마다 난수 · 시각 · 새 인증서를 넣으면 파일이 그대로여도 그 디렉터리가 바뀐 것으로 나온다(오늘의 차트 넷은 결정적이다).
     - Secret 값은 어디에도 싣지 않으므로 값의 **내용**이 어떻게 바뀌었는지는 보이지 않는다(바뀌었다는 사실만). directory source는 `*.yaml` · `*.yml` · `*.json`만 본다(`.jsonnet`은 평가하지 않는다).
@@ -123,14 +123,14 @@ yq · `sha256sum`(없으면 `shasum`)과 기본 셸 도구뿐). CI(`validate.yml
 
 ## 규칙
 
-- `validate.sh`는 `--root` 트리(와 명시적으로 넘긴 diff 파일) 밖을 읽거나 쓰지 않고(예외: 저장소 밖 임시 경로 셋 — kubeconform 스키마 캐시 · 검사 1의 CRD 파생 스키마 디렉터리 `${TMPDIR:-/tmp}/validate-crd-schemas.*`(실행 뒤 삭제) · (T080) 검사 15.0의 차트 tgz 대조 디렉터리 `${TMPDIR:-/tmp}/validate-ak-chart.*`(대조 뒤 곧바로 · EXIT trap으로 삭제)), 스크립트가 직접 임시 파일을 만들지 않으며(파이프·변수만 — 단, CRD 파생 스키마 파일과 15.0의 `index.yaml` · tgz는 그 임시 디렉터리에만 쓰고, 검사 1의 kustomize `--enable-helm` 인플레이트가 `<kustomization>/charts/` 아래에 차트를 풀어 둔다. 빌드 산출물이며 `.gitignore` 대상이다), 자격·비밀을 요구하지 않는다.
+- `validate.sh`는 `--root` 트리와 명시적으로 넘긴 diff 파일을 검사한다. 저장소 밖에는 kubeconform 스키마 캐시, 검사 1의 CRD 파생 스키마, 15.0 · 16.0의 차트 대조용 임시 파일을 둔다. CRD 파생 스키마는 실행이 끝날 때, `index.yaml`과 tgz는 대조가 끝날 때 지운다. kustomize의 `--enable-helm`은 `<kustomization>/charts/`에 차트를 풀며 이 캐시는 `.gitignore` 대상이다. 검사에는 클러스터 자격이나 비밀 값이 필요하지 않다.
 - 검사를 추가·변경하면: 부정 픽스처 1개 + `validate.tests.sh` 단언 + `fixtures/positive/` 통과를 함께 갱신한다. **예외(T075)**: 검사 3.9 · 7.1 · 7.5 · 11.6 · 11.7 · 13.7 · 14.x(와 검사 1 「네트워크 없는 렌더」의 심 케이스)의 부정 사례는 커밋하는 픽스처 디렉터리 대신 `validate.tests.sh`가 `tests/.tmp/<케이스>`에 만든다(positive의 앱 부분 사본 · 빈 트리 + 변이 하나 — 결함이 변이 한두 줄이라 디렉터리 100개를 커밋하지 않는다). 케이스 이름 = 설계 D9 표의 부정 픽스처 이름 · 리뷰 재현 이름이고, 단언 규칙(고유 `+[FAIL]` · `-[PASS] <코드>` · 다른 새 코드의 `-[FAIL]` — `AP_ALL`)은 위와 같다. (T080) 검사 15.0의 받기 판정(URL · 응답 갈래)도 픽스처 디렉터리 대신 함수 하네스(`ak-tgz-*` — `tests/.tmp/ak-tgz/<케이스>`의 시나리오 파일 + 가짜 `curl`)로 본다.
 - **부분 트리 픽스처의 exit 1은 판정 근거가 아니다.** 부정 픽스처는 대개 최소 트리라 무관한 검사(5.1 POL-ns · 5.2 POL-set 등)도 FAIL해 결함이
   없어도 exit 1이다. 근거는 그 하위 검사에 **고유한** `+[FAIL] <코드> — …` 단언과, 그 그룹의 PASS 줄이 없다는 `-[PASS] <코드>` 음성 단언이다
   (검사 7.4·10의 픽스처는 모두 이 음성 단언을 건다 — 2026-09-28 검증 V-A7). 분기 하나를 지웠을 때 어떤 픽스처가 깨지는지로 단언의 고유성을 확인한다.
 - 계약 표(sync-wave·네임스페이스·정책 세트·포트·ClusterSecretStore·차트 저장소 허용 목록 `HELM_CHART_TABLE`·권한 경계 기준선 `RBAC_*`·images 항목의 허용 키 `IMG_ENTRY_KEYS`·(T075) 앱 렌더 검사의 pod 표와 딸린 표 · 금지 env · AppProject 허용 · 금지 목록 · 앱 Application 꼴 · 앱 kustomization 허용 키 `APP_*`)를 바꾸면 `validate.sh`의 해당 표만 바꾼다 — 다른 곳에 중복 기재하지 않는다. kustomization 필드 정본 철자 `KUST_FIELDS`와 경로를 받는 구조체 항목의 정본 필드 `KUST_NESTED`(11.7)는 계약 표가 아니라 kustomize 소스(그 판의 `api/types/kustomization.go` · `patch.go` · `replacement*.go` · `*args.go` · `kvpairsources.go` · `helmchartargs.go`)에서 정한다 — kustomize를 올리면 그 판의 소스로 다시 정한다.
 - 검사 9가 쓰는 상수(`CSS_TABLE`·`CSS_SA_NS`·`CSS_VAULT_*`·`CSS_K8S_REMOTE_NS`·`CSS_COND_TABLE`·`CSS_COND_PLATFORM_EXCLUDE`)는 5.6의 노드 주소와 **성격이 다르다.** 노드 주소는 재이미지·재조인으로 바뀌는 런타임 값이라 다섯 곳을 함께 고쳐야 하지만, 검사 9의 값은 **계약 문면**(§ClusterSecretStore 5개 표 · §이름·인증 규약)이라 계약을 고칠 때만 함께 바꾼다. 복제본은 `validate.sh`의 그 블록 하나뿐이다(store 매니페스트 자체는 검사 대상이지 사본이 아니다).
-- 검사 5.6이 쓰는 노드 A 주소 2개(private `/32` · flannel 터널 장치 `/32`)는 여러 곳에 복제돼 있다. 노드 재이미지·재조인으로 값이 바뀌면 **아래 다섯 곳을 한 PR에서 함께** 바꾼다 — 아무것도 고치지 않으면 검사는 통과하면서 정책만 조용히 무력해지고, 일부만 고치면 5.6·자기검사가 FAIL한다. 이 목록은 **검사 5.6 관련 복제본**이다(private IP는 그 밖에 `allow-kube-api` 10장과 `policies-external.yaml`의 노드 IP 규칙에도 있다 — 전체는 `platform/policies/README.md` 상수 표의 "쓰이는 곳" 열을 따른다): ① `platform/policies/policies-common.yaml`의 `allow-apiserver-webhook` 4장 ② `tests/validate.sh`의 상수 `NODE_A_PRIVATE_CIDR`·`NODE_A_FLANNEL_CIDR` ③ `tests/fixtures/positive/platform/policies/policies-common.yaml`의 webhook 4장 ④ `tests/fixtures/pol-webhook-src/**`의 정책 픽스처 ⑤ `tests/validate.tests.sh`의 5.6 단언 문자열(빠짐·여분 목록).
+- 검사 5.6이 쓰는 노드 A 주소 2개(private `/32` · flannel 터널 장치 `/32`)는 여러 곳에 복제돼 있다. 노드 재이미지·재조인으로 값이 바뀌면 **아래 다섯 곳을 한 PR에서 함께** 바꾼다 — 아무것도 고치지 않으면 검사는 통과하면서 정책만 조용히 무력해지고, 일부만 고치면 5.6·자기검사가 FAIL한다. 이 목록은 **검사 5.6 관련 복제본**이다(private IP는 그 밖에 `allow-kube-api` 11장(`identity`는 operator 파드만, 16.14도 같은 상수를 사용)과 `policies-external.yaml`의 노드 IP 규칙에도 있다 — 전체는 `platform/policies/README.md` 상수 표의 "쓰이는 곳" 열을 따른다): ① `platform/policies/policies-common.yaml`의 `allow-apiserver-webhook` 4장 ② `tests/validate.sh`의 상수 `NODE_A_PRIVATE_CIDR`·`NODE_A_FLANNEL_CIDR` ③ `tests/fixtures/positive/platform/policies/policies-common.yaml`의 webhook 4장 ④ `tests/fixtures/pol-webhook-src/**`의 정책 픽스처 ⑤ `tests/validate.tests.sh`의 5.6 단언 문자열(빠짐·여분 목록).
 - 계약 `network-policy.md`에는 값이 없다(자리표시자뿐) — 값이 바뀌어도 계약은 고칠 것이 없고, **메커니즘이 바뀔 때만** 모노레포에서 별도 커밋으로 고친다. 모노레포 쪽 리터럴은 private IP가 `infra/oci/instances.tf`·`infra/oci/network.tf`·`infra/bootstrap/k3s-*.sh`·`infra/cloudflare/variables.tf` 등에 있고(별도 저장소·별도 커밋 — **전수는 모노레포에서 grep**한다), flannel 값은 런북·빌드 노트의 실측 기록뿐이다(`np-set-5`는 노드 객체에서 유도하므로 바꿀 상수가 없다).
 - **T047 필수 조건**(구현: `validate.yml` 스텝 2·4 — 「CI 배선 상태」): 작성자 lint(검사 6)는 PR head가 아니라 **base ref의 `tests/validate.sh`**를 **`--only-author`**로 실행한다 — `git show "<base>:tests/validate.sh" > tests/validate.base.sh && bash tests/validate.base.sh --only-author`(`<base>`는 base ref(main) 쪽 커밋 — 예: `$VALIDATE_BASE_SHA`. 같은 `tests/` 안에 두어야 저장소 루트 판정이 유지된다).
   - base 스크립트로 돌리므로 App이 같은 PR에서 스크립트를 고쳐 검사를 무력화할 수 없다(main의 규칙으로 판정한다).
@@ -177,7 +177,7 @@ yq · `sha256sum`(없으면 `shasum`)과 기본 셸 도구뿐). CI(`validate.yml
     `<<` 키는 `IMG-keys` — 엄격한 쪽이다).
 - 4b(platform 이미지 digest 경고)는 `image:` **스칼라 줄만** 검사한다 — helm values의 분리형 `image.repository` / `image.tag`는 보지 않는다(Renovate `pinDigests`와 컴포넌트 태스크의 수동 병기에 맡긴다).
 - 검사 5.6(`allow-apiserver-webhook`)이 **보는 것**: `platform/policies/` 아래 원본 YAML **과 그 디렉터리의 `kustomize build` 렌더 결과**, 출발 `ipBlock` cidr 집합(값 단위 정확 일치 · 중복 금지 · 형식 검사 · `except` 금지 · ipBlock 아닌 peer와 혼합 peer 금지), 계약 포트 집합(정확 일치 · 정수 · `endPort` 금지) · `protocol`(TCP만). 렌더 쪽은 세 가지를 더 본다: `patches`·merge key로 **넓어지는** 경우, 표 밖 ns에 같은 이름이 **나타나는** 경우(`kind: List` 풀림 · ns 변경 — 5.2의 EXCLUSIVE는 원본 파일만 본다), 표의 4개 ns에서 정책이 **사라지는** 경우(이름·ns 변경).
-- 검사 5.6이 **보지 않는 것**: 그 주소가 **오늘의 노드 실물과 같은지**(리스가 바뀌면 정책은 조용히 무력해진다 — 라이브 대조는 모노레포 하네스 `np-set-5`가 노드 객체 InternalIP · `.spec.podCIDR`에서 유도해 본다), `spec.policyTypes`·`spec.podSelector`(validate 전체가 어느 정책에서도 보지 않는다), 그리고 정책이 실제로 클러스터에 적용됐는지. kustomize가 없어 검사 1이 SKIP되면 **렌더 소스가 아예 없다** — 그 사실은 5.6 PASS 줄의 "webhook 정책을 담은 소스: 원본 N · 렌더 M"에서 `M = 0`으로 드러난다.
+- 검사 5.6이 **보지 않는 것**: 그 주소가 **오늘의 노드 실물과 같은지**(리스가 바뀌면 정책은 조용히 무력해진다 — 라이브 대조는 모노레포 하네스 `np-set-5`가 노드 객체 InternalIP · `.spec.podCIDR`에서 유도해 본다), `spec.policyTypes`·`spec.podSelector`(16.14는 `identity/allow-kube-api`의 두 필드를 함께 본다), 그리고 정책이 실제로 클러스터에 적용됐는지. kustomize가 없어 검사 1이 SKIP되면 **렌더 소스가 아예 없다** — 그 사실은 5.6 PASS 줄의 "webhook 정책을 담은 소스: 원본 N · 렌더 M"에서 `M = 0`으로 드러난다.
 - 7.1의 이름 ↔ 경로 대응 예외는 `platform-tests` ↔ `platform/policies/tests` 하나다(계약 §Application 규약 이름 행 · 2026-10-29 T059). `platform-argocd`의
   경로는 `bootstrap/argocd` **하나**다(T075 · 계약 §validate.yml 6 「Argo CD 자기 관리 경로」 — 7.1의 별도 분기이고 FAIL 코드는 `7.1 WAVE-path` 그대로. 이전에는
   `platform/argocd`도 받았다: 승인 관문 밖인 `platform-argocd.yaml` · `platform/argocd/**`만 바꿔 `../../clusters/oci-k3s/projects`나 `bootstrap/argocd` + AppProject
@@ -629,3 +629,60 @@ yq · `sha256sum`(없으면 `shasum`)과 기본 셸 도구뿐). CI(`validate.yml
     SA를 거부하며 SA 객체는 15.10이 막는다(설계 D5-2 (r3) — 기록만).
   - 라이브 상태(PSA 입장 · 실제 이미지 · ESO가 만든 Secret) — 라이브 대조는 모노레포 하네스 `identity` 계열. 15.0의 tgz 대조는 index가 가리키는 tgz가 기록값과 같은지를 보며
     서명(attestation)은 보지 않는다(운영자 `gh attestation verify` — `platform/authentik/README.md` §0 · §6).
+
+## 검사 16 FGA — OpenFGA 렌더와 operator
+
+`platform/openfga`의 kustomize 렌더에는 서버와 마이그레이션 operator Deployment가 있다. operator는 서버의 파드 spec과
+`openfga.dev/*` 어노테이션을 읽어 클러스터에서 마이그레이션 Job을 만든다. 그래서 검사 16은 Job이 물려받을 이미지·권한·환경 변수·볼륨을
+서버 Deployment에서 확인한다. 정본은 모노레포 `contracts/gitops-repo.md` §validate.yml 4의 「(T082) platform/openfga 렌더」 ⓪–⑮이고,
+코드 사본은 `validate.sh`의 `FGA_*` 상수다. 정책 대상은 `contracts/network-policy.md`의 `allow-kube-api` 행을 따른다.
+
+| 검사 | 렌더에서 확인하는 내용 | 자기검사 사례 (`fga-` 뒤 이름) |
+|---|---|---|
+| 16.0 `FGA-render` | 렌더·yq 판독이 성공하고 서버와 operator Deployment가 이름별로 정확히 하나여야 한다. chart 항목이 있으면 그 판의 tgz도 검증한다. Git 인덱스가 `platform/openfga/charts/` 아래 파일을 하나라도 추적하면 실패한다(kustomize와 Argo는 그 캐시가 있으면 받지 않고 렌더하므로 tgz 대조를 비켜 간다). 렌더가 만든 추적되지 않은 캐시는 대상 밖이다. Git 작업 트리 안에서 인덱스를 읽지 못하면 실패한다. Git 작업 트리 밖의 사본은 추적 여부를 증명할 수 없어 `charts/`가 디스크에 있으면 실패한다(검사 1의 렌더가 캐시를 만들므로 그런 사본은 `git init`으로 빈 인덱스를 둔 뒤 돌린다). | `ok`, `ok-helm`, `no-dir`, `no-deploy`, `deploy-dup`, `{operator,server}-missing`, `helm-schema-typo`, `role-test-upstream`, `yq-bad`, `chart-pin{,-nover}`, `chart-cache-{tracked,untracked,unreadable}`, `tgz-*`, `pin-form` |
+| 16.1 `FGA-svc` | Service 하나의 이름·선택자·타입과 gRPC 8081, HTTP 8080의 이름·번호·대상 포트를 맞춘다. 외부 노출 필드도 검사한다. | `svc-{lb,externalips,lbfields,nodeport,port-playground,port-num,target,selector-extra,extra,missing}` |
+| 16.2 `FGA-rbac` | SA 둘의 토큰 설정과 두 Deployment의 SA, operator Role 규칙 아홉과 이름 제한 넷, RoleBinding 주체·roleRef, 클러스터 범위 RBAC를 검사한다. 저장소 렌더에서 서버 SA의 바인딩도 찾는다. | `sa-automount-{true,missing}`, `opsa-automount-false`, `role-{extra-rule,verb-star,rn-missing,rn-extra,rule-merged,rule-missing}`, `rb-{subject-ns-empty,subject-user,roleref-clusterrole}`, `{clusterrole,crb}-present`, `dep-{sa-default,automount-missing}`, `opdep-automount-false`, `sa-openfga-bound` |
+| 16.3 `FGA-psa` | 파드·컨테이너 securityContext, host 네임스페이스·포트, 컨테이너 개수·이름, 실행 인자, 프로브 처리기를 확인한다. Deployment spec·파드 spec·컨테이너의 키 집합을 검사해 operator가 Job에 복사할 추가 필드도 잡는다. | `pod-{runasnonroot-missing,seccomp-missing,hostaliases,dnsconfig,priorityclass,pullsecrets}`, `c-{ape-true,drop-missing,ro-false,privileged,cap-add,tty}`, `host-network`, `hostport`, `container-{extra,rename}`, `initc-present`, `command-present`, `args-extra`, `opargs-{watchns-missing,metrics-on}`, `lifecycle-present`, `cports-extra`, `probe-{startup-present,readiness-http}`, `opprobe-path`, `dep-spec-paused` |
+| 16.4 `FGA-secret` | Secret·ConfigMap·envFrom을 금지한다. 서버의 두 secretKeyRef와 이를 공급하는 ExternalSecret 둘의 키·property·store·target·wave를 대조한다. | `{secret,configmap,envfrom}-present`, `ref-{uri-wrongkey,optional,extra}`, `uri-literal`, `es-{property-missing,datafrom,template,target-extra-key,creationpolicy-merge,store-other,wave-missing,data-two-items}` |
+| 16.5 `FGA-image` | 서버·operator의 저장소, 태그, digest, IfNotPresent를 확인한다. 태그는 Deployment 판 라벨, 서버 차트 라벨은 차트 판과 기록 행, operator 차트 라벨은 하위 차트 이름·판과 대조한다. | `image-{tag-only,digest-wrong,repo-other}`, `opimage-{digest-wrong,latest}`, `pullpolicy-always`, `chart-label-{mismatch,form,helmver}`, `{image,chart}-pin-form` |
+| 16.6 `FGA-env` | 서버 env 21개의 이름·개수와 리터럴 값을 확인한다. CORS의 별표도 한 글자의 값이다. operator에는 파드 네임스페이스를 읽는 fieldRef 하나만 허용한다. | `env-{extra,missing,value,dup,playground-true,cors-literal}`, `openv-extra` |
+| 16.7 `FGA-nodesel` | 두 Deployment의 nodeSelector는 정확히 `role=platform`이고 추가 배치 제약은 없다. | `nodesel-{missing,extra}`, `affinity-present`, `tolerations-present`, `opnodesel-missing` |
+| 16.8 `FGA-annot` | 서버 Deployment의 wave·Reloader·마이그레이션 어노테이션과 트리거 형식, 파드 어노테이션 키 집합을 검사한다. operator Deployment와 템플릿에는 어노테이션이 없어야 한다. | `annot-{reloader-missing,wave-missing,migration-volumes,migration-sa,trigger-form,migration-enabled-missing,container-name}`, `podannot-extra`, `opannot-present` |
+| 16.9 `FGA-hook` | 객체와 파드 템플릿의 Helm·Argo 훅을 검사한다. 렌더에 Job·CronJob·Pod가 있으면 실패한다. | `hook-{helm,argocd}`, `{job,pod}-present` |
+| 16.10 `FGA-objects` | 아홉 객체의 group·kind·이름·네임스페이스를 개수까지 맞춘다. 서버 Deployment와 Service는 네임스페이스를 생략할 수 있다. | `obj-{extra,ns-default,ns-other,dup-sa,missing-es}` |
+| 16.11 `FGA-resources` | 둘 다 replicas 1. 서버 requests는 50m·128Mi, 메모리 limit은 256Mi다. operator는 10m·64Mi와 128Mi이며 둘 다 CPU limit이 없다. | `replicas-2`, `req-cpu`, `lim-cpu-present`, `oplim-mem` |
+| 16.12 `FGA-volumes` | 서버는 `pg-main-ca` Secret을 `/etc/pg`에 읽기 전용으로 마운트한다. operator의 볼륨·마운트는 0개다. | `vol-{extra,optional}`, `mount-{subpath,rw}`, `opvol-present` |
+| 16.13 `FGA-kv` | 모든 렌더·store의 ExternalSecret과 ClusterExternalSecret(`spec.externalSecretSpec`)에서 빈 마디·점 마디와 보호 경로에 걸치는 dataFrom을 검사한다. find 경로가 보호 경로의 상위 경로여도 걸린다. 플랫폼 키·DB owner 키·환경별 키는 각각의 소비 디렉터리에서만 읽을 수 있다. `apps/*/base`와 `apps/*/overlays/*`의 별표는 한 마디씩 대조한다. | `kv-{badseg,preshared-elsewhere,owner-elsewhere,env-elsewhere,find-root,find-prefix,find-prefix-env,find-other,extract,ok-cnpg,ok-apps,ok-base,glob-cwd,glob-deep}`, `kv-ces-{data,extract,find}` |
+| 16.14 `FGA-np` | `platform/policies` 렌더에서 `identity/allow-kube-api` 한 장의 spec을 대조한다. operator 선택자 두 라벨, Egress 한 규칙, 노드 /32와 TCP 6443만 허용한다. 다른 identity 정책의 CIDR·except·포트 범위까지 보아 같은 목적지에 닿는지 확인한다. Kubernetes처럼 null은 키가 없는 것과 같다(`to` · `ports` = 전체, `protocol` = TCP, `port` = 전 포트, `endPort` = 단일 포트, `except` = 없음). `spec.egress`가 null이면 규칙 0이고, 목록도 null도 아니면 판독 실패다. 이름 포트와 판독할 수 없는 포트·목적지 꼴(정수가 아닌 포트, 목록·맵 자리의 다른 꼴, 읽을 수 없는 cidr)은 그 축에서 덮는다고 본다(fail-closed). cidr는 IPv4 CIDR(옥텟 ≤ 255 · 접두 ≤ 32)로 읽히면 노드를 담는지 비교하고, IPv6만 노드가 아니다 — 앞자리 0 옥텟, 세 자리 접두, IPv4 대응 IPv6(`::ffff:` 대역 — 점 · 16진 꼴), 꼴이 틀린 값은 닿는다고 본다. 판독 가능한 `to`가 노드를 담지 않으면 닿지 않는다. operator가 렌더되면 선택자가 그 파드 라벨과 같고 서버와 다른지도 본다. | `np-{missing,selector-extra-label,selector-expressions,selector-other-value,dup,egress-port-extra,egress-cidr-other,ingress-added,second-kubeapi,policytypes,except-present,endport,partial-ok,partial-bad}`, `op-label-drift`, `np-null-{to,to-tilde,ports,both,endport,protocol,port,except,endport-443,ports-other,egress,egress-item}`, `np-tilde-egress`, `np-bad-{to,peer,ipblock,ports,port-item,protocol,endport,egress,cidr,cidr-prefix,cidr-mapped,cidr-mapped-hex,cidr-v6}`, `np-ipv6-other`, `np-port-named{,-pods}`, `np-second-{no-to,no-ports,proto-absent,endport-range,wide-cidr,udp,except-node,port-443}` |
+| 16.15 `FGA-xref` | 저장소 전체에서 operator SA에 권한을 주는 바인딩, 예약 이름을 쓰는 RBAC·SA·Secret·ExternalSecret target(ClusterExternalSecret이 만드는 ES 포함 — 빈 문자열 이름은 생략과 같다), operator의 감시 라벨·어노테이션 및 정책이 선택하는 파드 라벨(Deployment·StatefulSet·DaemonSet·ReplicaSet·ReplicationController·Job·CronJob·Pod)을 확인한다. 각 대상은 계약에서 지정한 객체에만 허용된다. | `xr-{rb-opsa,crb-opsa,role-elsewhere,sa-elsewhere,rb-name-elsewhere,es-target-preshared,es-name-default,es-target-empty,secret-preshared,deploy-optin,deploy-labels-only,deploy-one-label,annot-elsewhere,podlabels-npsel,cronjob-npsel,rc-npsel,none-ok}`, `xr-ces{,-target,-external-name,-name-default,-target-override,-external-name-empty,-target-empty}`, `xr-local-{es,rb}-ns`(부분 트리의 동명 객체) |
+
+저장소 루트에서는 컴포넌트나 Deployment가 없으면 16.0이 실패한다. 부분 트리에서는 디렉터리가 없거나 Deployment가 0개면 로컬 렌더 검사가
+‘대상 없음’을 표시한다. 16.13과 16.15는 이 경우에도 모든 렌더를 검사한다. 16.14는 정책 렌더가 있으면 spec과 다른 정책의 접근 범위를 검사한다.
+실제 입장 정책, Secret 동기화, 데이터베이스 마이그레이션 결과는 모노레포의 라이브 하네스에서 확인한다.
+
+### 자기검사와 판 올림
+
+`VALIDATE_TESTS_ONLY=fga- bash tests/validate.tests.sh`로 표의 사례만 실행한다. `fixtures/fga-render/base/`에는 Role 패치가 적용된 Helm 렌더와
+순수 매니페스트가 있고, `helm/`에는 실제 차트를 사용하는 kustomization이 있다. 하네스는 임시 트리에서 한 변이를 적용하고 기대 집합의
+모든 16.n FAIL 줄과 그 밖 번호의 FAIL 0개를 확인한다. 기대 집합을 넓힐 때는 같은 변이에 직접 해당하는 계약 조항을 사례 표의 기대 번호에
+더하고 그 줄 옆 주석에 조항과 이유를 적는다(넓힌 사례: `ref-extra` +16.6 · `deploy-dup` +16.15 · `job-present` +16.4 · `obj-ns-default` +16.15 ·
+`chart-pin-nover` +16.5). 형제가 여럿인 배열 색인(Service 포트 · Role 규칙 · env · args · 주체 · 컨테이너 포트 · 볼륨)을 바꾸는 변이는 JSON6902
+`test`로 그 색인의 대상을 먼저 확인한다 — base를 다시 뽑아 순서가 바뀌면 렌더 실패(16.0)로 사례가 빨개진다.
+5.2와 16.14가 요구하는 identity 정책은 `positive`와 `pol-port-cnpg-8000` 픽스처에도 들어 있다. 16.14의 둘째 정책 사례(`np-null-*` · `np-bad-*` ·
+`np-second-*`)는 그 정책의 노드 주소를 실행 때 읽어 쓴다(사례 파일에 주소를 적지 않는다 — 판독할 수 없는 cidr 꼴인 앞자리 0 옥텟 · `/032` ·
+IPv4 대응 IPv6도 그 주소에서 만든다).
+
+16.0은 허용된 저장소의 `index.yaml`에서 차트 판을 찾아 tgz의 SHA-256을 직접 계산한다. 상대 URL은 저장소 기준으로 풀고 다운로드와 리다이렉트 모두
+HTTPS만 허용한다. index·tgz는 각각 최대 1 MiB, 요청당 최대 60초다. 기록 행 누락·받기 실패·digest 불일치는 FAIL이다.
+`fga-tgz-{http,relative,redirect-http,big,no-version,urls-two,sha,fetch-fail,abspath,netpath,ctl,trailing-nl,nul,dup,notstr,index-rc,index-big,index-bad}`은
+가짜 curl의 응답과 호출 횟수로 다운로드 분기를 확인하고, `fga-tgz-{pin-missing,kust-two}`는 받기 전에 실패하는지(curl 0회), `fga-pin-form`은
+잘못된 기록값 형식을 확인한다. 실제 Helm 사례에서는 차트 pull이 필요할 수 있고, 렌더에 성공해 유효한 기록 행이 있으면
+16.0이 별도로 curl로 차트를 받는다. `fga-chart-pin`은 실제로 받은 바이트의 해시 불일치까지 단언한다. `fga-chart-cache-tracked`는 실제 차트를 풀어
+Service 템플릿을 고친 캐시로 렌더가 바뀌는 것을 준비 단계에서 확인한 뒤 그 파일을 Git 인덱스에 넣는다.
+
+1. 차트 판을 올리면 `FGA_CHART_PINS`에 새 `판=64자리 소문자 hex` 행을 더한다. 서버와 operator 이미지는 각각
+   `FGA_IMAGE_PINS`, `FGA_OP_IMAGE_PINS`에 `판=sha256:<64자리 소문자 hex>` 행을 더한다. 기존 행은 이전 판 픽스처가 참조할 수 있게 보존한다.
+   운영자가 머지 전에 두 이미지 digest의 서명을 확인하는 절차는 `platform/openfga/README.md` §0에 있다.
+2. kustomization의 판과 이미지 참조를 갱신한 뒤 차트 원래 Role 규칙과 JSON6902 `test`를 대조한다. 렌더가 계약의 권한·env·객체 집합 등을 바꾸면
+   모노레포 계약을 먼저 고친다. D4-6에 기록한 0.4.3 렌더는 9개 객체, 10,762바이트, SHA-256 `343bd2b1…2d04`이다.
+3. 새 렌더로 두 양성 픽스처와 해당 변이를 갱신한다. 필터 없는 `bash tests/validate.tests.sh`와 저장소 루트 `bash tests/validate.sh`의 요약을 따로 확인한다.

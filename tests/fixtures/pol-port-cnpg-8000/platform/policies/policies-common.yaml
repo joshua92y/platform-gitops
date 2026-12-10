@@ -1,5 +1,5 @@
 # 긍정 픽스처 — 계약 network-policy.md §정책 세트(공통 5종 + 조건부 2종). 노드 A private IP는 가짜(10.0.0.10).
-# 예외: allow-apiserver-webhook 4장은 검사 5.6이 출발 주소 집합을 값까지 대조하므로 platform/policies의 실제 주소를 쓴다(아래 참조).
+# 예외: allow-apiserver-webhook 4장(5.6)과 identity의 allow-kube-api(16.14)는 platform/policies의 실제 주소를 쓴다.
 # default-deny × 13 (kube-system 제외)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -261,7 +261,7 @@ spec:
   ingress: [{ from: [{ podSelector: {} }] }]
   egress: [{ to: [{ podSelector: {} }] }]
 ---
-# allow-kube-api × 10 (egress → 노드 A private IP/32 6443)
+# allow-kube-api × 11 (egress → 노드 A private IP/32 6443)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata: { name: allow-kube-api, namespace: argocd }
@@ -362,8 +362,28 @@ spec:
     - to: [{ ipBlock: { cidr: 10.0.0.10/32 } }]
       ports: [{ protocol: TCP, port: 6443 }]
 ---
-# allow-apiserver-webhook × 4 — 5.6이 출발 ipBlock 집합을 값까지 정확 일치로 검사하므로 이 4장만은
-#   platform/policies의 실제 주소를 쓴다(다른 규칙의 노드 A 주소는 계속 가짜 10.0.0.10이다):
+# (T082) identity — openfga-operator 파드만(계약 §정책 세트 allow-kube-api 행 · podSelector 한정 — cnpg-system → data 8000 행과 같은 꼴).
+#   operator가 Deployment 조회 · 마이그레이션 Job 생성 · ConfigMap · Lease · Event를 쓴다(Role openfga-operator — platform/openfga 렌더).
+#   Authentik · OpenFGA 서버 · 마이그레이션 Job 파드는 이 정책에 들지 않는다(라벨 불일치 — 검사 16.14가 두 렌더의 라벨을 맞추고,
+#   이 정책의 spec을 정확히(Egress 규칙 하나 · /32 · TCP 6443) · identity에서 노드:6443에 닿는 정책은 이것 하나로 묶는다 — r0 고침 〔VB-1〕).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-kube-api
+  namespace: identity
+  labels: { app.kubernetes.io/part-of: platform-policies }
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: openfga-operator
+      app.kubernetes.io/instance: openfga
+  policyTypes: [Egress]
+  egress:
+    - to: [{ ipBlock: { cidr: 10.0.7.78/32 } }]
+      ports: [{ protocol: TCP, port: 6443 }]
+---
+# allow-apiserver-webhook × 4 — 5.6이 출발 ipBlock 집합을 값까지 대조한다.
+#   이 네 정책과 위 identity의 allow-kube-api는 platform/policies와 같은 주소를 쓴다.
 #   cert-manager·external-secrets·cnpg-system = { 노드 A private/32, 노드 A flannel/32 } · vault 8200 = { private/32 }
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
