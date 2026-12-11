@@ -2156,6 +2156,7 @@ fi
 #   yq 추출 실패 · 다른 판정이 먼저 막는 등가 변이)와 그 까닭은 과제 기록(모노레포 build-notes 「T080」)에 둔다.
 #   (회귀 — 빌드 2) 저장소 루트 실행에서 찾은 15.11 결함(같은 렌더에 다른 store의 ES가 있으면 추출 행이 깨져 fail-closed — 라이브 platform/cnpg-databases의
 #   vault-data ES)의 회귀 사례 하나 = ak-consumer-other-store(줄 끝 주석 「(회귀)」). 렌더 사례 모두 142 + 함수 하네스 18.
+#   (T082 보정 2026-12-11) 15.0 차트 캐시 사례 셋 = ak-chart-cache-{tracked,untracked,unreadable}(tests/.tmp/ak-cache 사본 트리 — 아래 ⓪ 끝).
 #   - 픽스처 = tests/fixtures/ak-render/<사례>/platform/authentik/: chart-render.yaml(G1 렌더의 Secret · Service · Deployment 둘 — 차트 Secret 해시 어노테이션
 #     checksum/secret 두 곳은 저엔트로피 표식 "0"×64) + externalsecrets.yaml · configmaps-blueprints.yaml(D4-2 · D4-3 바이트 그대로) + 사례별 변이 하나
 #     (kustomization.yaml은 resources만 — helm · 네트워크 0). 변이로 바꾼 파일은 머리 주석 없는 본문이고(변이는 아래 사례 줄의 주석), 더한 객체는 extra.yaml ·
@@ -2270,6 +2271,54 @@ ak_case ak-chart-pin "$AR/ak-chart-pin" pins kh "+[FAIL] 15.0 AK-render — plat
 ak_case ak-phase-bad "$AR/ak-ok-g1" bad k "+[FAIL] 15.0 AK-render — tests/validate.sh 단계 표식" "$AK_NO"   # (변이) 사본 AK_INGRESS_PHASE 'g3' — 표식 값 이상 fail-closed
 ak_case ak-chart-pin-nover "$AR/ak-chart-pin" pinsnover kh \
   "+[FAIL] 15.0 AK-render — platform/authentik/kustomization.yaml helmCharts 'authentik' 2026.8.7: 차트 tgz 기록값 없음" "$AK_NO"   # (변이) 트리 = ak-chart-pin · 받기 전 FAIL
+#   ⓪ 차트 캐시(계약 ⓪ 「검사 16 ⓪과 같은 규칙」 — T082 보정 2026-12-11 · fga-chart-cache-*와 같은 세 갈래). kustomize --enable-helm은
+#     <디렉터리>/charts/<차트>-<판>/<차트>가 있으면 받지 않고 그 사본을 렌더한다. 트리 = tests/.tmp/ak-cache/<갈래>(원본 픽스처의 파일만 복사 — 렌더가
+#     원본 픽스처 아래 남긴 charts/ 로컬 캐시는 옮기지 않는다) · 사본 조합 g1. ak_case의 트리 인자는 tests/fixtures 기준이라 ../.tmp/…로 넘긴다.
+#     tracked: ak-chart-pin(D4-1–D4-3)을 렌더해 실제 차트를 풀고 Service 템플릿에 검사 15가 보지 않는 필드(sessionAffinity)를 더한 캐시를 사본 트리의
+#       Git 인덱스에 넣는다 — 준비 단계에서 그 캐시로 렌더해 변조가 렌더에 실렸음을 먼저 확인한다(15.0은 받은 tgz만 대조해 이 캐시를 보지 못했다).
+#     untracked: 같은 사본 트리를 Git 저장소로 두되 캐시는 추적하지 않는다(렌더가 만든 로컬 캐시 — 통과해야 한다 · 15.0 tgz 대조까지 돈다).
+#     unreadable: Git 작업 트리 안에서 인덱스를 읽지 못하면(GIT_DIR이 없는 경로) 추적 여부를 모르므로 실패한다(트리 = ak-ok-g1 사본 — helm 0).
+ak_cache_prep() { # <사본 루트> <tracked|untracked|unreadable> → 전역 AK_CACHE_ARGS(run_case 인자 — --env · 단언)
+  local root=$1 mode=$2 src dir="$1/platform/authentik" cache rendered f
+  AK_CACHE_ARGS=()
+  if [[ $mode == unreadable ]]; then src="$FIX/$AR/ak-ok-g1/platform/authentik"; else src="$FIX/$AR/ak-chart-pin/platform/authentik"; fi
+  mkdir -p "$dir" || return 1
+  for f in "$src"/*; do
+    if [[ -f $f ]]; then cp -- "$f" "$dir/" || return 1; fi
+  done
+  if [[ $mode == unreadable ]]; then
+    AK_CACHE_ARGS=(--env "GIT_DIR=$root/no-such-git-dir" "+[FAIL] 15.0 AK-render — platform/authentik/charts: Git 인덱스를 읽을 수 없어" "$AK_NO")
+    return 0
+  fi
+  git -C "$root" init -q || return 1
+  # 도구가 없으면 ak_case가 「도구 없음」만 단언한다 — 캐시 준비를 건너뛴다.
+  command -v kustomize >/dev/null 2>&1 && command -v helm >/dev/null 2>&1 || return 0
+  kustomize build --enable-helm "$dir" > /dev/null || return 1
+  cache="$dir/charts/authentik-2026.8.7/authentik"
+  [[ -f $cache/templates/server/service.yaml ]] || return 1
+  if [[ $mode == untracked ]]; then
+    AK_CACHE_ARGS=("$AK_OK" "$AK_NOF" '+chart tgz = 기록값(2026.8.7 · sha256 6308b057c0c9…)')
+    return 0
+  fi
+  awk '{ print } /^spec:/ && !done { print "  sessionAffinity: ClientIP"; done = 1 } END { if (!done) exit 1 }' \
+    "$cache/templates/server/service.yaml" > "$cache/templates/server/service.yaml.new" || return 1
+  mv -- "$cache/templates/server/service.yaml.new" "$cache/templates/server/service.yaml" || return 1
+  rendered=$(kustomize build --enable-helm "$dir") || return 1
+  [[ ${rendered//$'\r'/} == *$'\n  sessionAffinity: ClientIP\n'* ]] || return 1
+  # 변조한 템플릿 하나만 인덱스에 넣는다 — 규칙은 「추적 파일 0」이라 하나면 충분하고, 캐시 전체는 Windows 경로 길이를 넘는다(fga-chart-cache-tracked와 같다).
+  git -C "$root" -c core.autocrlf=false add -f -- platform/authentik/charts/authentik-2026.8.7/authentik/templates/server/service.yaml || return 1
+  AK_CACHE_ARGS=("+[FAIL] 15.0 AK-render — platform/authentik/charts: Git 인덱스에 추적 파일이 있다" '-curl 종료 코드' "$AK_NO")
+}
+ak_cache_case() { # <사례> <tracked|untracked|unreadable> <도구 k|kh>
+  local name=$1 mode=$2 need=$3
+  local -a AK_CACHE_ARGS=()
+  if ! any_selected "$name"; then skip_cases "$name"; return 0; fi
+  if ! ak_cache_prep "$TMP/ak-cache/$mode" "$mode"; then fail_case "$name" '사본 트리(tests/.tmp/ak-cache)를 준비할 수 없음'; return 0; fi
+  ak_case "$name" "../.tmp/ak-cache/$mode" g1 "$need" "${AK_CACHE_ARGS[@]}"
+}
+ak_cache_case ak-chart-cache-tracked tracked kh
+ak_cache_case ak-chart-cache-untracked untracked kh
+ak_cache_case ak-chart-cache-unreadable unreadable k
 # ① Service
 ak_case ak-svc-80 "$AR/ak-svc-80" g1 k "+[FAIL] 15.1 AK-svc — $AK_SVC: 포트 집합" "$AK_NO"   # http port 80(n5)
 ak_case ak-svc-target "$AR/ak-svc-target" g1 k "+[FAIL] 15.1 AK-svc — $AK_SVC: 포트 집합" "$AK_NO"   # http targetPort 9001

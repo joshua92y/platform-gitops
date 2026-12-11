@@ -117,7 +117,9 @@ PR_AUTHOR='<login>' PR_AUTHOR_ID=<id> PR_SENDER='<login>' PR_SENDER_ID=<id> VALI
 `ak-helm-guard` · `ak-chart-pin` · `ak-chart-pin-nover`(변이 사례 — `ak-chart-pin` 트리) · `helm-src-authentik-allow` · `pol-port-authentik`은 helm과 **네트워크**(차트 pull —
 픽스처 아래 `charts/`에 풀어 두면 pull은 건너뛴다)가 필요하며, 그중 렌더가 되고 기록값 행이 있는 셋(`ak-chart-pin` · `helm-src-authentik-allow` · `pol-port-authentik`)은
 검사 15.0이 `curl`로 `https://charts.goauthentik.io/index.yaml`과 그 판의 tgz(오늘 `github.com` → `release-assets.githubusercontent.com` 리다이렉트)를 받는다
-(`ak-chart-pin-nover`는 기록값 행이 없어 받기 전에 FAIL) — `curl`은 머리의 도구 줄에 싣지 않고 15.0이 그때 찾는다). 15.0 받기의 함수 하네스 `ak-tgz-*`는 helm ·
+(`ak-chart-pin-nover`는 기록값 행이 없어 받기 전에 FAIL) — `curl`은 머리의 도구 줄에 싣지 않고 15.0이 그때 찾는다). 15.0 차트 캐시 사례 `ak-chart-cache-tracked` ·
+`ak-chart-cache-untracked`도 helm과 네트워크를 쓴다 — `tests/.tmp/ak-cache/`의 사본 트리에는 원본 픽스처의 `charts/`를 옮기지 않으므로 늘 pull하고, `untracked`는
+15.0 tgz 대조까지 받는다(`tracked`는 받기 전에 FAIL · `ak-chart-cache-unreadable`은 kustomize만). 15.0 받기의 함수 하네스 `ak-tgz-*`는 helm ·
 kustomize · 네트워크를 쓰지 않는다 — `validate.sh`의 함수를 글자 그대로 떼어 `tests/.tmp/ak-tgz-bin/curl`(가짜 — 시나리오의 index · tgz 파일을 돌려준다)로 부른다(도구는
 yq · `sha256sum`(없으면 `shasum`)과 기본 셸 도구뿐). CI(`validate.yml` — 「CI 배선 상태」)는 helm을 포함한 다섯 도구를 sha256 핀으로 설치하고, PR 이벤트에서 `PR_AUTHOR`·`PR_AUTHOR_ID`·`PR_SENDER`·`PR_SENDER_ID`·`VALIDATE_BASE_SHA`·`VALIDATE_HEAD_SHA`를 넘긴다. 자기검사를 `CI=true`(또는 `VALIDATE_TESTS_REQUIRE_TOOLS=1`)로 돌리면 helm도 도구 게이트에 들어간다 — 없으면 케이스를 돌리기 전에 exit 1이다(로컬에서 두 스위치 없이 돌리면 helm 케이스만 "도구 없음" 단언으로 바뀐다). kubeconform 스키마 캐시는 `${TMPDIR:-/tmp}/kubeconform-cache`(`VALIDATE_KUBECONFORM_CACHE`로 변경 — CI는 `$RUNNER_TEMP/kubeconform-cache`) — 저장소 밖 임시 경로이며 저장소에 파일을 남기지 않는다. 검사 1의 CRD 스키마는 **저장소 렌더에 나온 `CustomResourceDefinition`에서 파생한 스키마가 1순위**이고 렌더에 없는 kind만 datreeio 카탈로그로 폴백한다(T053 · 계약 §validate.yml 1 · 2026-10-13 개정 — 스키마 출처가 라이브에 적용되는 차트 버전과 항상 같다). 파생 파일(`<group>/<kind 소문자>_<version>.json` — datreeio 카탈로그와 같은 배치)은 `${TMPDIR:-/tmp}/validate-crd-schemas.*`(mktemp · 저장소 밖 · 실행 뒤 EXIT trap으로 삭제)에 둔다 — 바꾸는 환경변수는 없다.
 
@@ -584,6 +586,10 @@ yq · `sha256sum`(없으면 `shasum`)과 기본 셸 도구뿐). CI(`validate.yml
     고정 인자 `curl -q -fsSL --proto =https --proto-redir =https --max-time 60 --max-filesize <상한>`(index · tgz 따로 1 MiB — 받은 뒤 크기도 본다)이고, 저장소 밖
     임시 디렉터리에 받아 대조 뒤 곧바로 지운다(helm 캐시를 쓰지 않는다). 받기 실패 · 판 행 없음 · 다름 = FAIL — 줄에는 URL까지만(`urls[0]` 값 — 상대면 푼 값 · 리다이렉트
     전 · 제어 문자는 `?` — 응답 본문 · curl 진단은 싣지 않고 종료 코드만). 12.1이 막은 repo에서는 받지 않는다(렌더가 없어 15.0이 먼저 FAIL).
+    차트 캐시(T082 보정 2026-12-11 — 검사 16 ⓪과 같은 규칙): `platform/authentik/charts/` 아래에 Git 인덱스가 추적하는 파일이 하나라도 있거나, Git 작업 트리
+    안에서 인덱스를 읽지 못하거나, Git 작업 트리 밖의 사본에서 `charts/`가 디스크에 있으면 FAIL이다(kustomize `--enable-helm`과 Argo repo-server는 그 캐시가
+    있으면 받지 않고 그대로 렌더하므로 커밋된 캐시는 tgz 대조를 비켜 간다). 렌더가 만든 추적되지 않은 캐시는 대상 밖이다. 판정 함수는 16.0과 같은
+    `chart_cache_ok`이고 tgz를 받기 전에 돈다. 사례 `ak-chart-cache-{tracked,untracked,unreadable}`(`tests/.tmp/ak-cache/<갈래>` 사본 트리 — `fga-chart-cache-*`와 같은 세 갈래).
   - 15.1 `AK-svc` — 렌더의 **모든** Service의 노출 필드(type ClusterIP · 빈 값만 · `externalIPs` · `loadBalancerIP` · `loadBalancerSourceRanges` · `externalTrafficPolicy` ·
     `nodePort` 0) · Service `authentik-server` 정확히 하나의 포트 = {`http` 9000→9000, `https` 443→9443}(이름 · port · targetPort).
   - 15.2 `AK-sa` · 15.3 `AK-psa` — SA · RBAC 0 · `automountServiceAccountToken: false`(줄 없음 = FAIL) · securityContext 4항목(파드 · 모든 컨테이너 — init 포함) ·
@@ -615,7 +621,8 @@ yq · `sha256sum`(없으면 `shasum`)과 기본 셸 도구뿐). CI(`validate.yml
     자리마다 사례를 더했다 — FAIL 줄을 하나씩 지운 사본에서 사례 18(`validate.tests.sh` 줄 끝 주석 「(변이)」 · 사본 조합 `bad` · `pinsnover` 포함), FAIL 줄 하나를
     나눠 쓰는 하위 판정(정확 키 집합 · 값 대조)만 끈 사본에서 사례 10(「(하위 변이)」 — 15.3 httpGet 키 · port 이름 · 15.4 `envFrom` 항목 키 · `binaryData` · `dataFrom` ·
     `remoteRef` 키 · 15.10 경로 값 · 15.11 `.` 마디 · 15.12 requests · limits 키). 저장소 루트 실행에서 찾은 15.11 결함(같은 렌더에 다른 store의 ES — 라이브
-    `platform/cnpg-databases`의 `vault-data`)의 회귀 사례 `ak-consumer-other-store`(「(회귀)」)도 더했다 — 렌더 사례 모두 142. 15.0의 URL · 응답 판정(`https://`만 ·
+    `platform/cnpg-databases`의 `vault-data`)의 회귀 사례 `ak-consumer-other-store`(「(회귀)」)도 더했다 — 렌더 사례 모두 142(픽스처 트리) + 15.0 차트 캐시
+    사례 셋(`ak-chart-cache-*` — `tests/.tmp` 사본 트리 · T082 보정 2026-12-11). 15.0의 URL · 응답 판정(`https://`만 ·
     제어 문자 — 끝 줄바꿈 · NUL 포함 · 상대 URL 풀이 · 판 항목 정확히 하나 · `urls[0]` 꼴 · 받기 종료 코드 · 받은 뒤 크기 · sha256 · 고정 인자 · 임시 디렉터리 정리)과
     kustomization `helmCharts` `authentik` 항목 수는 함수 하네스 `ak-tgz-*` 18사례가 네트워크 없이 본다(위 「필요 도구」). 사례를 두지 않은 FAIL 자리는 방어 갈래다 —
     환경 실패(mktemp · sha256 도구 · sha256 계산) · 설정 오류(`AK_PROBES` 빈 칸 · 모르는 처리기 · 기록값 꼴) · 12.1 · 12.2가 렌더 전에 막는 꼴(허용 목록 밖 repo ·
