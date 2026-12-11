@@ -263,8 +263,10 @@
 #                           (이름으로 센다 — 다른 ns 포함) · yq 추출 실패 · 단계 표식 값 이상 · 저장소 루트에서 디렉터리 · Deployment 없음 / kustomization helmCharts에
 #                           authentik 항목이 있으면 그 판의 차트 tgz sha256 = AK_CHART_PINS의 그 판 값 — repo index.yaml 그 판 항목의 urls[0](상대 URL은 repo 기준 ·
 #                           https://만) · curl 고정 인자(-q -fsSL --proto =https --proto-redir =https --max-time 60 --max-filesize — index · tgz 상한 따로) · 저장소
-#                           밖 임시 디렉터리 · 받기 실패 = FAIL(줄에는 URL까지만 — 본문 · curl 진단 0 · 제어 문자 ?)
-#   15.1 AK-svc             렌더의 모든 Service: spec.type ClusterIP(빈 값 포함) · externalIPs · loadBalancerIP · loadBalancerSourceRanges · externalTrafficPolicy ·
+#                           밖 임시 디렉터리 · 받기 실패 = FAIL(줄에는 URL까지만 — 본문 · curl 진단 0 · 제어 문자 ?) / Git이 추적하는 platform/authentik/charts/
+#                           캐시 0 · Git 작업 트리 안에서 인덱스 판독 실패 = FAIL · 작업 트리 밖 사본은 charts/가 디스크에 있으면 FAIL(16.0과 같은 규칙 ·
+#                           공용 chart_cache_ok — T082 보정 2026-12-11)
+#   15.1 AK-svc            렌더의 모든 Service: spec.type ClusterIP(빈 값 포함) · externalIPs · loadBalancerIP · loadBalancerSourceRanges · externalTrafficPolicy ·
 #                           포트 nodePort 0 / Service authentik-server 정확히 하나 · 포트 = 정확히 AK_SVC_PORTS(이름:port:targetPort)
 #   15.2 AK-sa              ServiceAccount · Role · RoleBinding · ClusterRole · ClusterRoleBinding 0 · 두 Deployment automountServiceAccountToken: false(줄 없음 = FAIL) ·
 #                           serviceAccountName 없음 또는 default
@@ -6274,6 +6276,26 @@ ak_consumer() { # → AK_CONS_TXT(PASS 줄 조각)
   AK_CONS_TXT="소비자 자리(store $AK_STORE ExternalSecret ${nes}개 · 렌더 ${nr}개)"
 }
 
+# ⓪ 차트 캐시(검사 15.0 · 16.0 공용 — 계약 15 ⓪ 「검사 16 ⓪과 같은 규칙」 · T082 보정 2026-12-11): kustomize --enable-helm은
+#   <디렉터리>/charts/<차트>-<판>/<차트>가 있으면 받지 않고 그 사본을 렌더한다(Argo repo-server도 같은 체크아웃에서 같다). 그래서 커밋된 캐시는
+#   tgz 대조(ak_chart_tgz · fga_chart_tgz)를 비켜 간다. 렌더가 만든 추적되지 않는 캐시(.gitignore 대상)는 허용하고, Git 인덱스가 이 charts/ 아래
+#   파일을 하나라도 추적하면 실패한다. 진단 문구는 이 함수 하나에만 둔다(두 검사가 같은 글자를 찍는다 — 주어 · 번호는 부른 쪽이 붙인다).
+chart_cache_ok() { # <렌더 디렉터리(ROOT 기준)> → 0 = 통과 · 1 = 실패(CHART_CACHE_WHY = 진단)
+  local dir=$1 tracked parent
+  CHART_CACHE_WHY=''
+  if ! tracked=$(git -C "$ROOT" ls-files -- "$dir/charts" 2>/dev/null); then
+    # Git 밖의 사본은 디스크에 캐시가 없을 때만 통과한다. Git 작업 트리 안에서 인덱스를 읽지 못하면 실패한다.
+    parent=$ROOT
+    while [[ -n $parent && ! -e "$parent/.git" && ! -L "$parent/.git" ]]; do parent=${parent%/*}; done
+    if [[ -n $parent || -n ${GIT_DIR:-} || -e "$ROOT/$dir/charts" || -L "$ROOT/$dir/charts" ]]; then
+      CHART_CACHE_WHY='Git 인덱스를 읽을 수 없어 차트 캐시 추적 여부를 확인할 수 없다(⓪)'
+    fi
+  elif [[ -n $tracked ]]; then
+    CHART_CACHE_WHY='Git 인덱스에 추적 파일이 있다 — Helm 인플레이트 캐시는 추적할 수 없다(⓪)'
+  fi
+  [[ -z $CHART_CACHE_WHY ]]
+}
+
 # 15.0 AK-render + 15.1–15.10 · 15.12 · 15.13 → AK_ST(ok · none-dir · none-deploy · fail · skip) · AK_PTXT(ok일 때 PASS 줄 본문)
 ak_main() {
   local kfile idx=-1 i d n name nd=0 bad=0 e a b c svc='' cns='' req='' lim='' env3='' ann='' bt
@@ -6289,6 +6311,8 @@ ak_main() {
     else AK_ST=none-dir; fi
     return 0
   fi
+  # ⓪ 차트 캐시 — 커밋된 charts/ 캐시는 tgz 대조를 비켜 간다(chart_cache_ok — 16.0과 같은 판정 · helm 도구 판정보다 먼저)
+  if ! chart_cache_ok "$AK_DIR"; then fail "15.0 AK-render" "$AK_DIR/charts: $CHART_CACHE_WHY"; return 0; fi
   if grep -Eq '^[[:space:]]*helmCharts:' "$kfile" && ! need_tool "15 AK" helm; then AK_ST=skip; return 0; fi
   for ((i = 0; i < SRC_N; i++)); do
     if [[ ${SRC_KIND[$i]} == rendered && ${SRC_PATH[$i]} == "$AK_DIR" ]]; then idx=$i; fi
@@ -7369,7 +7393,7 @@ fga_np() {
 }
 
 fga_local_render() {
-  local kfile tracked_cache parent idx=-1 i d name nd=0 invalid=0
+  local kfile idx=-1 i d name nd=0 invalid=0
   local -A counts=()
   local -a deploys=()
   read -r -a deploys <<< "$FGA_DEPLOYS"
@@ -7378,21 +7402,8 @@ fga_local_render() {
     else FGA_STATE=none-dir; fi
     return 0
   fi
-  # ⓪ 차트 캐시: kustomize --enable-helm은 <디렉터리>/charts/<차트>-<판>/<차트>가 있으면 받지 않고 그 사본을 렌더한다
-  #   (Argo repo-server도 같은 체크아웃에서 같다). 그래서 커밋된 캐시는 fga_chart_tgz의 tgz 대조를 비켜 간다. 렌더가 만든 추적되지 않는
-  #   캐시(.gitignore 대상)는 허용하고, Git 인덱스가 이 charts/ 아래 파일을 하나라도 추적하면 실패한다.
-  if ! tracked_cache=$(git -C "$ROOT" ls-files -- "$FGA_DIR/charts" 2>/dev/null); then
-    # Git 밖의 사본은 디스크에 캐시가 없을 때만 통과한다. Git 작업 트리 안에서 인덱스를 읽지 못하면 실패한다.
-    parent=$ROOT
-    while [[ -n $parent && ! -e "$parent/.git" && ! -L "$parent/.git" ]]; do parent=${parent%/*}; done
-    if [[ -n $parent || -n ${GIT_DIR:-} || -e "$ROOT/$FGA_DIR/charts" || -L "$ROOT/$FGA_DIR/charts" ]]; then
-      fga_fail 0 "$FGA_DIR/charts" 'Git 인덱스를 읽을 수 없어 차트 캐시 추적 여부를 확인할 수 없다(⓪)'
-      return 0
-    fi
-  elif [[ -n $tracked_cache ]]; then
-    fga_fail 0 "$FGA_DIR/charts" 'Git 인덱스에 추적 파일이 있다 — Helm 인플레이트 캐시는 추적할 수 없다(⓪)'
-    return 0
-  fi
+  # ⓪ 차트 캐시: 커밋된 charts/ 캐시는 fga_chart_tgz의 tgz 대조를 비켜 간다 — 판정 · 진단 문구는 15.0과 공용인 chart_cache_ok(검사 15 앞)
+  if ! chart_cache_ok "$FGA_DIR"; then fga_fail 0 "$FGA_DIR/charts" "$CHART_CACHE_WHY"; return 0; fi
   if grep -Eq '^[[:space:]]*helmCharts:' "$kfile" && ! need_tool "16 FGA" helm; then FGA_STATE=skip; return 0; fi
   for ((i = 0; i < SRC_N; i++)); do
     if [[ ${SRC_KIND[i]} == rendered && ${SRC_PATH[i]} == "$FGA_DIR" ]]; then idx=$i; break; fi
