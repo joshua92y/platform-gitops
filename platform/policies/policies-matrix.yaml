@@ -21,6 +21,9 @@
 #   패치하고(정책은 `deny-imds`만)" 항 · tests/platform/cluster.tests.ps1 np-1
 #   "kube-system policies == {deny-imds}"). 따라서 그 5행은 **도착 ns의 ingress로만** 구현한다.
 #   위 "한 쌍" 문언과의 차이는 converge 인계 항목이다(규칙 추가가 아니라 누락 쪽).
+#   반대 방향의 예외 1행(T098 보정 2026-12-14): **도착**이 `kube-system`(traefik 파드만)인 `monitoring` → `kube-system` 9100 행은 같은
+#   이유로 **출발 ns의 egress로만** 구현한다(`monitoring/allow-egress-scrape`의 마지막 규칙) — 계약 §내부 매트릭스 그 행의 「출발 egress
+#   규칙만 둔다」 문면 그대로이고, `kube-system`에는 정책을 하나도 더하지 않는다.
 #
 # 정책 이름 규약:
 #   도착 ns ingress — allow-from-traefik · allow-from-apps · allow-from-identity ·
@@ -34,7 +37,8 @@
 # selector 규약: namespaceSelector는 `kubernetes.io/metadata.name` matchLabels만 쓴다.
 #   matchExpressions는 cluster.tests.ps1의 정적 파서(Get-IngressSources)가 평가하지 못해
 #   np-3·np-4가 unevaluable로 FAIL한다. traefik 출발은 kube-system namespaceSelector +
-#   **같은 peer 안의** podSelector `app.kubernetes.io/name=traefik`으로 좁힌다.
+#   **같은 peer 안의** podSelector `app.kubernetes.io/name=traefik`으로 좁힌다. traefik 도착(T098 — monitoring → kube-system 9100)도
+#   같은 꼴의 peer 하나다(peer를 둘로 나누면 OR가 되어 `kube-system` 전체 9100이 열린다).
 #
 # 이 파일에는 ipBlock 규칙이 없다 — 클러스터 밖·노드 IP 목적지는 policies-external.yaml,
 #   노드 A /32(6443·webhook)는 policies-common.yaml이 맡는다.
@@ -550,13 +554,20 @@ spec:
 
 # --- monitoring (1) ----------------------------------------------------------
 ---
-# 계약 §내부 매트릭스 — 출발이 `monitoring`인 7행(scrape 대상 7 ns)을 한 장으로 묶는다.
+# 계약 §내부 매트릭스 — 출발이 `monitoring`인 8행(scrape 대상 8 ns — `kube-system`은 traefik 파드만)을 한 장으로 묶는다.
 #   도착 ingress는 각 ns의 allow-scrape-from-monitoring이다(같은 절의 "scrape 대상 ns의 ingress는
-#   `namespaceSelector`가 `monitoring`인 것만 허용한다" 항).
-#   묶은 7행: monitoring → argocd 8082·8083·8084 / vault 8200 / external-secrets 8080 /
-#   cert-manager 9402 / cnpg-system 8080 / data 9187·9404(CNPG exporter · Strimzi Metrics Reporter — T055; kafka-exporter SP-2 · 같은 포트) / jt-dev·jt-prod 9100·9464.
-#   계약 공백(규칙을 추가하지 않는다 — 설계 §5.1, T098 결정 대상): argocd notifications 9001 ·
-#   node-exporter 노드 IP 9100(hostNetwork) · traefik 9100(kube-system) · cloudflared 2000.
+#   `namespaceSelector`가 `monitoring`인 것만 허용한다" 항). 예외 = 마지막 `kube-system`(traefik) 행 — 도착 ingress가 없다(아래).
+#   묶은 8행: monitoring → argocd 8082·8083·8084 / vault 8200 / external-secrets 8080 /
+#   cert-manager 9402 / cnpg-system 8080 / data 9187·9404(CNPG exporter · Strimzi Metrics Reporter — T055; kafka-exporter SP-2 · 같은 포트) / jt-dev·jt-prod 9100·9464 /
+#   kube-system(traefik — `app.kubernetes.io/name=traefik` 파드만) 9100.
+#   (T098 보정 2026-12-14) 마지막 행 = Traefik 지표(`traefik_*` — 파드 포트 `metrics` 9100 · metrics Service 없음 · Alloy `extraConfig` 스크레이프).
+#     **출발 egress만 둔다** — `kube-system`에는 default-deny가 없고 정책 집합이 {`deny-imds`}로 고정이라(위 머리 주석 · 하네스 np-1) 도착
+#     ingress 규칙을 두지 않는다(계약 그 행 문면). 목적지는 namespaceSelector `kube-system` + **같은 peer 안의** podSelector traefik이다
+#     (`kube-system` 전체 9100이 아니다). 9100은 도착 쪽 ingress가 없어 validate 5.4 ⓐ(각주 포트 ↔ 도착 ingress ports)의 대상이 아니다.
+#   T098에서 닫힌 공백 둘(이전 문구 「계약 공백(규칙을 추가하지 않는다 — 설계 §5.1, T098 결정 대상): argocd notifications 9001 ·
+#   node-exporter 노드 IP 9100(hostNetwork) · traefik 9100(kube-system) · cloudflared 2000」): traefik 9100 = 위 마지막 행 ·
+#   node-exporter 노드 IP 9100 = policies-external.yaml `allow-egress-node-exporter`(노드 IP 목적지).
+#   남은 계약 공백(규칙을 추가하지 않는다 — T098 계약 보정 뒤에도 행이 없다 · 수집 대상 밖): argocd notifications 9001 · cloudflared 2000.
 #   kubelet 10250(계약 §허용 매트릭스 — 클러스터 밖 · 노드 IP의 `monitoring` → 노드 A·B private IP
 #   10250 행)은 노드 IP 목적지라 policies-external.yaml이 맡는다.
 apiVersion: networking.k8s.io/v1
@@ -583,3 +594,6 @@ spec:
       ports: [{ protocol: TCP, port: 9187 }, { protocol: TCP, port: 9404 }]
     - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: jt-dev } } }, { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: jt-prod } } }]
       ports: [{ protocol: TCP, port: 9100 }, { protocol: TCP, port: 9464 }]
+    # (T098 보정 2026-12-14) monitoring → kube-system(traefik 파드만) 9100 — 출발 egress만(도착 ingress 없음 · 위 주석). peer 하나 = ns AND 파드
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }, podSelector: { matchLabels: { app.kubernetes.io/name: traefik } } }]
+      ports: [{ protocol: TCP, port: 9100 }]

@@ -13,12 +13,17 @@ Application `platform-secrets`가 그것을 동기화한다. 새 ns를 추가하
 | `cert-manager` | `externalsecret-cloudflare-dns-token.yaml` | ClusterIssuer letsencrypt-{staging,prod} (DNS-01) | `Orphan` / `Retain` | `Periodic` · `5m` |
 | `cloudflared` | `externalsecret-cloudflared-tunnel.yaml`(G4) | Deployment cloudflared (`TUNNEL_TOKEN`, env — **컨테이너 시작 시마다** 다시 읽힌다) | `Orphan` / `Retain`(⚠ 잠금 경로) | `Periodic` · `5m` |
 | `data` | `externalsecret-oci-s3-backup.yaml`(T053 선행) | CNPG `ObjectStore oci-backups`(T053, `platform/cnpg-cluster/`)의 `s3Credentials` — Secret 키 `ACCESS_KEY_ID`·`ACCESS_SECRET_KEY`·`REGION`(`template.data`) | `Owner` / (미기재 = 기본 `Retain`) — **신규** Secret, 인수형 아님 | `Periodic` · `5m` |
+| `monitoring` | `externalsecret-grafana-cloud-credentials.yaml`(T098 G-PR1) | Alloy(`grafana/k8s-monitoring` 4.5.0 · `platform/monitoring/` — T098 G-PR2)의 `destinations`(`prometheus` · `loki` · `otlp` — `secret.create: false`)가 `remote.kubernetes.secret`으로 읽는다 — Secret 키 7 = kv `platform/grafana-cloud` 필드 7(`metrics_url`·`metrics_username`·`logs_url`·`logs_username`·`traces_url`·`traces_username`·`token` — `data[].secretKey` 그대로 · `template.data` 없음) | `Owner` / (미기재 = 기본 `Retain`) — **신규** Secret, 인수형 아님 | `Periodic` · `5m` |
 
-⚠ **셋째 ES(`data/oci-s3-backup`)는 `Owner`다** — 인수할 수동 Secret이 없는 신규 Secret이라 계약 §ExternalSecret 규약의 기본값을
-따른다. 대가: ES가 지워지면 ownerReference GC로 Secret도 사라져 WAL 아카이브·백업이 멈춘다(`Retain`은 그 GC를 막지 못한다). 그래서
-`Delete=false,Prune=false`로 Argo 경로만 막고, T053 `Cluster`가 참조하는 동안 ES를 지우지 않는다. 하네스 `eso-4`는 인수형 2장만
-이름으로 보므로 이 ES의 Owner는 회귀가 아니다. Secret 키 셋은 `template.data`가 만든다(`data[]`의 `secretKey`는 템플릿 변수 —
-ESO `mergePolicy: Replace` 기본, 라이브 확인 VD는 파일 머리 주석).
+⚠ **셋째 ES(`data/oci-s3-backup`)와 넷째 ES(`monitoring/grafana-cloud-credentials` — T098)는 `Owner`다** — 인수할 수동 Secret이 없는
+신규 Secret이라 계약 §ExternalSecret 규약의 기본값을 따른다. 대가: ES가 지워지면 ownerReference GC로 Secret도 사라진다(`Retain`은 그 GC를
+막지 못한다) — S3 쪽은 WAL 아카이브·백업이, Grafana Cloud 쪽은 Alloy의 전송이 멈춘다. 그래서 둘 다 `Delete=false,Prune=false`로 Argo
+경로만 막고, 소비자(T053 `Cluster` · Alloy)가 참조하는 동안 ES를 지우지 않는다. 하네스 `eso-4`는 인수형 2장만 이름으로 보므로 두 ES의
+Owner는 회귀가 아니다. S3 쪽 Secret 키 셋은 `template.data`가 만든다(`data[]`의 `secretKey`는 템플릿 변수 — ESO `mergePolicy: Replace`
+기본, 라이브 확인 VD는 파일 머리 주석). Grafana Cloud 쪽은 `template.data`가 없어 Secret 키 = `data[].secretKey` 일곱이고, 그 이름과
+`data[]` 꼴(정확히 일곱 · 항목 키 `secretKey` · `remoteRef`뿐 · `dataFrom` 없음)은 계약 §validate.yml 4 검사 17 MON ②가 소비자 values와 함께
+고정한다 — 그 검사는 T098 G-PR2(`platform/monitoring`)와 함께 들어온다. 그 전까지 validate는 검사 3(store · 키 접두 · 정규식)과 7.3(단일 소유 ·
+배달)만 이 ES에 건다. **머지 전 kv 시드가 전제다** — 시드 부재는 인수 지연이 아니라 Secret 부재다(`../platform/secrets/README.md` 머리 박스 「T098」).
 
 ⚠ 인수형 2장(`cert-manager`·`cloudflared`)은 `Orphan`이다 — ownerReference를 만들지 않으므로 ExternalSecret을 지워도 Secret은 남는다. 대신 Argo의 고아 리소스
 목록에 계속 뜬다(드리프트가 아니다 — AppProject `platform`의 `orphanedResources.warn: true`). `Owner`로 바꾸면 **ES가 지워지는
@@ -40,9 +45,11 @@ ESO `mergePolicy: Replace` 기본, 라이브 확인 VD는 파일 머리 주석).
 ⚠ **인수를 해제하려면**(ES는 지우고 Secret은 남기려면) 순서가 있다: revert PR 머지 → Argo에 반영됐는지 확인(Application 리비전 =
 revert 커밋, 해당 ES가 `requiresPruning`) → `kubectl delete externalsecret <name>`(ESO 컨트롤러·webhook이 살아 있어야 한다) →
 Secret 잔존·UID·값 확인 → 필요 시 복구 → 소비자 파드 1개씩 교체. `prune: false`라 파일만 revert하면 ES 객체가 남아 조정이 계속된다.
-지금은 ES가 3장(ns 셋)이라 **되돌릴 쪽의 그 한 줄과 그 `secrets/<ns>/`만** 지우면 된다(다른 ES는 그대로 간다).
+지금은 ES가 4장(ns 넷 — T098 G-PR1 뒤)이라 **되돌릴 쪽의 그 한 줄과 그 `secrets/<ns>/`만** 지우면 된다(다른 ES는 그대로 간다).
 ⚠ `data/oci-s3-backup`은 인수형이 아니다 — 위 절차의 `kubectl delete externalsecret`은 이 ES에서는 "해제"가 아니라 **Secret GC =
 백업 중단**이다. T053 `Cluster`가 그 Secret을 참조하는 동안은 지우지 않고, 값 문제는 kv 정정으로만 푼다.
+`monitoring/grafana-cloud-credentials`(T098)도 같다 — 그 삭제는 **Secret GC = Alloy의 Grafana Cloud 전송 중단**이다. Alloy가 참조하는
+동안은 지우지 않고, 값 문제 · 토큰 회전은 kv 정정으로만 푼다(회전 매트릭스는 모노레포 `docs/runbooks/secret-rotation.md`).
 **마지막 1장까지 지워야 할 때는 그 줄을 지우지 말고 `platform/secrets/kustomization.yaml`을 `resources: []`로 바꾼다**
 (빈 `resources:`는 `kustomization.yaml is empty`로 렌더가 깨져 2단계 판정이 성립하지 않는다).
 Application 파일·디렉터리·`WAVE_TABLE` 행은 유지한다.

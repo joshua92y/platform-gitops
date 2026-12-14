@@ -293,6 +293,18 @@ run_case es-2-scope-location "$FIX/es-2-scope-location" 1 \
   "+[FAIL] 3.2 ES-② — apps/identity-admin/overlays/dev/externalsecret.yaml ExternalSecret/jt-dev/identity-admin-env: 위치 'apps/identity-admin/overlays/dev/externalsecret.yaml'는 store vault-dev 이어야 함(현재 vault-prod)" \
   "+key 'prod/db/identity_admin/app'는 'dev/' 접두여야 함" \
   "+[FAIL] 3.2 ES-② — secrets/vault/externalsecret.yaml ExternalSecret/vault/vault-backup-oci: 위치 'secrets/vault/externalsecret.yaml'의 key 'dev/oci/backup-credentials'는 'platform/' 접두여야 함"
+# (T098 G-PR1) secrets/** 위치의 store · key 접두 — `secrets/monitoring/` Grafana Cloud 자격(ns monitoring · 키 7). 위 es-2는 secrets/** 쪽에서
+#   key 접두만 고정하고 store 불일치는 overlays/dev로만 본다(secrets/** 위치에서만 store 판정을 건너뛰는 변이는 이 케이스 전에 어느 케이스에도
+#   걸리지 않았다) — 실제 ES에서 store 하나만 바꾼 문서(store 줄)와 remoteRef.key에 `kv/`를 붙인 문서(3.1 정규식 + 3.2 접두 줄)로 두 갈래를
+#   secrets/** 위치에서 고정한다. 음성: store를 바꾼 문서에는 접두 줄이 없고(키는 전부 platform/) · kv 접두 문서에는 store 줄이 없으며(store는
+#   맞다) · 3.0(apiVersion · store 이름)은 걸리지 않고 · 그룹 PASS 줄이 없다
+run_case es-2-secrets-store "$FIX/es-2-secrets-store" 1 \
+  "+[FAIL] 3.2 ES-② — secrets/monitoring/externalsecret.yaml ExternalSecret/monitoring/grafana-cloud-credentials: 위치 'secrets/monitoring/externalsecret.yaml'는 store vault-platform 이어야 함(현재 vault-data)" \
+  "+[FAIL] 3.1 ES-① — secrets/monitoring/externalsecret.yaml ExternalSecret/monitoring/grafana-cloud-credentials-kvprefix: remoteRef.key 'kv/platform/grafana-cloud' 정규식 위반" \
+  "+[FAIL] 3.2 ES-② — secrets/monitoring/externalsecret.yaml ExternalSecret/monitoring/grafana-cloud-credentials-kvprefix: 위치 'secrets/monitoring/externalsecret.yaml'의 key 'kv/platform/grafana-cloud'는 'platform/' 접두여야 함" \
+  "-ExternalSecret/monitoring/grafana-cloud-credentials: 위치 'secrets/monitoring/externalsecret.yaml'의 key" \
+  "-ExternalSecret/monitoring/grafana-cloud-credentials-kvprefix: 위치 'secrets/monitoring/externalsecret.yaml'는 store" \
+  '-[FAIL] 3.0' '-[PASS] 3 ES'
 run_case es-3-data-store "$FIX/es-3-data-store" 1 \
   "+[FAIL] 3.3 ES-③ — platform/authentik/externalsecrets.yaml ExternalSecret/identity/authentik-bad-store: 위치 'platform/authentik/externalsecrets.yaml'의 store 'vault-dev' 불허" \
   "+[FAIL] 3.3 ES-③ — platform/authentik/externalsecrets.yaml ExternalSecret/identity/authentik-bad-prefix: vault-data key 'dev/authentik/identity-admin'는 열거 접두 밖"
@@ -481,6 +493,18 @@ run_case pol-egress-ipblock "$FIX/pol-egress-ipblock" 1 \
   "+[FAIL] 5.3 POL-egress-except — platform/policies/policies.yaml NetworkPolicy/jt-dev/allow-egress-443 ipBlock 0.0.0.0/0: except 누락 → 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16" \
   "+[FAIL] 5.3 POL-imds — platform/policies/policies.yaml NetworkPolicy/jt-dev/allow-imds-wrong-ns ipBlock 169.254.169.254/32: IMDS 도달은 vault(allow-imds)만 허용" \
   "+[FAIL] 5.3 POL-egress — platform/policies/policies.yaml NetworkPolicy/kube-system/deny-imds ipBlock 10.0.0.0/8: deny-imds는 cidr 0.0.0.0/0 + except 169.254.169.254/32 이어야 함"
+# (T098 G-PR1) 5.3 노드 IP /32 목적지의 꼴 — 계약 §외부 매트릭스 `monitoring` → 노드 A·B private IP 9100(node-exporter) 행과 같은 꼴(/32 둘 + ports ·
+#   except 없음)은 통과하고, 같은 /32라도 ports가 없으면 · /32가 아닌 대역이면(except 예외는 prefix 32에만) FAIL한다. 이 케이스 전에는 ports 없음과
+#   except 누락을 0.0.0.0/0 규칙(pol-egress-ipblock)으로만 고정했다 — /32에서 ports 검사를 건너뛰는 변이 · except 예외를 /24까지 넓히는 변이는
+#   어느 케이스에도 걸리지 않았다. 음성: 올바른 꼴의 정책에는 5.3 줄이 없고 · ports 없는 /32 정책에도 except 줄은 없으며 · 그룹 PASS 줄이 없다
+run_case pol-egress-node32 "$FIX/pol-egress-node32" 1 \
+  "+[FAIL] 5.3 POL-egress-ports — platform/policies/policies.yaml NetworkPolicy/monitoring/allow-egress-node-exporter-noports ipBlock 10.0.7.78/32: ports 없음" \
+  "+[FAIL] 5.3 POL-egress-ports — platform/policies/policies.yaml NetworkPolicy/monitoring/allow-egress-node-exporter-noports ipBlock 10.0.10.193/32: ports 없음" \
+  "+[FAIL] 5.3 POL-egress-except — platform/policies/policies.yaml NetworkPolicy/monitoring/allow-egress-node-range ipBlock 10.0.0.0/24: except 누락 → 169.254.169.254/32 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16" \
+  '-NetworkPolicy/monitoring/allow-egress-node-exporter ipBlock' \
+  '-NetworkPolicy/monitoring/allow-egress-node-exporter-noports ipBlock 10.0.7.78/32: except' \
+  '-NetworkPolicy/monitoring/allow-egress-node-exporter-noports ipBlock 10.0.10.193/32: except' \
+  '-[PASS] 5.3 POL-egress'
 run_case pol-port "$FIX/pol-port" 1 \
   "+[FAIL] 5.4 POL-port-table — ns 'vault' 포트 8200(vault): 계약 §포트 출처 각주의 포트가 platform/policies의 ingress ports에 없음" \
   "+[FAIL] 5.4 POL-port-values — platform/vault/kustomization.yaml helm values .server.service.port=8300: 계약 §포트 출처 각주 8200 와 다름" \

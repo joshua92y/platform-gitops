@@ -1,4 +1,4 @@
-# platform/policies/policies-external.yaml — 클러스터 밖 · 노드 IP egress (13장)
+# platform/policies/policies-external.yaml — 클러스터 밖 · 노드 IP egress (14장)
 #
 # 정본: 모노레포 specs/003-platform-foundation/contracts/network-policy.md
 #   §허용 매트릭스 — 클러스터 밖 · 노드 IP + §외부 egress 규칙 형식.
@@ -14,9 +14,10 @@
 #     argocd · data · monitoring · system-upgrade 의 "→ 외부 443" 행
 #   allow-egress-dns-1111 1장 — `cert-manager` → `1.1.1.1` 53 행(UDP·TCP)
 #   allow-egress-kubelet   1장 — `monitoring` → 노드 A·B private IP 10250 행
+#   allow-egress-node-exporter 1장 — `monitoring` → 노드 A·B private IP 9100 행(T098 보정 2026-12-14)
 #   allow-egress-tunnel    1장 — `cloudflared` → 외부 7844 · 443 행
 #   allow-egress-ssh-nodes 1장 — `cloudflared` → 노드 A 22 행 + 노드 B 22 행(한 정책 두 목적지)
-#   = 9 + 1 + 1 + 1 + 1 = 13장.
+#   = 9 + 1 + 1 + 1 + 1 + 1 = 14장.
 #
 #   같은 표의 나머지 행은 공통 정책이라 policies-common.yaml에 있다(여기서 중복 정의하지 않는다):
 #     `vault` → `169.254.169.254` 80 행 = `allow-imds` ·
@@ -226,7 +227,8 @@ spec:
 #   kubelet·cAdvisor 지표 스크레이프. 노드 IP는 사설 대역이라 외부 443 규칙의 except에 걸리므로
 #   계약 §외부 egress 규칙 형식의 "클러스터 안 목적지와 노드 IP 목적지는 별도 규칙으로 명시한다" 항대로
 #   별도 `/32` 규칙으로 명시한다.
-#   node-exporter(hostNetwork, 노드 IP:9100) 스크레이프 행은 계약에 없다 → T098 결정 뒤 추가(계약 공백).
+#   node-exporter(hostNetwork, 노드 IP:9100) 스크레이프는 바로 아래 allow-egress-node-exporter다(T098 보정 2026-12-14 — 이전 문구
+#   「node-exporter(hostNetwork, 노드 IP:9100) 스크레이프 행은 계약에 없다 → T098 결정 뒤 추가(계약 공백).」).
 # =============================================================================
 ---
 apiVersion: networking.k8s.io/v1
@@ -241,6 +243,31 @@ spec:
   egress:
     - to: [{ ipBlock: { cidr: 10.0.7.78/32 } }, { ipBlock: { cidr: 10.0.10.193/32 } }]
       ports: [{ protocol: TCP, port: 10250 }]
+# =============================================================================
+# allow-egress-node-exporter × 1 — 계약 §외부 매트릭스 `monitoring` → 노드 A·B private IP 9100 행(T098 보정 2026-12-14)
+#   node-exporter(k8s-monitoring 하위 차트 DaemonSet `k8s-monitoring-node-exporter` — hostNetwork라 노드 IP:9100에서 듣는다 · `node_*` ·
+#   textfile `platform_backup_*`) 스크레이프. 위 kubelet 행과 같은 꼴(계약 그 행 문면): 노드마다 `/32` + ports TCP 9100 ·
+#   `/32` 단일 주소라 except를 두지 않는다(Kubernetes는 `cidr` 밖의 `except`를 받지 않는다 · validate 5.3도 prefix 32에는 요구하지 않는다).
+#   kubelet 행과 정책을 나눈 이유: 계약 행 하나 = 정책 하나(이름이 행의 용도를 말한다 · 되돌리기 · 하네스 대조 단위).
+#   도착 쪽 ingress 규칙은 없다 — hostNetwork 파드라 NetworkPolicy가 도착 쪽에 미치지 않는다(계약 §hostNetwork · 호스트 네임스페이스 예외
+#   node-exporter 행). 같은 ns의 Alloy → node-exporter도 이 규칙이 연다(`allow-same-namespace`는 hostNetwork 파드를 덮지 못한다 — 목적지가
+#   파드 IP가 아니라 노드 IP다). OCI NSG는 바꾸지 않는다(`nsg-cluster` 구성원 사이 전 프로토콜 — 모노레포 `infra/oci/network.tf`).
+#   9100은 도착 쪽 ingress가 없어 validate 5.4 ⓐ(각주 포트 ↔ 도착 ingress ports)의 대상이 아니다(계약 §포트 출처 각주).
+#   kube-router가 이 ipBlock 규칙으로 노드 IP:9100(hostNetwork 목적지)을 실제로 통과시키는지는 배포 뒤 실측이다(T098 VD — 하네스 mon-1 · T096).
+# =============================================================================
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress-node-exporter
+  namespace: monitoring
+  labels: { app.kubernetes.io/part-of: platform-policies }
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to: [{ ipBlock: { cidr: 10.0.7.78/32 } }, { ipBlock: { cidr: 10.0.10.193/32 } }]
+      ports: [{ protocol: TCP, port: 9100 }]
 # =============================================================================
 # allow-egress-tunnel × 1 — 계약 §외부 매트릭스 `cloudflared` → 외부 7844 · 443 행(Cloudflare edge 터널)
 #

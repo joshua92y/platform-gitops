@@ -180,6 +180,12 @@ yq · `sha256sum`(없으면 `shasum`)과 기본 셸 도구뿐). CI(`validate.yml
 - 4b(platform 이미지 digest 경고)는 `image:` **스칼라 줄만** 검사한다 — helm values의 분리형 `image.repository` / `image.tag`는 보지 않는다(Renovate `pinDigests`와 컴포넌트 태스크의 수동 병기에 맡긴다).
 - 검사 5.6(`allow-apiserver-webhook`)이 **보는 것**: `platform/policies/` 아래 원본 YAML **과 그 디렉터리의 `kustomize build` 렌더 결과**, 출발 `ipBlock` cidr 집합(값 단위 정확 일치 · 중복 금지 · 형식 검사 · `except` 금지 · ipBlock 아닌 peer와 혼합 peer 금지), 계약 포트 집합(정확 일치 · 정수 · `endPort` 금지) · `protocol`(TCP만). 렌더 쪽은 세 가지를 더 본다: `patches`·merge key로 **넓어지는** 경우, 표 밖 ns에 같은 이름이 **나타나는** 경우(`kind: List` 풀림 · ns 변경 — 5.2의 EXCLUSIVE는 원본 파일만 본다), 표의 4개 ns에서 정책이 **사라지는** 경우(이름·ns 변경).
 - 검사 5.6이 **보지 않는 것**: 그 주소가 **오늘의 노드 실물과 같은지**(리스가 바뀌면 정책은 조용히 무력해진다 — 라이브 대조는 모노레포 하네스 `np-set-5`가 노드 객체 InternalIP · `.spec.podCIDR`에서 유도해 본다), `spec.policyTypes`·`spec.podSelector`(16.14는 `identity/allow-kube-api`의 두 필드를 함께 본다), 그리고 정책이 실제로 클러스터에 적용됐는지. kustomize가 없어 검사 1이 SKIP되면 **렌더 소스가 아예 없다** — 그 사실은 5.6 PASS 줄의 "webhook 정책을 담은 소스: 원본 N · 렌더 M"에서 `M = 0`으로 드러난다.
+- 검사 5.0–5.6이 **보지 않는 것(T098 G-PR1 기록 2026-12-14)**: 허용 매트릭스 **행의 존재** — 계약 §validate.yml 4의 정책 검사는 ns 목록 ·
+  공통 세트 · egress `ipBlock`의 꼴(5.3) · 각주 포트 ↔ 도착 ingress(5.4 ⓐ) · webhook 출발 집합(5.6)뿐이라, 매트릭스 행 하나(예: `monitoring` →
+  `kube-system`(traefik) 9100 · `monitoring` → 노드 A·B 9100)를 지우거나 다른 행에 합쳐도 validate는 통과한다. 도착 ingress가 없는 그 두 행의
+  9100은 5.4 ⓐ의 대상도 아니다(계약 §포트 출처 각주). 행의 도달은 라이브 하네스(모노레포 np-* · mon-1)가 본다. 5.3의 노드 `/32` 꼴(ports
+  필수 · except 예외는 prefix 32에만)은 픽스처 `pol-egress-node32`가, `secrets/**` 위치의 store 판정(3.2)은 `es-2-secrets-store`가 고정한다
+  (둘 다 T098 G-PR1 — 그 전에는 각각 0.0.0.0/0 규칙 · overlays/dev 위치로만 고정돼 있었다).
 - 7.1의 이름 ↔ 경로 대응 예외는 `platform-tests` ↔ `platform/policies/tests` 하나다(계약 §Application 규약 이름 행 · 2026-10-29 T059). `platform-argocd`의
   경로는 `bootstrap/argocd` **하나**다(T075 · 계약 §validate.yml 6 「Argo CD 자기 관리 경로」 — 7.1의 별도 분기이고 FAIL 코드는 `7.1 WAVE-path` 그대로. 이전에는
   `platform/argocd`도 받았다: 승인 관문 밖인 `platform-argocd.yaml` · `platform/argocd/**`만 바꿔 `../../clusters/oci-k3s/projects`나 `bootstrap/argocd` + AppProject
