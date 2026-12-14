@@ -3,10 +3,14 @@
 # 역할: root(app-of-apps)가 이 파일을 읽어 child Application `platform-monitoring`을 만들고,
 #   그 Application이 `platform/monitoring`을 서버 사이드 적용한다.
 #
-# 현재 상태(T041 시점): `platform/monitoring/kustomization.yaml`은 `resources: []` 뼈대다 → 렌더 결과 0개.
-#   리소스 0인 Application이 Synced/Healthy가 되는지는 설계 VD-E로 실측한다(아니면 이 Application을 컴포넌트
-#   태스크로 이월). 실제 매니페스트(k8s-monitoring helm 차트 · alloy-metrics·alloy-logs · 자격 ExternalSecret)는
-#   T098이 채운다. 이름은 `monitoring`이다 — `observability`라는 이름은 쓰지 않는다(계약 §네임스페이스).
+# 내용(T098 보정 2026-12-14): `platform/monitoring`은 helm 차트 k8s-monitoring 4.5.0(`includeCRDs: true` — CRD
+#   `alloys.collectors.grafana.com` · alloy-operator · kube-state-metrics · node-exporter · `Alloy` CR 2)과 순수 매니페스트(Alloy
+#   인스턴스 RBAC 4장)다 — 렌더 27장. 수집기 워크로드(StatefulSet · DaemonSet)는 operator가 런타임에 CR에서 만든다(렌더에 없다 ·
+#   Argo는 CR health를 모른다 — 판정은 그 디렉터리 README §3). 자격 ExternalSecret `grafana-cloud-credentials`는 여기가 아니라
+#   `secrets/monitoring/`(배달자 `platform-secrets` — 앞 wave)다. 아래 `SkipDryRunOnMissingResource=true`가 CRD와 CR이 같은 sync에
+#   처음 오는 첫 배포의 dry-run을 지나게 한다(리소스 수준 wave 없음 — 계약 §sync-wave 아래 「CRD를 늦게 만드는 컴포넌트」 줄).
+#   렌더의 기계 판정은 `tests/validate.sh` 검사 17 MON(계약 「(T098)」 줄이 정본)이다. spec은 T041 그대로다(렌더 변화만).
+#   이름은 `monitoring`이다 — `observability`라는 이름은 쓰지 않는다(계약 §네임스페이스).
 #
 # sync-wave·destination.namespace: 값의 정본은 계약 contracts/gitops-repo.md §sync-wave 단일 표이고,
 #   코드 사본은 tests/validate.sh의 WAVE_TABLE 하나뿐이다. 아래 두 값은 그 표에서 기계적으로 읽어 넣었고

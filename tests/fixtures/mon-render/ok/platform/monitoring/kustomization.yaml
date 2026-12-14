@@ -1,0 +1,8 @@
+# tests/fixtures/mon-render/ok — 검사 17 MON 자기검사의 렌더 사본(T098). render.yaml = `kustomize build --enable-helm platform/monitoring`(k8s-monitoring 4.5.0 ·
+#   2026-12-14 — 27 문서) 바이트 그대로. helm · 네트워크 없이 검사 17을 돌리려고 helmCharts 대신 resources로 싣는다(values 대조 · 차트 tgz 대조는 대상 0 —
+#   그 둘은 helm 사례 mon-helm-*가 본다). 사례마다 tests/.tmp/mon/<사례>/에 이 트리를 복사하고 변이를 넣는다(validate.tests.sh 「검사 17 MON」).
+#   platform/monitoring 값을 바꾸면 이 렌더를 다시 만든다(tests/README.md 「검사 17 MON」).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - render.yaml

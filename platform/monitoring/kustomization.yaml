@@ -1,6 +1,386 @@
-# platform/monitoring/ — Alloy
-# sync-wave: 계약 gitops-repo.md §sync-wave 단일 표 참조(wave 번호는 표에만 기재 — 중복 금지).
-# 빈 뼈대(T003) — 실제 매니페스트는 T031+에서 작성한다.
+# platform/monitoring/ — Grafana Cloud 수집기: k8s-monitoring 4.5.0(alloy-operator 0.6.3 · Alloy v1.18.1 · kube-state-metrics · node-exporter) (T098)
+#
+# 정본 계약(모노레포 specs/003-platform-foundation/):
+#   - contracts/gitops-repo.md §sync-wave 단일 표(wave 번호는 그 표에만 — 여기 다시 적지 않는다) · §삭제 보호(alloy-operator CRD `alloys.collectors.grafana.com` —
+#     아래 `patches`) · §이미지(digest 고정) · §validate.yml 4 「(T047) 차트 저장소 허용 목록」 k8s-monitoring 행 · 「(T098) platform/monitoring 렌더(검사 17 MON)」
+#     ⓪–⑬(이 파일의 values와 렌더가 지켜야 할 꼴 전부 — tests/validate.sh check_17_monitoring이 정확 일치로 본다)
+#   - network-policy.md(ns monitoring = PSA privileged · §hostNetwork · 호스트 네임스페이스 예외 node-exporter · alloy-logs 행 · §포트 출처 각주 OTLP 4317/4318)
+#   - data-model.md §8 kv `platform/grafana-cloud`(키 7) → ExternalSecret `grafana-cloud-credentials`(`secrets/monitoring/` — 이 디렉터리가 아니다 · 배달자 platform/secrets)
+#   설계 근거: 모노레포 .superpowers/t098/research/brief.md ⑩ 결정 1–15 · 컨트롤러 판단 DJ-1–DJ-6.
+#
+# ⚠ 머지 = 배포다(automated). 머지 전 전제(README §0): 운영자 kv `platform/grafana-cloud` 7값 시드 · G-PR1(ES `grafana-cloud-credentials` · monitoring egress 정책)
+#   머지 + ES SecretSynced. Secret이 없으면 Alloy 컴포넌트 remote.kubernetes.secret이 실패해 수집기가 Unhealthy로 남는다(VD-T098-j — 재시도 자가 회복 예상).
+# ⚠ 수집기 워크로드(StatefulSet alloy-metrics · DaemonSet alloy-logs · 그 Service · SA)는 렌더에 없다 — alloy-operator가 런타임에 `Alloy` CR 둘에서 만든다.
+#   그래서 CR `spec`이 수집기의 계약이다(이미지 digest · securityContext · mounts · nodeSelector · extraPorts — 검사 17 ① ⑤ ⑥ ⑦ ⑧). Argo는 CR health를 모른다(VD-i) —
+#   배포 판정은 파드 Ready · Alloy `/-/ready` · 모노레포 하네스(T096 mon-1)가 한다.
+# ⚠ 차트 함정(렌더 실측 2026-12-14 — 브리프 ②):
+#   - preset `small`은 Alloy CPU limit 500m을 강제한다(values `cpu: null`로도 지워지지 않고 CR에 null로 남는다) — 저장소 관례(CPU limit 없음)의 편차(README §6).
+#   - preset 병합은 앞이 이긴다 — [small, statefulset, singleton] = StatefulSet · replicas 1.
+#   - 이미지 digest 주입 키가 차트마다 다르다: KSM `image.sha`(`sha256:` 접두 필수) · node-exporter `image.digest` · operator `image.digest`(렌더는 태그 없이 `@sha256`만) ·
+#     Alloy · config-reloader는 `collectorCommon.alloy.image.digest` · `configReloader.image.digest`(CR spec 안 — validate 4b의 `image:` 줄 검사에 안 잡혀 17 ①이 본다).
+#   - node-exporter `extraArgs`는 목록을 통째로 바꾼다 — 차트 기본 `--collector.filesystem.fs-types-exclude`를 함께 적는다(빠지면 overlay · tmpfs 지표가 폭증한다).
+#   - `values.schema.json`이 있어 최상위 키 오타는 렌더 실패(Argo ComparisonError)지만 하위 차트 values(alloy-operator · KSM · node-exporter)는 그렇지 않다 — 방어는 검사 17.
+#   - 차트 캐시: kustomize는 차트를 charts/k8s-monitoring-<판>/에 둔다(.gitignore). charts/를 커밋하면 검사 17 ⓪이 실패한다(커밋된 캐시는 tgz 대조를 비켜 간다).
+#
+# 이 디렉터리가 만들지 "않는" 것: Namespace · PSA 라벨 · NetworkPolicy(→ platform/policies/ — monitoring egress 9100 두 행은 G-PR1) · ExternalSecret
+#   `grafana-cloud-credentials`(→ secrets/monitoring/ · 배달자 platform/secrets — G-PR1) · Grafana 대시보드 · 경보 규칙(→ 모노레포 infra/grafana — T099) ·
+#   앱 OTEL 엔드포인트(→ apps/*/overlays — G-PR3 · G-PR4).
+#
+# 되돌리기(README §5): Application prune:false — revert 머지는 객체를 지우지 않는다. 지울 때는 `Alloy` CR 둘 먼저(operator가 수집기 워크로드를 거둔다) → operator
+#   Deployment 나중 → 나머지. CRD는 삭제 보호(아래 패치) — 지우면 CR 둘과 수집기가 함께 사라진다.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources: []
+
+# ⚠ 전역 `namespace:` 변환기 · `commonLabels`를 두지 않는다 — 두면 클러스터 범위 객체(CRD · ClusterRole · ClusterRoleBinding)에 metadata.namespace가 찍힌다
+#   (cert-manager · cnpg · kafka 선례). ns는 `helmCharts[].namespace`와 순수 매니페스트의 metadata로만.
+resources:
+  - rbac-alloy.yaml   # Alloy 인스턴스 RBAC 정적 4장(ClusterRole/CRB k8s-monitoring-alloy — secrets 없음 · Role/RB k8s-monitoring-alloy-credentials — Secret 하나 get)
+
+helmCharts:
+  - name: k8s-monitoring
+    repo: https://grafana.github.io/helm-charts   # HTTPS helm repo — `oci://` 접두 금지(허용 목록 행과 글자 단위 일치 · validate 12.1)
+    version: 4.5.0                                # VD-7 옵션 A(4.5.1 이후는 Renovate PR로만). 대조용 실측(값 고정 아님): tgz sha256
+                                                  #   82cacb812c260f8ac2384322c89e82bedf3d5f00ce3133564965c0ad7a83b670 (2026-12-14 · index.yaml digest = 받은 tgz)
+                                                  #   = tests/validate.sh MON_CHART_PINS(검사 17 ⓪) — 판 올림 PR이 이 주석을 바꾸고 기록값에 새 판 행을 더한다
+    releaseName: k8s-monitoring                   # 필수 — 이름 접두 k8s-monitoring-* · operator가 만드는 Service `k8s-monitoring-alloy-metrics`(노드 A Traefik OTLP 설정 ·
+                                                  #   계약 gitops-repo.md 14.4 OTEL_EXPORTER_OTLP_ENDPOINT가 이 이름을 가정한다)
+    namespace: monitoring
+    includeCRDs: true                             # CRD `alloys.collectors.grafana.com`(하위 차트 alloy-crd의 crds/) — 없으면 Alloy CR이 "no matches for kind"
+    valuesInline:
+      cluster:
+        name: oci-k3s
+      global:
+        scrapeInterval: 60s                       # 차트 기본과 같다(명시)
+
+      # 목적지 셋 — 자격 · URL은 모두 Secret `grafana-cloud-credentials`(ES — secrets/monitoring)에서 읽는다(값은 이 저장소에 0 · 공개 저장소).
+      #   `secret.create: false`면 차트가 Secret을 만들지 않고 Alloy `remote.kubernetes.secret.<목적지>`로 읽는다(Role k8s-monitoring-alloy-credentials).
+      #   키 이름 = data-model §8 kv platform/grafana-cloud의 일곱(metrics_url · metrics_username · logs_url · logs_username · traces_url · traces_username · token).
+      destinations:
+        prometheus:
+          type: prometheus
+          urlFrom: convert.nonsensitive(remote.kubernetes.secret.prometheus.data["metrics_url"])
+          auth:
+            type: basic
+            usernameKey: metrics_username
+            passwordKey: token
+          secret:
+            create: false
+            name: grafana-cloud-credentials
+            namespace: monitoring
+        loki:
+          type: loki
+          urlFrom: convert.nonsensitive(remote.kubernetes.secret.loki.data["logs_url"])
+          auth:
+            type: basic
+            usernameKey: logs_username
+            passwordKey: token
+          secret:
+            create: false
+            name: grafana-cloud-credentials
+            namespace: monitoring
+        otlp:
+          type: otlp
+          protocol: http                          # OTLP gateway(https://otlp-gateway-<region>.grafana.net/otlp — exporter가 /v1/traces를 붙인다)
+          urlFrom: convert.nonsensitive(remote.kubernetes.secret.otlp.data["traces_url"])
+          auth:
+            type: basic
+            usernameKey: traces_username
+            passwordKey: token
+          secret:
+            create: false
+            name: grafana-cloud-credentials
+            namespace: monitoring
+          metrics:
+            enabled: false
+          logs:
+            enabled: false
+          traces:
+            enabled: true
+
+      clusterMetrics:
+        enabled: true
+        collector: alloy-metrics
+        destinations: [prometheus]
+        kubelet:
+          metricsTuning:
+            useDefaultAllowList: true             # kubelet_volume_stats_* 포함(기본 목록)
+        cadvisor:
+          metricsTuning:
+            useDefaultAllowList: true
+            excludeMetrics: ["container_network_.*", "container_fs_.*"]
+        kube-state-metrics:
+          metricsTuning:
+            useDefaultAllowList: true             # kube_resourcequota 포함(기본 목록)
+            includeMetrics: [kube_pod_status_ready]   # 4.5.0 기본 목록 밖(4.5.3에서 추가) — T099 대시보드
+
+      hostMetrics:
+        enabled: true
+        collector: alloy-metrics
+        destinations: [prometheus]
+        linuxHosts:
+          enabled: true
+          metricsTuning:
+            useDefaultAllowList: true
+            includeMetrics: [node_uname_info, platform_backup_last_success_timestamp]   # NodeMemoryHigh 조인 · platform-backup.sh textfile 지표
+
+      # 앱 파드(jt-dev · jt-prod)만 주석(k8s.grafana.com/scrape: "true")으로 발견한다 — SA 토큰을 보내지 않고(bearerToken off) 포트 이름 web-metrics · metrics만 긁는다
+      #   (이 규칙이 없으면 주석 붙은 파드의 모든 포트 — 8000 포함 — 를 긁어 NetworkPolicy timeout · 하네스 mon-1 FAIL).
+      annotationAutodiscovery:
+        enabled: true
+        collector: alloy-metrics
+        destinations: [prometheus]
+        namespaces: [jt-dev, jt-prod]
+        services:
+          enabled: false
+        bearerToken:
+          enabled: false                          # ⚠ 차트 기본 true — 주석 붙은 파드마다 Alloy SA 토큰을 보낸다(검사 17 ③)
+        extraDiscoveryRules: |-
+          rule {
+            source_labels = ["__meta_kubernetes_pod_container_port_name"]
+            regex = "web-metrics|metrics"
+            action = "keep"
+          }
+        metricsTuning:
+          includeMetrics: ["outbox_.*"]           # relay 9464 outbox_* (up · scrape_samples_scraped는 차트가 늘 남긴다)
+
+      applicationObservability:
+        enabled: true
+        collector: alloy-metrics
+        destinations: [prometheus, otlp]          # metrics 목적지가 필수(otlp만이면 렌더 실패) — 트레이스만 otlp로 나간다
+        logs:
+          enabled: false
+        receivers:
+          otlp:
+            grpc:
+              enabled: true
+              port: 4317                          # network-policy.md §포트 출처 각주 — validate 5.4 HELM_PORT_KEYS가 대조한다
+            http:
+              enabled: true
+              port: 4318                          # 같다 — identity-admin OTEL_EXPORTER_OTLP_ENDPOINT(proto-http) 도착 포트
+
+      # 파드 로그 → Loki. 노드 /var/log/pods를 alloy-logs(DaemonSet)가 읽는다. 잡음 줄이기: argocd 전체와 Strimzi 파드(브로커 · entity-operator · operator)의
+      #   INFO 이하만 버린다(data의 pg · dragonfly 로그는 남긴다). Strimzi는 컨테이너 이름으로 고른다 — operator 파드에는 app.kubernetes.io/name 라벨이 없다
+      #   (라이브 실측 2026-12-14: name=strimzi-cluster-operator뿐). Traefik 4xx/5xx 필터는 원천(노드 A traefik-config.yaml accessLog filters)에 있다.
+      #   ⚠ Alloy 문자열 안의 정규식 `\b`는 `\\b`로 적는다(Alloy 문자열 이스케이프 `\b` = 백스페이스).
+      podLogsViaLoki:
+        enabled: true
+        collector: alloy-logs
+        destinations: [loki]
+        labels:
+          app: app.kubernetes.io/name             # T096 Loki 선택자 {app="identity-admin"}
+        extraLogProcessingStages: |-
+          stage.match {
+            selector = "{namespace=\"argocd\"}"
+            stage.drop {
+              expression = "(?i)(level=(info|debug|trace)\\b|\"level\":\"(info|debug|trace)\")"
+            }
+          }
+          stage.match {
+            selector = "{namespace=\"data\", container=~\"kafka|topic-operator|user-operator|strimzi-cluster-operator\"}"
+            stage.drop {
+              expression = "(?i)(level=(info|debug|trace)\\b|\"level\":\"(info|debug|trace)\"| (INFO|DEBUG|TRACE) )"
+            }
+          }
+
+      costMetrics:
+        enabled: false
+      profiling:
+        enabled: false
+      clusterEvents:
+        enabled: false
+
+      # 수집기 공통(두 Alloy CR spec) — 이미지 digest(v1.18.1 = 4.5.0 고정 판) · RBAC를 operator가 만들지 않음 · 컨테이너 강화(4.6.x 기본과 같은 꼴) · 사용 통계 끔
+      collectorCommon:
+        alloy:
+          image:
+            tag: v1.18.1
+            digest: sha256:0f4434c92b3e6cdac38bb129b344e1790c246f7b6e2eaffcc16a5fa363240e33
+          configReloader:
+            image:
+              digest: sha256:7d9e4eea5f1139e602508871f422b0116c60e87c662f3dcd234d5ab60cd0d8c1   # quay.io/prometheus-operator/prometheus-config-reloader:v0.91.0
+          rbac:
+            create: false                         # → rbac-alloy.yaml(정적 — 전역 secrets 없음)
+          alloy:
+            enableReporting: false
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: [ALL]
+                add: [NET_BIND_SERVICE]
+              seccompProfile:
+                type: RuntimeDefault
+
+      collectors:
+        alloy-metrics:
+          presets: [small, statefulset, singleton]
+          controller:
+            nodeSelector:
+              role: platform                      # 노드 A
+          alloy:
+            resources:
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                memory: 768Mi                     # CPU limit 500m은 preset small이 강제(편차 — README §6)
+          # 플랫폼 스크레이프(브리프 ⑩-2): 파드 발견 하나 + (ns;app.kubernetes.io/name;포트) 명시 대상 + 소스별 지표 keep. 대상 = network-policy.md
+          #   `monitoring` egress 행(argocd 8082 · kube-system traefik 9100 · cnpg-system 8080 · data 9187 · 9404 · external-secrets 8080 · cert-manager 9402 · vault 8200).
+          #   SA 토큰을 쓰지 않는다(bearer_token 0 — 검사 17 ③). 지표 이름 = 모노레포 infra/grafana(T099) 대시보드 · 경보가 쓰는 것.
+          extraConfig: |-
+            discovery.kubernetes "platform_pods" {
+              role = "pod"
+              namespaces {
+                names = ["argocd", "kube-system", "cnpg-system", "data", "external-secrets", "cert-manager", "vault"]
+              }
+            }
+            discovery.relabel "platform_targets" {
+              targets = discovery.kubernetes.platform_pods.targets
+              rule {
+                source_labels = ["__meta_kubernetes_pod_phase"]
+                regex         = "Running"
+                action        = "keep"
+              }
+              rule {
+                source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_label_app_kubernetes_io_name", "__meta_kubernetes_pod_container_port_number"]
+                separator     = ";"
+                regex         = "argocd;argocd-application-controller;8082|kube-system;traefik;9100|cnpg-system;cloudnative-pg;8080|data;postgresql;9187|data;kafka;9404|external-secrets;external-secrets;8080|cert-manager;cert-manager;9402|vault;vault;8200"
+                action        = "keep"
+              }
+              rule {
+                source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+                target_label  = "job"
+                replacement   = "platform/$1"
+              }
+              rule {
+                source_labels = ["__meta_kubernetes_namespace"]
+                target_label  = "namespace"
+              }
+              rule {
+                source_labels = ["__meta_kubernetes_pod_name"]
+                target_label  = "pod"
+              }
+              rule {
+                source_labels = ["__meta_kubernetes_pod_node_name"]
+                target_label  = "node"
+              }
+              rule {
+                source_labels = ["__meta_kubernetes_namespace"]
+                regex         = "vault"
+                target_label  = "__metrics_path__"
+                replacement   = "/v1/sys/metrics"
+              }
+              rule {
+                source_labels = ["__meta_kubernetes_namespace"]
+                regex         = "vault"
+                target_label  = "__param_format"
+                replacement   = "prometheus"
+              }
+            }
+            prometheus.scrape "platform" {
+              targets         = discovery.relabel.platform_targets.output
+              scrape_interval = "60s"
+              scrape_timeout  = "10s"
+              forward_to      = [prometheus.relabel.platform.receiver]
+            }
+            prometheus.relabel "platform" {
+              rule {
+                source_labels = ["job", "__name__"]
+                separator     = ";"
+                regex         = "platform/argocd-application-controller;argocd_app_.*|platform/traefik;traefik_.*|platform/(cloudnative-pg|postgresql);cnpg_.*|platform/kafka;kafka_server_replicamanager_underreplicatedpartitions|platform/external-secrets;externalsecret_status_condition|platform/cert-manager;certmanager_certificate_expiration_timestamp_seconds|platform/vault;vault_core_unsealed|.*;up"
+                action        = "keep"
+              }
+              forward_to = [prometheus.remote_write.prometheus.receiver]
+            }
+        alloy-logs:
+          presets: [small, filesystem-log-reader, daemonset]
+          alloy:
+            mounts:
+              dockercontainers: false             # preset filesystem-log-reader 기본 true를 끈다 — 노드 /var/log 읽기 전용 하나만(network-policy.md 예외 표)
+            resources:
+              requests:
+                cpu: 50m
+                memory: 96Mi
+              limits:
+                memory: 256Mi
+
+      telemetryServices:
+        kube-state-metrics:
+          deploy: true
+          image:
+            sha: sha256:42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b   # registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0
+          nodeSelector:
+            role: data                            # 노드 B(비데이터 컨트롤러 선례 — cert-manager · CNPG operator)
+          collectors: [cronjobs, daemonsets, deployments, jobs, namespaces, nodes, persistentvolumeclaims, persistentvolumes, pods, replicasets, resourcequotas, statefulsets]   # secrets · configmaps 없음(검사 17 ④)
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              memory: 128Mi
+        node-exporter:
+          deploy: true
+          image:
+            digest: sha256:1b4e4438faca4dd7e001dd445d161a4a2091b0fededa84093b3a8dfeae1f1be0   # quay.io/prometheus/node-exporter:v1.12.1
+          hostPID: false                          # ⚠ 차트 기본 true(network-policy.md 예외 표 — hostPID 없음)
+          containerSecurityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]                         # 9100은 1024 위 — add 없음
+            seccompProfile:
+              type: RuntimeDefault                # 컨트롤러 판단(VD — 라이브에서 실패하면 기록 뒤 이 키만 뺀다 · Unconfined로 바꾸지 않는다)
+          resources:
+            requests:
+              cpu: 20m
+              memory: 24Mi
+            limits:
+              memory: 64Mi
+          extraArgs:
+            - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|erofs|sysfs|tracefs|tmpfs|ramfs)$
+            - --collector.textfile.directory=/var/lib/node_exporter/textfile_collector
+          extraHostVolumeMounts:
+            - name: textfile-collector
+              hostPath: /var/lib/node_exporter/textfile_collector   # platform-backup.sh가 노드에서 platform_backup_* 지표 파일을 쓴다(node-exporter는 읽기만)
+              mountPath: /var/lib/node_exporter/textfile_collector
+              readOnly: true
+
+      # alloy-operator — ns monitoring만 감시(WATCH_NAMESPACE) · ClusterRole을 만들지 않는다(차트 기본 = 전역 secrets 쓰기 + RBAC bind · escalate). 그 대신 ns
+      #   monitoring 안의 Role 셋(RBAC bind · escalate 포함 — 받아들인 범위 · 계약 검사 17 ④)이다. 제거 훅 Job(waitForAlloyRemoval)은 끈다 — 지울 때의 순서는 README §5.
+      alloy-operator:
+        deploy: true
+        ownNamespaceOnly: true
+        rbac:
+          createClusterRoles: false
+        image:
+          digest: sha256:c944f394d77955d67d847f00229920dac46fa3a9762bcc4103c1d90188e0af86   # ghcr.io/grafana/alloy-operator:1.11.1(렌더는 태그 없이 @sha256)
+        nodeSelector:
+          role: data
+        resources:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+        podSecurityContext:
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
+        waitForAlloyRemoval:
+          enabled: false
+
+patches:
+  # CRD 삭제 보호(계약 §Application 규약 삭제 보호 · 검사 17 ⑩ · cnpg · kafka 선례 그대로). 대상 = 하위 차트 alloy-crd의 CRD 1장 `alloys.collectors.grafana.com` —
+  #   차트 values로 CRD 어노테이션을 달 수 없다. 글자 · 순서 · 공백을 바꾸지 않는다. SMP를 쓰는 이유: JSON6902 `add`는 `annotations` 맵이 없으면 빌드가 깨진다
+  #   (T041 교훈). patch 안의 `name`은 자리표시자 — 대상 선택은 `target`이 한다.
+  - target:
+      group: apiextensions.k8s.io
+      version: v1
+      kind: CustomResourceDefinition
+      name: alloys.collectors.grafana.com
+    patch: |-
+      apiVersion: apiextensions.k8s.io/v1
+      kind: CustomResourceDefinition
+      metadata:
+        name: placeholder-target-selector-decides
+        annotations:
+          argocd.argoproj.io/sync-options: Delete=false,Prune=false
