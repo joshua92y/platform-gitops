@@ -702,9 +702,11 @@ Service 템플릿을 고친 캐시로 렌더가 바뀌는 것을 준비 단계�
 
 ## 검사 17 MON — k8s-monitoring 렌더와 Alloy CR
 
-- 검사 17(`MON` — T098 · 계약 §validate.yml 4 「(T098 보정 2026-12-14 · 2026-12-15 리뷰 r1) platform/monitoring 렌더(검사 17 MON)」 ⓪–⑬ — 검사 번호 · 이름 · FAIL 조건의
+- 검사 17(`MON` — T098 · 계약 §validate.yml 4 「(T098 보정 2026-12-14 · 2026-12-15 리뷰 r1 · r2) platform/monitoring 렌더(검사 17 MON)」 ⓪–⑭ — 검사 번호 · 이름 · FAIL 조건의
   정본은 그 계약 줄이다. `validate.sh`의 `MON_*` 상수가 계약 줄의 유일한 코드 사본이고, 판 올림 기록값 넷 `MON_CHART_PINS` · `MON_ALLOY_TAGS` · `MON_IMAGE_PINS`(`<차트 판>=…` ·
-  `<차트 판>/<자리>=…` — 판 올림 PR이 **같은 대입 문자열 안에 공백으로** 새 판 행을 더한다) · `MON_CR_SPECS`(r1 — 줄마다 `<차트 판>/<CR 이름>=<spec JSON>`)만 계약 밖이다)가
+  `<차트 판>/<자리>=…` — 판 올림 PR이 **같은 대입 문자열 안에 공백으로** 새 판 행을 더한다) · `MON_CR_SPECS`(r1 — 줄마다 `<차트 판>/<CR 이름>=<spec JSON>`)와 r2 Alloy 설정
+  기록(`MON_CFG_SHA` — 한 줄 대입 `<차트 판>/<ConfigMap>=<sha256>` · `MON_CFG_COMPONENTS` · `MON_CFG_RULES` · `MON_CFG_TOKEN_SRC` · `MON_CFG_FILES` · `MON_CFG_PATH_RULES` — 줄마다
+  `<ConfigMap> <행>`)만 계약 밖이다)가
   **보는 것** — k8s-monitoring 4.x는 기본값이 최소 권한과
   어긋나고(Alloy 전역 `secrets` 읽기 · 자동 발견 SA 토큰 · operator 전역 `secrets` 쓰기 + `bind` · `escalate` · 제거 훅 Job · node-exporter `hostPID`) 수집기 워크로드는
   렌더가 아니라 alloy-operator가 런타임에 `Alloy` CR에서 만든다 — 그래서 **렌더**(`platform/monitoring`의 kustomize 렌더)와 CR `spec`을 계약으로 본다. 판정 재료는 검사 15의
@@ -729,6 +731,17 @@ Service 템플릿을 고친 캐시로 렌더가 바뀌는 것을 준비 단계�
     `serviceAccountName`(`MON_POD_SAS`) / ⑥ 실효 seccomp RuntimeDefault / ⑧ extraPorts 항목 키 · Service spec 정확(`MON_SVC_SPECS`) / ⑪ OTLP 지표 끔 · receiver output =
     traces만 / ⑬ operator Role · RoleBinding · operator SA 주체. 스캐너는 줄마다 블록 머리 · 속성(여러 줄 값은 한 값으로) · 닫는 괄호 셋 가운데 하나만 받는다 —
     한 줄 블록(`x "y" { a = 1 }` — Alloy는 받는다) · 그 밖의 줄은 판독 실패(⓪).
+  - (T098 보정 2026-12-15 — 리뷰 r2 · 계약 ⑭) 17.14 `MON-cfg` — Alloy 설정 겹 방어(리뷰 rr1 N1–N4: 금지 목록 스캐너가 정규식 밖 컴포넌트를 보지 않았다 → 허용 기록).
+    층마다 따로 판정한다: ⓐ 두 `config.alloy` sha256 = `MON_CFG_SHA`(설정 판독 실패에서도 돈다) · ⓑ 컴포넌트 자리 블록 경로 = `MON_CFG_COMPONENTS` · 이름 ∈ `MON_CFG_KINDS`
+    (`remotecfg` · `discovery.http` · `remote.http` · `import.*` · `livedebugging` 0) · ⓒ 문자열 · 주석 밖 점 옆 공백 = 판독 실패(17.0 — `remote .kubernetes…` 같은 동치 꼴) ·
+    url · endpoint 대조와 자격 참조(색인 꼴 0)는 모든 컴포넌트(17.2) · ⓓ 대상 재작성 rule(`__address__` · `__scheme__` · `__metrics_path__` · `__param_*` · `__scrape_*` ·
+    `labelmap` · 글자 그대로가 아닌 target_label · action) = `MON_CFG_RULES` · kubelet 계열 셋의 대상 출처 = `MON_CFG_TOKEN_SRC` · 속성 경로 = `MON_CFG_TOKEN_ATTRS` ·
+    `api_server` · `proxy_url` · `proxy_from_environment` · `no_proxy` 0 · ⓔ 파일 읽기 종류(`MON_CFG_FILE_KINDS_RE`)의 컴포넌트 · 속성 = `MON_CFG_FILES` · `__path__` rule =
+    `MON_CFG_PATH_RULES` · 글자 `__path`는 그 rule 밖 0 · SA 토큰 경로는 해독(`\x` · 역슬래시-u · 8진) · 이어 붙임 · 정규화 · 글롭까지(`MON_AWK_SAPATH` — mawk · gawk 출력 같음).
+    사례 `mon-n1` · `mon-n1-scheme` · `mon-n1-targets` · `mon-n1-transport` · `mon-n1-escape` · `mon-n2` · `mon-n2-nows` · `mon-n2-var` · `mon-n2-multiline` · `mon-n3` ·
+    `mon-n3-var` · `mon-n3-live` · `mon-n4` · `mon-n4-rule` · `mon-n4-var`(리뷰 rr1 변이 그대로 + 변종 — Alloy v1.18.1 `validate`가 받는 꼴로 만들었다: 색인 꼴
+    `remote.kubernetes.secret["…"]`만 Alloy가 거부하는 꼴이고 보수적으로 막는다) · `mon-cfg-legit`(정당한 keep 정규식 변경 = ⓐ만 FAIL) · `mon-cfg-legit-pinned`
+    (기록값을 고친 사본 = PASS) · `mon-cfg-sha-norow`. 변이는 `mon_cfgsub`(글자 그대로 — 옛 글자가 정확히 한 번)로 만든다. 기록을 고치는 절차 = `platform/monitoring/README.md` §9.
   - ② 뒤쪽 · 17.13 `MON-scope` — **저장소의 모든 렌더**(부분 트리 포함 — 17.0의 대상 없음과 따로 돈다): 실효 target 이름이 `grafana-cloud-credentials`인
     ExternalSecret은 `secrets/monitoring` · 배달자 `platform/secrets` 렌더에만 있고 꼴(ns · store · `Owner` · `data` 키 7 · `dataFrom` 0)이 계약 그대로다 — 저장소
     루트에서는 배달자 렌더에 정확히 하나(그래서 이 검사는 G-PR1(ES)이 먼저 머지된 트리에서만 루트 통과한다) · `Alloy` CR · CRD · 정적 RBAC 이름 · 두 Alloy SA를 주체로 가진
@@ -736,19 +749,20 @@ Service 템플릿을 고친 캐시로 렌더가 바뀌는 것을 준비 단계�
   - 대상 없음: 부분 트리(픽스처)에서 `platform/monitoring`이 없거나 그 렌더에 `Alloy` CR이 0개면 17.0–17.12는 「대상 없음」 PASS 줄에 담고 ② 뒤쪽 · 17.13만 돈다
     (기존 픽스처는 모두 이 갈래다 — `positive`의 `platform/monitoring`은 `resources: []` · `ak-render/ak-consumer-*`의 `platform/monitoring`은 ES만).
   - 픽스처: `fixtures/mon-render/ok/platform/monitoring/`(실제 렌더 23 문서 그대로 — 2026-12-15 r1 · sha256 `a823d794…9282` · helm 0 · 네트워크 0) ·
-    `fixtures/mon-render/es/`(② 뒤쪽 꼴 — `secrets/monitoring` ES + 배달자). 사례(`mon-*` 49)는 `tests/.tmp/mon/<사례>`에 그 사본 + 변이(`yq -i` · 문서 덧붙이기 · 다른
+    `fixtures/mon-render/es/`(② 뒤쪽 꼴 — `secrets/monitoring` ES + 배달자). 사례(`mon-*` 67 — r2 +18)는 `tests/.tmp/mon/<사례>`에 그 사본 + 변이(`yq -i` · 문서 덧붙이기 · 다른
     디렉터리 파일)로 만들고, 한 사례에 서로 다른 객체 · 주제의 변이를 여럿 넣어 변이마다 자기 FAIL 줄을 단언한다(⓪–⑬마다 하나 이상 · 음성 단언 `-[PASS] 17 MON`).
     리뷰 r1의 변이(fo1–fo6 · mut1 · mut2)는 `mon-crspec` · `mon-cmkeys` · `mon-port2` · `mon-podsa` · `mon-rbac-r1` · `mon-exfil` · `mon-secref`로 고정했다. 저장소 루트
     사례(`mon-root-nodir` · `mon-root-noes` · `mon-root-nohelm` · helm `mon-root-helm-ok`)는 임시 트리의 `tests/`에 `validate.sh` 사본을 둔다. helm 사례(`mon-helm-ok` ·
     `mon-helm-values` · `mon-helm-oprbac` · `mon-ver-mismatch` · `mon-chart-pin` · `mon-chart-pin-norow` · `mon-root-helm-ok` — 실제 `platform/monitoring` 사본)는 helm과
     **네트워크**(차트 pull · 17.0 tgz 대조 — `https://grafana.github.io/helm-charts/index.yaml` → `github.com` 릴리스 자산)가 필요하다. 기록값 사본(`validate.mon-pins*.sh` ·
-    `validate.mon-crspec.sh`)은 `tests/.tmp`에 만든다. `platform/monitoring` 값을 바꾸면
+    `validate.mon-crspec.sh` · r2 `validate.mon-cfgsha*.sh`)은 `tests/.tmp`에 만든다. `platform/monitoring` 값을 바꾸면
     `kustomize build --enable-helm platform/monitoring > tests/fixtures/mon-render/ok/platform/monitoring/render.yaml`로 렌더 사본을 다시 만들고, CR spec이 바뀌었으면
-    `MON_CR_SPECS`의 그 판 행도 고친다.
+    `MON_CR_SPECS`의 그 판 행도, Alloy 설정 글자가 바뀌었으면 `MON_CFG_SHA`(와 ⑭ 기록 행 — README §9)도 고친다.
 - 검사 17이 **보지 않는 것**: Alloy 설정의 수집 대상 · 지표 목록 · 로그 drop 규칙의 내용(`extraConfig` · `extraLogProcessingStages` — PR 리뷰와 라이브 판정 몫: 모노레포
-  T096 `observability` 하네스 · active series · 허용 목록 표는 `platform/monitoring/README.md` §2 — 플랫폼 스크레이프의 `honor_labels`만 본다) · requests · limits 값(CPU
+  T096 `observability` 하네스 · active series · 허용 목록 표는 `platform/monitoring/README.md` §2 — 플랫폼 스크레이프의 `honor_labels`만 본다 · r2 ⓐ는 글자를 고정해
+  바뀌면 드러낼 뿐 내용의 옳고 그름은 판정하지 않는다) · requests · limits 값(CPU
   limit 500m은 preset `small`이 강제 — `platform/monitoring/README.md` §6 · CR spec 기록값이 글자로 고정할 뿐 범위 판정은 없다) · operator가 런타임에 만드는 StatefulSet ·
-  DaemonSet · Service · SA의 실제 꼴(CR `spec`까지만 — 내장 alloy 차트 렌더는 판 올림 때 사람이 본다 · 라이브 대조는 모노레포 하네스) · 문자열 이어 붙이기 · 이스케이프로
-  감춘 SA 토큰 경로(③은 글자 판정 — 반출 통로 자체를 내보내기 집합 · 주소 · headers · 자격 참조 범위 · `local.file` 금지로 막는다) · 클러스터에 직접 만든 객체(VAP 백스톱은
+  DaemonSet · Service · SA의 실제 꼴(CR `spec`까지만 — 내장 alloy 차트 렌더는 판 올림 때 사람이 본다 · 라이브 대조는 모노레포 하네스) · 함수(`string.join` · `string.format` ·
+  `sys.env`)로 만든 SA 토큰 경로 글자(r2 ⓔ는 이스케이프 · 이어 붙임 · 글롭까지 — 파일을 읽는 자리는 ⓔ · ③ 기록 정확 일치로 막는다) · 클러스터에 직접 만든 객체(VAP 백스톱은
   T111/T116 후보) · 이미지 서명. 17.0의 tgz 대조는 index가 가리키는 tgz가
   기록값과 같은지를 보며 서명은 보지 않는다.

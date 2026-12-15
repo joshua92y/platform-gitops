@@ -62,6 +62,7 @@ StatefulSet `k8s-monitoring-alloy-metrics`(노드 A) · DaemonSet `k8s-monitorin
 |---|---|---|
 | 목적지 셋 · 자격 = Secret 하나 | `destinations.{prometheus,loki,otlp}`(`secret.create: false` · `urlFrom` · `usernameKey` · `passwordKey: token`) · otlp `protocol: http` · traces만 | Secret 0 · `remote.kubernetes.secret` 3 = `grafana-cloud-credentials`/`monitoring` · ConfigMap data 키 정확 · 내보내기 컴포넌트 9 · 목적지 주소 3 · `headers` 2 = 기록 · 자격 참조는 그 목적지 컴포넌트 안에서만(17.2 — r1) |
 | 앱 파드 자동 발견 · SA 토큰 0 | `annotationAutodiscovery`(ns `jt-dev` · `jt-prod` · 포트 이름 `web-metrics\|metrics` · `bearerToken.enabled: false` · `outbox_.*`) | 비지 않은 `bearer_token_file`은 kubelet · kubelet_resources · cadvisor 직속뿐 · `_file` 속성 · SA 토큰 경로 · `http_headers` · `local.file` · `oauth2` 0 · 플랫폼 스크레이프 `honor_labels = true`(17.3 — r1) |
+| Alloy 설정 전체(r2 — 리뷰 rr1 N1–N4) | `collectors.*.extraConfig` · `extraDiscoveryRules` · `extraLogProcessingStages`와 values 전부(설정 글자를 만든다) | 두 `config.alloy` sha256 = 판별 기록값 · 컴포넌트(경로 · 이름 · 라벨) · 대상 재작성 rule · kubelet 계열 토큰 대상 출처 · 파일 읽기 컴포넌트 · 경로 rule = 기록 · 점 옆 공백 판독 실패 · 주소 · 자격 참조 = 모든 컴포넌트 · SA 토큰 경로 해독 · 글롭(17.14 · 17.0 · 17.2 — 고치는 절차 §9) |
 | 최소 권한 | `alloy-operator.ownNamespaceOnly: true` · `rbac.create: false`(r1) · `rbac.createClusterRoles: false` · `collectorCommon.alloy.rbac.create: false` · KSM `collectors` 12(secrets · configmaps 없음) + 정적 `rbac-alloy.yaml` · `rbac-operator.yaml` | ClusterRole 둘 · 모든 역할 규칙 = 기록(KSM 열둘 · operator 다섯) · `impersonate` · `bind` · `escalate` · `nodes/proxy` · `pods/exec` · `serviceaccounts/token` · `*` 0 · 바인딩 넷 · 파드 SA 고정 · `WATCH_NAMESPACE=monitoring`(17.4 — r1) |
 | 호스트 접근 최소 | node-exporter `hostPID: false` · textfile hostPath 읽기 전용 · `extraArgs`(기본 fs-types-exclude 포함) · alloy-logs `mounts.dockercontainers: false` | hostPath 넷 읽기 전용 · `HostToContainer` 하나(17.5) |
 | 컨테이너 강화 | `collectorCommon.alloy.alloy.securityContext`(drop ALL + NET_BIND_SERVICE · RuntimeDefault) · `enableReporting: false` · node-exporter drop ALL · RuntimeDefault | 17.6 |
@@ -161,13 +162,17 @@ kubectl top pods -n monitoring                                                  
 | VAP 백스톱(리뷰 r1 제안) | 검사 17은 저장소 렌더를 본다 — 클러스터에서 operator · 누군가가 ns `monitoring`에 직접 만드는 객체는 못 본다. ValidatingAdmissionPolicy로 ns `monitoring`의 RoleBinding · 파드 SA · `Alloy` spec 키를 막는 백스톱 | T111 / T116 후보 |
 | node-exporter `seccompProfile` | 컨트롤러 판단으로 RuntimeDefault를 더했다(차트 기본 없음) | 라이브 VD — 실패하면 그 키만 뺀다 |
 | 공용 `chart_cache_ok` | `tests/validate.sh`의 함수는 T082 브랜치의 같은 함수와 바이트까지 같다 — 둘 중 나중에 머지하는 쪽이 rebase에서 하나를 지운다 | rebase 때 |
+| Alloy 설정 기록 갱신(리뷰 rr1 N1–N4 — r2) | 설정 sha256(ⓐ)은 **변경을 드러낼 뿐** 막지 않는다 — 같은 PR이 기록값을 고치면 통과한다. 그래서 ⓑ–ⓔ(허용 이름 · 대상 재작성 · 토큰 출처 · 파일 읽기 · SA 토큰 경로)가 의미로 막는다. 남는 길: 이 판정들이 모르는 새 의미(예: 허용 종류 안에서 정보를 새 라벨에 실어 Grafana Cloud로 보내기 · 앱 자동 발견 대상의 SSRF)는 ⓐ의 diff 검토(사람)에만 걸린다 | §9 절차 · 리뷰어는 `MON_CFG_SHA` 줄이 바뀐 PR에서 설정 diff를 반드시 본다 |
+| SA 토큰 경로 판정의 한계(r2 ⓔ) | 문자열을 함수로 만드는 꼴(`string.join` · `string.format` · `sys.env`)은 해독 판정이 따라가지 못한다 — 파일을 읽는 자리(ⓔ 파일 읽기 컴포넌트 · `_file` 속성 ③)는 기록 정확 일치라 막히고, 그 밖 자리의 경로 글자는 읽히지 않는다 | 없음(파일을 읽는 자리가 모두 기록) |
 
 ## 7. 판 올림
 
 - 4.5.1 이후는 **Renovate PR로만**(VD-7 옵션 A). 판 올림 PR은 ① `kustomization.yaml` version · tgz sha256 주석 ② `tests/validate.sh` 기록값 넷(`MON_CHART_PINS` · `MON_ALLOY_TAGS` ·
   `MON_IMAGE_PINS` — 같은 대입 문자열 안에 새 판 행을 더하고 옛 판 행은 남긴다 · `MON_CR_SPECS` — 새 판의 `<판>/<CR 이름>=<spec JSON>` 줄 둘을 더한다) ③ 이미지 digest 다섯(values)
   ④ 렌더 사본 `tests/fixtures/mon-render/ok`를 함께 바꾼다. values(resources 등)만 바꾸는 PR도 CR spec이 바뀌면 `MON_CR_SPECS`의 그 판 행을 고친다.
-  렌더 꼴(객체 · RBAC 규칙 · CR spec 키 · Service · 내보내기 컴포넌트 · 기능)이 바뀌면 **계약 검사 17 MON 줄을 먼저** 고친다(차트 tgz · 이미지 digest · CR spec 기록값만 계약 밖이다).
+  ⑤ (r2) Alloy 설정 기록(§9 — `MON_CFG_SHA`에 새 판 행 `<판>/<ConfigMap>` 둘을 더하고 옛 판 행은 남긴다 · ⓑ–ⓔ 기록 행은 렌더대로 고친다).
+  렌더 꼴(객체 · RBAC 규칙 · CR spec 키 · Service · 내보내기 컴포넌트 · 기능 · r2: Alloy 컴포넌트 이름 · 파일 읽기 종류)이 바뀌면 **계약 검사 17 MON 줄을 먼저** 고친다(차트 tgz ·
+  이미지 digest · CR spec 기록값 · r2 Alloy 설정 sha256 · ⑭ 기록 행만 계약 밖이다).
 - 내장 alloy 차트(operator 이미지 안 — 1.11.1)는 operator 판과 함께 바뀐다 — 판 올림 때 `helm template`으로 두 CR spec의 렌더(지금 SA · Service · StatefulSet / DaemonSet)를
   다시 보고, 객체 종류가 늘면 `rbac-operator.yaml` · 계약 ④를 먼저 고친다.
 - 차트 캐시: kustomize는 차트를 `charts/k8s-monitoring-<판>/`에 둔다(`.gitignore`). 같은 판 문자열의 재푸시만 캐시에 가려진다 — 대조 수단은 검사 17 ⓪의 tgz sha256이다.
@@ -181,3 +186,38 @@ g(drop 정규식이 Argo · Strimzi 로그 꼴에 맞는가 — 표본 · **r1: 
 **r1: 플랫폼 keep 지표에 `job` 라벨 없음 — honor_labels**) · i(Argo가 수집기 워크로드를 추적하지 않음) · j(ES Secret이 Alloy 기동 전에 있는가) · k(Traefik OTLP 내보내기 오류 해소) ·
 node-exporter seccomp(§6) · **r1 추가: l(CNPG 백업 시각 경보가 쓸 이름 — `cnpg_collector_last_available_backup_timestamp` vs `barman_cloud_cloudnative_pg_io_*` — T096 라이브에서
 확정 · T099 경보 식을 그에 맞춘다)**. 근거 = 브리프 ⑫ · 리뷰 r1(컨트롤러 결정 기록 「쌓은 트리 검증 · 독립 리뷰 · 사용자 결정 UD-10」).
+
+## 9. Alloy 설정 기록 — 바꾸는 절차(T098 보정 2026-12-15 — 리뷰 r2 · 계약 검사 17 ⑭)
+
+values · `extraConfig`(`collectors.alloy-metrics.extraConfig`) · `extraDiscoveryRules` · `extraLogProcessingStages` · 차트 판은 모두 두 Alloy 설정(`config.alloy` — ConfigMap
+`k8s-monitoring-alloy-metrics` · `k8s-monitoring-alloy-logs`)의 글자를 바꾼다. 검사 17.14 MON-cfg는 그 글자를 층마다 따로 본다:
+
+| 층 | 무엇을 | 기록(`tests/validate.sh`) | 계약 |
+|---|---|---|---|
+| ⓐ 고정 | 설정 글자 sha256(바이트 그대로) | `MON_CFG_SHA` `<판>/<ConfigMap>` | 값은 계약 밖 |
+| ⓑ 컴포넌트 | 컴포넌트 자리 블록(뿌리 · `declare` 바로 아래 · 라벨 있는 블록)의 경로 · 이름 · 라벨 | `MON_CFG_COMPONENTS`(행) · `MON_CFG_KINDS`(이름 — 계약 사본) | 이름 목록 = ⑭ ⓑ |
+| ⓒ 참조 정규화 | 점 옆 공백 꼴 = 판독 실패(17.0) · 주소 속성 · 자격 참조 = 모든 컴포넌트(17.2) | `MON_CFG_URLS`(내보내기 밖 = 수신기 endpoint 둘) | ② ③ 「r2」 |
+| ⓓ 대상 재작성 | `__address__` · `__scheme__` · `__metrics_path__` · `__param_*` · `__scrape_*` · `labelmap` · 글자 그대로가 아닌 rule · kubelet 계열 셋의 대상 출처 · 속성 경로 · 전송 속성 0 | `MON_CFG_RULES` · `MON_CFG_TOKEN_CHAIN` · `MON_CFG_TOKEN_SRC` · `MON_CFG_TOKEN_ATTRS` | ⑭ ⓓ |
+| ⓔ 파일 읽기 | 파일 읽기 종류의 컴포넌트 · 그 모든 속성 · `__path__` rule · 글자 `__path` · SA 토큰 경로(해독 · 글롭) | `MON_CFG_FILES` · `MON_CFG_PATH_RULES` · `MON_CFG_FILE_KINDS_RE`(계약 사본) | ⑭ ⓔ |
+
+**정당한 변경의 절차**(같은 PR 하나에서 — 자기검사 `mon-cfg-legit` · `mon-cfg-legit-pinned`이 이 순서를 재현한다):
+
+1. `kustomization.yaml`을 고친다(예: `prometheus.relabel "platform"` keep 정규식에 지표 하나 더하기).
+2. `bash tests/validate.sh`(저장소 루트)를 돌린다 — `[FAIL] 17.14 MON-cfg — … ConfigMap/monitoring/<이름>: 설정 sha256 <새 값> ≠ 판별 기록값 <옛 값>`이 나온다(그 줄만
+   나오면 ⓑ–ⓔ가 아는 위험 꼴은 없다는 뜻이다). 같은 값은 손으로도 낼 수 있다:
+   ```bash
+   kustomize build --enable-helm platform/monitoring \
+     | yq 'select(.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-alloy-metrics") | .data["config.alloy"] | @base64' | base64 -d | sha256sum
+   ```
+3. **설정 diff를 읽는다**(PR 설명에 붙인다) — `@base64 | base64 -d`로 옛 · 새 렌더의 설정 글자를 꺼내 `diff -u`. 이 단계가 ⓐ의 몫이다(기록값을 고치는 것 자체는 막지 않는다).
+4. ⓑ–ⓔ 줄이 함께 나오면: 계약 ⑭의 이름 목록 · 판정 문장 밖(새 컴포넌트 **종류** · 파일 읽기 종류 · 전송 속성)이면 **계약 줄을 먼저** 고친다(별도 결정 — `remotecfg` ·
+   `import.*` · `discovery.http` 같은 꼴은 리뷰 rr1이 막은 것이다). 이름 목록 안의 변경(라벨 · 경로 · rule · 파일 속성)이면 FAIL 줄의 「더 있음 · 빠짐」 글자(행 = 경로 ·
+   `rule#<순번>{<속성 이름=값 · 정렬 · 「 · 」로>}` 꼴 — 행 사이는 「, 」이고 행 안에도 「, 」가 들 수 있으니 행 머리로 나눈다)대로 그 기록 행을 고친다. 행 값에 작은따옴표(`'`)가
+   들면 기록에 적을 수 없다 — 그런 글자를 쓰지 않는다.
+5. `tests/validate.sh` `MON_CFG_SHA`의 그 행을 새 값으로 고치고(판 올림이면 새 판 행을 더한다), 렌더 사본 `tests/fixtures/mon-render/ok/platform/monitoring/render.yaml`을
+   `kustomize build --enable-helm platform/monitoring` 결과로 바꾼다(자기검사 `mon-ok`과 저장소 루트가 같은 기록값을 본다).
+6. `bash tests/validate.sh` PASS · 자기검사(`VALIDATE_TESTS_ONLY='^mon-'` 반복 → 마무리 전체)를 확인한다.
+
+- 기록값을 바꾸는 PR은 사람 리뷰가 설정 diff를 본다는 전제다. 봇 PR(Renovate 판 올림)은 설정 글자가 바뀌면 검사 17.14가 FAIL한다 — 기록값을 고치는 커밋을 사람이 더하고
+  diff를 본 뒤에만 통과한다.
+- 설정 글자 sha256은 렌더 ConfigMap의 **해독된 문자열**이다 — YAML 표기(블록 스칼라 · 줄 끝 공백 처리)가 아니라 Alloy가 읽는 바이트다. 끝 빈 줄 하나만 달라도 값이 바뀐다.
