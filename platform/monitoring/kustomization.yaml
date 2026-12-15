@@ -11,7 +11,8 @@
 # ⚠ 머지 = 배포다(automated). 머지 전 전제(README §0): 운영자 kv `platform/grafana-cloud` 7값 시드 · G-PR1(ES `grafana-cloud-credentials` · monitoring egress 정책)
 #   머지 + ES SecretSynced. Secret이 없으면 Alloy 컴포넌트 remote.kubernetes.secret이 실패해 수집기가 Unhealthy로 남는다(VD-T098-j — 재시도 자가 회복 예상).
 # ⚠ 수집기 워크로드(StatefulSet alloy-metrics · DaemonSet alloy-logs · 그 Service · SA)는 렌더에 없다 — alloy-operator가 런타임에 `Alloy` CR 둘에서 만든다.
-#   그래서 CR `spec`이 수집기의 계약이다(이미지 digest · securityContext · mounts · nodeSelector · extraPorts — 검사 17 ① ⑤ ⑥ ⑦ ⑧). Argo는 CR health를 모른다(VD-i) —
+#   그래서 CR `spec`이 수집기의 계약이다(이미지 digest · securityContext · mounts · nodeSelector · extraPorts — 검사 17 ① ⑤ ⑥ ⑦ ⑧ · (T098 보정 2026-12-15 — 리뷰 r1) spec
+#   전체 = 판별 기록값 tests/validate.sh MON_CR_SPECS · 키 집합 — ⑫: values로 CR spec이 바뀌면 그 기록값을 같은 PR에서 고친다). Argo는 CR health를 모른다(VD-i) —
 #   배포 판정은 파드 Ready · Alloy `/-/ready` · 모노레포 하네스(T096 mon-1)가 한다.
 # ⚠ 차트 함정(렌더 실측 2026-12-14 — 브리프 ②):
 #   - preset `small`은 Alloy CPU limit 500m을 강제한다(values `cpu: null`로도 지워지지 않고 CR에 null로 남는다) — 저장소 관례(CPU limit 없음)의 편차(README §6).
@@ -26,15 +27,18 @@
 #   `grafana-cloud-credentials`(→ secrets/monitoring/ · 배달자 platform/secrets — G-PR1) · Grafana 대시보드 · 경보 규칙(→ 모노레포 infra/grafana — T099) ·
 #   앱 OTEL 엔드포인트(→ apps/*/overlays — G-PR3 · G-PR4).
 #
-# 되돌리기(README §5): Application prune:false — revert 머지는 객체를 지우지 않는다. 지울 때는 `Alloy` CR 둘 먼저(operator가 수집기 워크로드를 거둔다) → operator
-#   Deployment 나중 → 나머지. CRD는 삭제 보호(아래 패치) — 지우면 CR 둘과 수집기가 함께 사라진다.
+# 되돌리기(README §5 — T098 보정 2026-12-15 리뷰 r1 F3): Application prune:false · selfHeal:true — revert 머지는 객체를 지우지 않고, git에 남은 객체를 손으로 지우면
+#   Argo가 다시 만든다. 순서 = revert PR 먼저 머지 → `Alloy` CR 둘 삭제(operator가 살아 있을 때 — 수집기 워크로드 · 릴리스 Secret을 거둔다) → 워크로드가 없어질 때까지
+#   기다림 → operator Deployment → 나머지. CR이 없어지기 전에 Application을 지우지 않는다(cascade가 operator와 CR을 함께 지워 CR이 finalizer에 걸린다 — 고착 복구는
+#   README §5). CRD는 삭제 보호(아래 패치) — 지우면 CR 둘과 수집기가 함께 사라진다.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 # ⚠ 전역 `namespace:` 변환기 · `commonLabels`를 두지 않는다 — 두면 클러스터 범위 객체(CRD · ClusterRole · ClusterRoleBinding)에 metadata.namespace가 찍힌다
 #   (cert-manager · cnpg · kafka 선례). ns는 `helmCharts[].namespace`와 순수 매니페스트의 metadata로만.
 resources:
-  - rbac-alloy.yaml   # Alloy 인스턴스 RBAC 정적 4장(ClusterRole/CRB k8s-monitoring-alloy — secrets 없음 · Role/RB k8s-monitoring-alloy-credentials — Secret 하나 get)
+  - rbac-alloy.yaml      # Alloy 인스턴스 RBAC 정적 4장(ClusterRole/CRB k8s-monitoring-alloy — secrets 없음 · Role/RB k8s-monitoring-alloy-credentials — Secret 하나 get)
+  - rbac-operator.yaml   # alloy-operator RBAC 정적 2장(T098 보정 2026-12-15 — Role/RB k8s-monitoring-alloy-operator · ns monitoring · rbac/bind/escalate 0 — 차트 RBAC 끔)
 
 helmCharts:
   - name: k8s-monitoring
@@ -147,6 +151,9 @@ helmCharts:
         enabled: true
         collector: alloy-metrics
         destinations: [prometheus, otlp]          # metrics 목적지가 필수(otlp만이면 렌더 실패) — 트레이스만 otlp로 나간다
+        metrics:
+          enabled: false                          # (T098 보정 2026-12-15 — 리뷰 r1 A-5) OTLP 지표 파이프라인 끔 — 앱이 OTLP로 보낸 지표가 거르지 않고 Grafana Cloud로
+                                                  #   가는 길(활성 시리즈 · 라벨 위조)을 닫는다. 앱 지표는 annotationAutodiscovery(포트 web-metrics · metrics)로만. 검사 17 ⑪
         logs:
           enabled: false
         receivers:
@@ -161,7 +168,10 @@ helmCharts:
       # 파드 로그 → Loki. 노드 /var/log/pods를 alloy-logs(DaemonSet)가 읽는다. 잡음 줄이기: argocd 전체와 Strimzi 파드(브로커 · entity-operator · operator)의
       #   INFO 이하만 버린다(data의 pg · dragonfly 로그는 남긴다). Strimzi는 컨테이너 이름으로 고른다 — operator 파드에는 app.kubernetes.io/name 라벨이 없다
       #   (라이브 실측 2026-12-14: name=strimzi-cluster-operator뿐). Traefik 4xx/5xx 필터는 원천(노드 A traefik-config.yaml accessLog filters)에 있다.
-      #   ⚠ Alloy 문자열 안의 정규식 `\b`는 `\\b`로 적는다(Alloy 문자열 이스케이프 `\b` = 백스페이스).
+      #   ⚠ Alloy 문자열 안의 정규식 `\b` · `\S` · `\s`는 `\\b` · `\\S` · `\\s`로 적는다(Alloy 문자열 이스케이프 `\b` = 백스페이스).
+      #   (T098 보정 2026-12-15 — 리뷰 r1 F7) Strimzi 규칙은 대소문자를 가리고 log4j 수준 자리에 고정한다 — 세 파드 모두 「<날짜> <시각> <수준> …」 꼴이다
+      #   (operator = 차트 050-ConfigMap-strimzi-cluster-operator.yaml `%d{yyyy-MM-dd HH:mm:ss} %-5p %c{1}:%L - %m%n` · 브로커 · 엔터티 operator = Strimzi 기본
+      #   log4j2 `%d{…} %p …` · `%d{…} %-5p [%t] …`). 메시지 본문의 「info」 글자 · WARN/ERROR 줄은 남는다. 표본 대조 = VD-T098-g(라이브 — README §8).
       podLogsViaLoki:
         enabled: true
         collector: alloy-logs
@@ -178,7 +188,7 @@ helmCharts:
           stage.match {
             selector = "{namespace=\"data\", container=~\"kafka|topic-operator|user-operator|strimzi-cluster-operator\"}"
             stage.drop {
-              expression = "(?i)(level=(info|debug|trace)\\b|\"level\":\"(info|debug|trace)\"| (INFO|DEBUG|TRACE) )"
+              expression = "^\\S+ \\S+ (INFO|DEBUG|TRACE)\\s"
             }
           }
 
@@ -226,6 +236,10 @@ helmCharts:
           # 플랫폼 스크레이프(브리프 ⑩-2): 파드 발견 하나 + (ns;app.kubernetes.io/name;포트) 명시 대상 + 소스별 지표 keep. 대상 = network-policy.md
           #   `monitoring` egress 행(argocd 8082 · kube-system traefik 9100 · cnpg-system 8080 · data 9187 · 9404 · external-secrets 8080 · cert-manager 9402 · vault 8200).
           #   SA 토큰을 쓰지 않는다(bearer_token 0 — 검사 17 ③). 지표 이름 = 모노레포 infra/grafana(T099) 대시보드 · 경보가 쓰는 것.
+          #   (T098 보정 2026-12-15 — 리뷰 r1 F5 · F6 · F4) honor_labels = true — 신뢰하는 플랫폼 파드가 노출한 `namespace` 라벨(cert-manager Certificate ·
+          #   ESO ExternalSecret · Argo Application의 ns)을 대상 라벨이 덮지 않게 한다(검사 17 ③). keep은 소스마다 소비 지표만(README §2 허용 목록 표 —
+          #   T099 경보 · 대시보드 · MetricsAbsent) + CNPG plugin-barman-cloud 가족 `barman_cloud_cloudnative_pg_io_*`(백업 시각 경보 이름 = VD — T096 라이브) +
+          #   모든 대상의 `up`. cnpg-system operator 8080은 `up`만(소비 지표 없음 — 대상 단절 감시).
           extraConfig: |-
             discovery.kubernetes "platform_pods" {
               role = "pod"
@@ -280,13 +294,14 @@ helmCharts:
               targets         = discovery.relabel.platform_targets.output
               scrape_interval = "60s"
               scrape_timeout  = "10s"
+              honor_labels    = true
               forward_to      = [prometheus.relabel.platform.receiver]
             }
             prometheus.relabel "platform" {
               rule {
                 source_labels = ["job", "__name__"]
                 separator     = ";"
-                regex         = "platform/argocd-application-controller;argocd_app_.*|platform/traefik;traefik_.*|platform/(cloudnative-pg|postgresql);cnpg_.*|platform/kafka;kafka_server_replicamanager_underreplicatedpartitions|platform/external-secrets;externalsecret_status_condition|platform/cert-manager;certmanager_certificate_expiration_timestamp_seconds|platform/vault;vault_core_unsealed|.*;up"
+                regex         = "platform/argocd-application-controller;argocd_app_info|platform/traefik;traefik_service_request_duration_seconds_count|platform/postgresql;(cnpg_collector_last_available_backup_timestamp|barman_cloud_cloudnative_pg_io_.*)|platform/kafka;kafka_server_replicamanager_underreplicatedpartitions|platform/external-secrets;externalsecret_status_condition|platform/cert-manager;certmanager_certificate_expiration_timestamp_seconds|platform/vault;vault_core_unsealed|.*;up"
                 action        = "keep"
               }
               forward_to = [prometheus.remote_write.prometheus.receiver]
@@ -344,12 +359,15 @@ helmCharts:
               mountPath: /var/lib/node_exporter/textfile_collector
               readOnly: true
 
-      # alloy-operator — ns monitoring만 감시(WATCH_NAMESPACE) · ClusterRole을 만들지 않는다(차트 기본 = 전역 secrets 쓰기 + RBAC bind · escalate). 그 대신 ns
-      #   monitoring 안의 Role 셋(RBAC bind · escalate 포함 — 받아들인 범위 · 계약 검사 17 ④)이다. 제거 훅 Job(waitForAlloyRemoval)은 끈다 — 지울 때의 순서는 README §5.
+      # alloy-operator — ns monitoring만 감시(WATCH_NAMESPACE). (T098 보정 2026-12-15 — 리뷰 r1 A-6) 차트 RBAC를 만들지 않는다(`rbac.create: false` — 차트 기본 =
+      #   전역 secrets 쓰기 + RBAC bind · escalate · ns 범위로 좁혀도 Role 셋에 bind · escalate · networking · autoscaling · policy). 그 대신 정적 Role 하나
+      #   (rbac-operator.yaml — 내장 alloy 차트가 우리 CR 둘에 만드는 것 + helm 릴리스 Secret + 리더 선출 · 이벤트만)다. `createClusterRoles: false`는 다시 켜도
+      #   ClusterRole이 안 생기게 남긴다(검사 17 ④ values). 제거 훅 Job(waitForAlloyRemoval)은 끈다 — 지울 때의 순서는 README §5.
       alloy-operator:
         deploy: true
         ownNamespaceOnly: true
         rbac:
+          create: false                           # → rbac-operator.yaml(정적 — rbac.authorization.k8s.io · bind · escalate 0)
           createClusterRoles: false
         image:
           digest: sha256:c944f394d77955d67d847f00229920dac46fa3a9762bcc4103c1d90188e0af86   # ghcr.io/grafana/alloy-operator:1.11.1(렌더는 태그 없이 @sha256)

@@ -107,109 +107,7 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  labels:
-    app.kubernetes.io/instance: k8s-monitoring
-    app.kubernetes.io/managed-by: Helm
-    app.kubernetes.io/name: alloy-operator
-    app.kubernetes.io/version: 1.11.1
-    helm.sh/chart: alloy-operator-0.6.3
   name: k8s-monitoring-alloy-operator
-  namespace: monitoring
-rules:
-- apiGroups:
-  - ""
-  resources:
-  - configmaps
-  - secrets
-  - serviceaccounts
-  - services
-  verbs:
-  - get
-  - list
-  - watch
-  - create
-  - update
-  - patch
-  - delete
-- apiGroups:
-  - apps
-  resources:
-  - daemonsets
-  - deployments
-  - statefulsets
-  verbs:
-  - get
-  - list
-  - watch
-  - create
-  - update
-  - patch
-  - delete
-- apiGroups:
-  - autoscaling
-  resources:
-  - horizontalpodautoscalers
-  verbs:
-  - get
-  - list
-  - watch
-  - create
-  - update
-  - patch
-  - delete
-- apiGroups:
-  - networking.k8s.io
-  resources:
-  - ingresses
-  - networkpolicies
-  verbs:
-  - get
-  - list
-  - watch
-  - create
-  - update
-  - patch
-  - delete
-- apiGroups:
-  - policy
-  resources:
-  - poddisruptionbudgets
-  verbs:
-  - get
-  - list
-  - watch
-  - create
-  - update
-  - patch
-  - delete
-- apiGroups:
-  - rbac.authorization.k8s.io
-  resources:
-  - clusterroles
-  - clusterrolebindings
-  - roles
-  - rolebindings
-  verbs:
-  - get
-  - list
-  - watch
-  - create
-  - update
-  - patch
-  - delete
-  - bind
-  - escalate
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  labels:
-    app.kubernetes.io/instance: k8s-monitoring
-    app.kubernetes.io/managed-by: Helm
-    app.kubernetes.io/name: alloy-operator
-    app.kubernetes.io/version: 1.11.1
-    helm.sh/chart: alloy-operator-0.6.3
-  name: k8s-monitoring-alloy-operator-alloy-manager
   namespace: monitoring
 rules:
 - apiGroups:
@@ -226,43 +124,45 @@ rules:
   - patch
   - update
   - watch
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  labels:
-    app.kubernetes.io/instance: k8s-monitoring
-    app.kubernetes.io/managed-by: Helm
-    app.kubernetes.io/name: alloy-operator
-    app.kubernetes.io/version: 1.11.1
-    helm.sh/chart: alloy-operator-0.6.3
-  name: k8s-monitoring-alloy-operator-leader-election-role
-  namespace: monitoring
-rules:
 - apiGroups:
   - ""
   resources:
-  - configmaps
+  - secrets
+  - serviceaccounts
+  - services
   verbs:
+  - create
+  - delete
   - get
   - list
-  - watch
-  - create
-  - update
   - patch
+  - update
+  - watch
+- apiGroups:
+  - apps
+  resources:
+  - daemonsets
+  - statefulsets
+  verbs:
+  - create
   - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
 - apiGroups:
   - coordination.k8s.io
   resources:
   - leases
   verbs:
+  - create
+  - delete
   - get
   - list
-  - watch
-  - create
-  - update
   - patch
-  - delete
+  - update
+  - watch
 - apiGroups:
   - ""
   resources:
@@ -424,58 +324,12 @@ subjects:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  labels:
-    app.kubernetes.io/instance: k8s-monitoring
-    app.kubernetes.io/managed-by: Helm
-    app.kubernetes.io/name: alloy-operator
-    app.kubernetes.io/version: 1.11.1
-    helm.sh/chart: alloy-operator-0.6.3
   name: k8s-monitoring-alloy-operator
   namespace: monitoring
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: k8s-monitoring-alloy-operator
-subjects:
-- kind: ServiceAccount
-  name: k8s-monitoring-alloy-operator
-  namespace: monitoring
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  labels:
-    app.kubernetes.io/instance: k8s-monitoring
-    app.kubernetes.io/managed-by: Helm
-    app.kubernetes.io/name: alloy-operator
-    app.kubernetes.io/version: 1.11.1
-    helm.sh/chart: alloy-operator-0.6.3
-  name: k8s-monitoring-alloy-operator-alloy-manager
-  namespace: monitoring
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: k8s-monitoring-alloy-operator-alloy-manager
-subjects:
-- kind: ServiceAccount
-  name: k8s-monitoring-alloy-operator
-  namespace: monitoring
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  labels:
-    app.kubernetes.io/instance: k8s-monitoring
-    app.kubernetes.io/managed-by: Helm
-    app.kubernetes.io/name: alloy-operator
-    app.kubernetes.io/version: 1.11.1
-    helm.sh/chart: alloy-operator-0.6.3
-  name: k8s-monitoring-alloy-operator-leader-election-rolebinding
-  namespace: monitoring
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: k8s-monitoring-alloy-operator-leader-election-role
 subjects:
 - kind: ServiceAccount
   name: k8s-monitoring-alloy-operator
@@ -597,10 +451,10 @@ data:
     = \"{namespace=\\\"argocd\\\"}\"\n      stage.drop {\n        expression = \"(?i)(level=(info|debug|trace)\\\\b|\\\"level\\\":\\\"(info|debug|trace)\\\")\"\n
     \     }\n    }\n    stage.match {\n      selector = \"{namespace=\\\"data\\\",
     container=~\\\"kafka|topic-operator|user-operator|strimzi-cluster-operator\\\"}\"\n
-    \     stage.drop {\n        expression = \"(?i)(level=(info|debug|trace)\\\\b|\\\"level\\\":\\\"(info|debug|trace)\\\"|
-    (INFO|DEBUG|TRACE) )\"\n      }\n    }\n\n    forward_to = argument.logs_destinations.value\n
-    \ } // loki.process \"pod_logs\"\n} // declare \"pod_logs_via_loki\"\npod_logs_via_loki
-    \"feature\" {\n  logs_destinations = [\n    loki.write.loki.receiver,\n  ]\n}\n\n\n\n\n\n//
+    \     stage.drop {\n        expression = \"^\\\\S+ \\\\S+ (INFO|DEBUG|TRACE)\\\\s\"\n
+    \     }\n    }\n\n    forward_to = argument.logs_destinations.value\n  } // loki.process
+    \"pod_logs\"\n} // declare \"pod_logs_via_loki\"\npod_logs_via_loki \"feature\"
+    {\n  logs_destinations = [\n    loki.write.loki.receiver,\n  ]\n}\n\n\n\n\n\n//
     Destination: loki (loki)\notelcol.exporter.loki \"loki\" {\n  forward_to = [loki.write.loki.receiver]\n}
     // otelcol.exporter.loki \"loki\"\n\nloki.write \"loki\" {\n  endpoint {\n    url
     = convert.nonsensitive(remote.kubernetes.secret.loki.data[\"logs_url\"])\n    retry_on_http_429
@@ -895,7 +749,6 @@ data:
           disable_high_cardinality_metrics = true
         }
         output {
-          metrics = [otelcol.processor.resourcedetection.default.input]
           traces = [otelcol.processor.resourcedetection.default.input]
         }
       } // otelcol.receiver.otlp "receiver"
@@ -910,7 +763,6 @@ data:
         }
 
         output {
-          metrics = [otelcol.processor.k8sattributes.default.input]
           traces = [otelcol.processor.k8sattributes.default.input]
         }
       }
@@ -940,17 +792,7 @@ data:
         }
 
         output {
-          metrics = [otelcol.processor.transform.default.input]
-          traces = [otelcol.processor.transform.default.input, otelcol.connector.host_info.default.input]
-        }
-      }
-
-      // Host Info Connector
-      otelcol.connector.host_info "default" {
-        host_identifiers = [ "k8s.node.name" ]
-
-        output {
-          metrics = [otelcol.processor.batch.default.input]
+          traces = [otelcol.processor.transform.default.input]
         }
       }
 
@@ -965,7 +807,6 @@ data:
         }
 
         output {
-          metrics = [otelcol.processor.batch.default.input]
           traces = [otelcol.processor.batch.default.input]
         }
       }
@@ -977,7 +818,6 @@ data:
         timeout = "2s"
 
         output {
-          metrics = argument.metrics_destinations.value
           traces = argument.traces_destinations.value
         }
       }
@@ -1529,13 +1369,14 @@ data:
       targets         = discovery.relabel.platform_targets.output
       scrape_interval = "60s"
       scrape_timeout  = "10s"
+      honor_labels    = true
       forward_to      = [prometheus.relabel.platform.receiver]
     }
     prometheus.relabel "platform" {
       rule {
         source_labels = ["job", "__name__"]
         separator     = ";"
-        regex         = "platform/argocd-application-controller;argocd_app_.*|platform/traefik;traefik_.*|platform/(cloudnative-pg|postgresql);cnpg_.*|platform/kafka;kafka_server_replicamanager_underreplicatedpartitions|platform/external-secrets;externalsecret_status_condition|platform/cert-manager;certmanager_certificate_expiration_timestamp_seconds|platform/vault;vault_core_unsealed|.*;up"
+        regex         = "platform/argocd-application-controller;argocd_app_info|platform/traefik;traefik_service_request_duration_seconds_count|platform/postgresql;(cnpg_collector_last_available_backup_timestamp|barman_cloud_cloudnative_pg_io_.*)|platform/kafka;kafka_server_replicamanager_underreplicatedpartitions|platform/external-secrets;externalsecret_status_condition|platform/cert-manager;certmanager_certificate_expiration_timestamp_seconds|platform/vault;vault_core_unsealed|.*;up"
         action        = "keep"
       }
       forward_to = [prometheus.remote_write.prometheus.receiver]
