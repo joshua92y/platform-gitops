@@ -742,6 +742,11 @@ Service 템플릿을 고친 캐시로 렌더가 바뀌는 것을 준비 단계�
     `mon-n3-var` · `mon-n3-live` · `mon-n4` · `mon-n4-rule` · `mon-n4-var`(리뷰 rr1 변이 그대로 + 변종 — Alloy v1.18.1 `validate`가 받는 꼴로 만들었다: 색인 꼴
     `remote.kubernetes.secret["…"]`만 Alloy가 거부하는 꼴이고 보수적으로 막는다) · `mon-cfg-legit`(정당한 keep 정규식 변경 = ⓐ만 FAIL) · `mon-cfg-legit-pinned`
     (기록값을 고친 사본 = PASS) · `mon-cfg-sha-norow`. 변이는 `mon_cfgsub`(글자 그대로 — 옛 글자가 정확히 한 번)로 만든다. 기록을 고치는 절차 = `platform/monitoring/README.md` §9.
+  - (T098 보정 2026-12-15 — 리뷰 r3 · 계약 ② ⑭ 「r3」 · 재리뷰 rr2 R2-1 · R2-2) 17.14 ⓓ에 kubelet 계열 셋 `scheme` · `tls_config` 값(`MON_CFG_TOKEN_TLS`) ·
+    `otelcol.processor.resourcedetection` 내용 전부(`MON_CFG_RESDET` — 디텍터 `openshift` · `consul`의 `address`로 SA 토큰 · 자기 토큰 반출) · 17.2 주소 속성 이름 꼴
+    `MON_CFG_ADDR_RE`(`url` · `endpoint` · `address` · `addr` · `host` · `server` · 복수형). 사례 `mon-r3-*`는 ⓐ를 끈 사본(`MON_NOA_COPY` — `validate.mon-noa.sh`)으로 도는
+    `-noa` 짝이 있다(새 판정이 ⓐ와 따로 잡는다 · `mon-r3-legit-noa` = 고정 밖 값 변경은 ⓐ만 → noA에서 17 통과). 허용 컴포넌트 안 그 밖의 값 변경은 ⓐ만 잡는다 — PR 본문 diff ·
+    리뷰어 점검표 = `platform/monitoring/README.md` §9 step 3.
   - ② 뒤쪽 · 17.13 `MON-scope` — **저장소의 모든 렌더**(부분 트리 포함 — 17.0의 대상 없음과 따로 돈다): 실효 target 이름이 `grafana-cloud-credentials`인
     ExternalSecret은 `secrets/monitoring` · 배달자 `platform/secrets` 렌더에만 있고 꼴(ns · store · `Owner` · `data` 키 7 · `dataFrom` 0)이 계약 그대로다 — 저장소
     루트에서는 배달자 렌더에 정확히 하나(그래서 이 검사는 G-PR1(ES)이 먼저 머지된 트리에서만 루트 통과한다) · `Alloy` CR · CRD · 정적 RBAC 이름 · 두 Alloy SA를 주체로 가진
@@ -749,7 +754,7 @@ Service 템플릿을 고친 캐시로 렌더가 바뀌는 것을 준비 단계�
   - 대상 없음: 부분 트리(픽스처)에서 `platform/monitoring`이 없거나 그 렌더에 `Alloy` CR이 0개면 17.0–17.12는 「대상 없음」 PASS 줄에 담고 ② 뒤쪽 · 17.13만 돈다
     (기존 픽스처는 모두 이 갈래다 — `positive`의 `platform/monitoring`은 `resources: []` · `ak-render/ak-consumer-*`의 `platform/monitoring`은 ES만).
   - 픽스처: `fixtures/mon-render/ok/platform/monitoring/`(실제 렌더 23 문서 그대로 — 2026-12-15 r1 · sha256 `a823d794…9282` · helm 0 · 네트워크 0) ·
-    `fixtures/mon-render/es/`(② 뒤쪽 꼴 — `secrets/monitoring` ES + 배달자). 사례(`mon-*` 67 — r2 +18)는 `tests/.tmp/mon/<사례>`에 그 사본 + 변이(`yq -i` · 문서 덧붙이기 · 다른
+    `fixtures/mon-render/es/`(② 뒤쪽 꼴 — `secrets/monitoring` ES + 배달자). 사례(`mon-*` 81 — r2 +18 · r3 +14)는 `tests/.tmp/mon/<사례>`에 그 사본 + 변이(`yq -i` · 문서 덧붙이기 · 다른
     디렉터리 파일)로 만들고, 한 사례에 서로 다른 객체 · 주제의 변이를 여럿 넣어 변이마다 자기 FAIL 줄을 단언한다(⓪–⑬마다 하나 이상 · 음성 단언 `-[PASS] 17 MON`).
     리뷰 r1의 변이(fo1–fo6 · mut1 · mut2)는 `mon-crspec` · `mon-cmkeys` · `mon-port2` · `mon-podsa` · `mon-rbac-r1` · `mon-exfil` · `mon-secref`로 고정했다. 저장소 루트
     사례(`mon-root-nodir` · `mon-root-noes` · `mon-root-nohelm` · helm `mon-root-helm-ok`)는 임시 트리의 `tests/`에 `validate.sh` 사본을 둔다. helm 사례(`mon-helm-ok` ·

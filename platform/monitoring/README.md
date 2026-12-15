@@ -162,8 +162,9 @@ kubectl top pods -n monitoring                                                  
 | VAP 백스톱(리뷰 r1 제안) | 검사 17은 저장소 렌더를 본다 — 클러스터에서 operator · 누군가가 ns `monitoring`에 직접 만드는 객체는 못 본다. ValidatingAdmissionPolicy로 ns `monitoring`의 RoleBinding · 파드 SA · `Alloy` spec 키를 막는 백스톱 | T111 / T116 후보 |
 | node-exporter `seccompProfile` | 컨트롤러 판단으로 RuntimeDefault를 더했다(차트 기본 없음) | 라이브 VD — 실패하면 그 키만 뺀다 |
 | 공용 `chart_cache_ok` | `tests/validate.sh`의 함수는 T082 브랜치의 같은 함수와 바이트까지 같다 — 둘 중 나중에 머지하는 쪽이 rebase에서 하나를 지운다 | rebase 때 |
-| Alloy 설정 기록 갱신(리뷰 rr1 N1–N4 — r2) | 설정 sha256(ⓐ)은 **변경을 드러낼 뿐** 막지 않는다 — 같은 PR이 기록값을 고치면 통과한다. 그래서 ⓑ–ⓔ(허용 이름 · 대상 재작성 · 토큰 출처 · 파일 읽기 · SA 토큰 경로)가 의미로 막는다. 남는 길: 이 판정들이 모르는 새 의미(예: 허용 종류 안에서 정보를 새 라벨에 실어 Grafana Cloud로 보내기 · 앱 자동 발견 대상의 SSRF)는 ⓐ의 diff 검토(사람)에만 걸린다 | §9 절차 · 리뷰어는 `MON_CFG_SHA` 줄이 바뀐 PR에서 설정 diff를 반드시 본다 |
+| Alloy 설정 기록 갱신(리뷰 rr1 N1–N4 — r2 · 재리뷰 rr2 R2-3 — r3) | 설정 sha256(ⓐ)은 **변경을 드러낼 뿐** 막지 않는다 — 같은 PR이 기록값을 고치면 통과한다. 그래서 ⓑ–ⓔ(허용 이름 · 대상 재작성 · 토큰 출처 · r3 토큰 전송 보안 · 디텍터 컴포넌트 · 파일 읽기 · SA 토큰 경로 · 주소 이름 꼴)가 의미로 막는다. **허용 컴포넌트 안의 값 변경은 ⓐ만 잡는다**(r3 기록 = kubelet 계열 셋 `scheme` · `tls_config` 값 · `otelcol.processor.resourcedetection` 내용 전부뿐 — 그 밖 값: 예 `discovery.kubernetes "platform_pods"` namespaces 확대 · `remote_write` external_labels에 `sys.env(…)` · keep 정규식 · 앱 자동 발견 대상의 SSRF). 목적지는 정규 Grafana Cloud지만 보내는 범위 · 데이터가 바뀐다 | §9 절차 — `MON_CFG_SHA`를 고치는 PR은 본문에 옛 → 새 `config.alloy` diff를 **반드시** 붙이고 리뷰어가 §9 점검표로 본다(CI가 diff 검토를 강제하지는 않는다) |
 | SA 토큰 경로 판정의 한계(r2 ⓔ) | 문자열을 함수로 만드는 꼴(`string.join` · `string.format` · `sys.env`)은 해독 판정이 따라가지 못한다 — 파일을 읽는 자리(ⓔ 파일 읽기 컴포넌트 · `_file` 속성 ③)는 기록 정확 일치라 막히고, 그 밖 자리의 경로 글자는 읽히지 않는다 | 없음(파일을 읽는 자리가 모두 기록) |
+| 묵시적 자격 읽기(재리뷰 rr2 R2-1 — r3) | 설정 글자에 경로 문자열 없이 SA 토큰 파일을 읽는 컴포넌트는 ⓔ가 보지 못한다 — 예: `otelcol.processor.resourcedetection`의 디텍터 `openshift`(기본 토큰 = `/var/run/secrets/kubernetes.io/serviceaccount/token` · `address`로 Authorization 헤더 전송 — contrib `internal/openshift/config.go`) · `consul`(`address` · 자기 `token`) · 클러스터 안 기본 인증을 쓰는 `discovery.kubernetes` · `otelcol.processor.k8sattributes`(목적지는 `api_server` 금지 · 주소 속성 대조로 클러스터 API에 묶인다) | 지키는 것 = 컴포넌트 허용 목록(ⓑ) · resourcedetection 내용 전부 기록 · kubelet 셋 값 기록(ⓓ r3) · 주소 이름 꼴 대조(② r3) — 새 종류는 계약 ⑭ ⓑ를 먼저 고치는 결정이다 |
 
 ## 7. 판 올림
 
@@ -187,7 +188,7 @@ g(drop 정규식이 Argo · Strimzi 로그 꼴에 맞는가 — 표본 · **r1: 
 node-exporter seccomp(§6) · **r1 추가: l(CNPG 백업 시각 경보가 쓸 이름 — `cnpg_collector_last_available_backup_timestamp` vs `barman_cloud_cloudnative_pg_io_*` — T096 라이브에서
 확정 · T099 경보 식을 그에 맞춘다)**. 근거 = 브리프 ⑫ · 리뷰 r1(컨트롤러 결정 기록 「쌓은 트리 검증 · 독립 리뷰 · 사용자 결정 UD-10」).
 
-## 9. Alloy 설정 기록 — 바꾸는 절차(T098 보정 2026-12-15 — 리뷰 r2 · 계약 검사 17 ⑭)
+## 9. Alloy 설정 기록 — 바꾸는 절차(T098 보정 2026-12-15 — 리뷰 r2 · r3 · 계약 검사 17 ⑭)
 
 values · `extraConfig`(`collectors.alloy-metrics.extraConfig`) · `extraDiscoveryRules` · `extraLogProcessingStages` · 차트 판은 모두 두 Alloy 설정(`config.alloy` — ConfigMap
 `k8s-monitoring-alloy-metrics` · `k8s-monitoring-alloy-logs`)의 글자를 바꾼다. 검사 17.14 MON-cfg는 그 글자를 층마다 따로 본다:
@@ -196,8 +197,8 @@ values · `extraConfig`(`collectors.alloy-metrics.extraConfig`) · `extraDiscove
 |---|---|---|---|
 | ⓐ 고정 | 설정 글자 sha256(바이트 그대로) | `MON_CFG_SHA` `<판>/<ConfigMap>` | 값은 계약 밖 |
 | ⓑ 컴포넌트 | 컴포넌트 자리 블록(뿌리 · `declare` 바로 아래 · 라벨 있는 블록)의 경로 · 이름 · 라벨 | `MON_CFG_COMPONENTS`(행) · `MON_CFG_KINDS`(이름 — 계약 사본) | 이름 목록 = ⑭ ⓑ |
-| ⓒ 참조 정규화 | 점 옆 공백 꼴 = 판독 실패(17.0) · 주소 속성 · 자격 참조 = 모든 컴포넌트(17.2) | `MON_CFG_URLS`(내보내기 밖 = 수신기 endpoint 둘) | ② ③ 「r2」 |
-| ⓓ 대상 재작성 | `__address__` · `__scheme__` · `__metrics_path__` · `__param_*` · `__scrape_*` · `labelmap` · 글자 그대로가 아닌 rule · kubelet 계열 셋의 대상 출처 · 속성 경로 · 전송 속성 0 | `MON_CFG_RULES` · `MON_CFG_TOKEN_CHAIN` · `MON_CFG_TOKEN_SRC` · `MON_CFG_TOKEN_ATTRS` | ⑭ ⓓ |
+| ⓒ 참조 정규화 | 점 옆 공백 꼴 = 판독 실패(17.0) · 주소 속성 · 자격 참조 = 모든 컴포넌트(17.2 — r3: 이름이 `url` · `endpoint` · `address` · `addr` · `host` · `server`로 끝나는 속성 · 복수형 포함) | `MON_CFG_URLS`(내보내기 밖 = 수신기 endpoint 둘) · `MON_CFG_ADDR_RE`(이름 꼴 — 계약 사본) | ② ③ 「r2」 · ② 「r3」 |
+| ⓓ 대상 재작성 | `__address__` · `__scheme__` · `__metrics_path__` · `__param_*` · `__scrape_*` · `labelmap` · 글자 그대로가 아닌 rule · kubelet 계열 셋의 대상 출처 · 속성 경로 · 전송 속성 0 · r3: kubelet 계열 셋 `scheme` · `tls_config` 값 · `otelcol.processor.resourcedetection` 내용 전부(`detectors` · 하위 블록 · 속성 · 값) | `MON_CFG_RULES` · `MON_CFG_TOKEN_CHAIN` · `MON_CFG_TOKEN_SRC` · `MON_CFG_TOKEN_ATTRS` · r3 `MON_CFG_TOKEN_TLS` · `MON_CFG_RESDET` | ⑭ ⓓ(「r3」 두 문장) |
 | ⓔ 파일 읽기 | 파일 읽기 종류의 컴포넌트 · 그 모든 속성 · `__path__` rule · 글자 `__path` · SA 토큰 경로(해독 · 글롭) | `MON_CFG_FILES` · `MON_CFG_PATH_RULES` · `MON_CFG_FILE_KINDS_RE`(계약 사본) | ⑭ ⓔ |
 
 **정당한 변경의 절차**(같은 PR 하나에서 — 자기검사 `mon-cfg-legit` · `mon-cfg-legit-pinned`이 이 순서를 재현한다):
@@ -209,7 +210,21 @@ values · `extraConfig`(`collectors.alloy-metrics.extraConfig`) · `extraDiscove
    kustomize build --enable-helm platform/monitoring \
      | yq 'select(.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-alloy-metrics") | .data["config.alloy"] | @base64' | base64 -d | sha256sum
    ```
-3. **설정 diff를 읽는다**(PR 설명에 붙인다) — `@base64 | base64 -d`로 옛 · 새 렌더의 설정 글자를 꺼내 `diff -u`. 이 단계가 ⓐ의 몫이다(기록값을 고치는 것 자체는 막지 않는다).
+3. **설정 diff를 PR 본문에 붙인다**(r3 — 필수 · 계약 ⑭ ⓐ 「r3」) — CI render-diff 출력에서 옮기거나 아래 손 명령으로 옛(기준 브랜치의 렌더 사본) → 새(이 PR의 렌더) `config.alloy`
+   글자를 두 ConfigMap 모두 `diff -u`로 뽑는다. 이 단계가 ⓐ의 몫이다(기록값을 고치는 것 자체는 막지 않는다 — CI는 diff 검토를 강제하지 않는다):
+   ```bash
+   for cm in k8s-monitoring-alloy-metrics k8s-monitoring-alloy-logs; do
+     diff -u <(git show origin/main:tests/fixtures/mon-render/ok/platform/monitoring/render.yaml | CM=$cm yq 'select(.kind == "ConfigMap" and .metadata.name == strenv(CM)) | .data["config.alloy"]') \
+             <(kustomize build --enable-helm platform/monitoring | CM=$cm yq 'select(.kind == "ConfigMap" and .metadata.name == strenv(CM)) | .data["config.alloy"]')
+   done
+   ```
+   **리뷰어 점검표**(그 diff에서 — 하나라도 보이면 의미를 확인하고, 계약 ⑭ 밖이면 계약 결정으로 돌린다):
+   - 주소: 이름이 `url` · `endpoint` · `address` · `addr` · `host` · `server`로 끝나는 속성 · `targets`의 `__address__` · `proxy_*`.
+   - 디텍터: `otelcol.processor.resourcedetection`의 `detectors` 값 · 디텍터 하위 블록(`openshift` · `consul` 등 — 자격을 묵시적으로 읽어 `address`로 보낸다).
+   - scheme/TLS: `scheme` · `tls_config` · `tls`의 `insecure*` · `server_name` · `ca_*` — 특히 SA 토큰을 싣는 kubelet 계열 셋.
+   - 파일 경로: `path` · `__path__` · `*_file` · `directory` · 글롭.
+   - 문자열 함수: `sys.env` · `string.*` · `encoding.*`(값을 숨기거나 조립하는 꼴) · `remote.*` · `import.*` 참조.
+   - 묵시적 읽기: 설정 글자에 경로 없이 SA 토큰 · 자격을 읽는 컴포넌트(디텍터 · 클러스터 안 기본 인증)는 ⓔ 경로 판정이 보지 못한다 — 컴포넌트 허용 목록(ⓑ)과 값 고정(ⓓ r3)이 지키므로, 그 기록 행을 고치는 PR은 특히 본다.
 4. ⓑ–ⓔ 줄이 함께 나오면: 계약 ⑭의 이름 목록 · 판정 문장 밖(새 컴포넌트 **종류** · 파일 읽기 종류 · 전송 속성)이면 **계약 줄을 먼저** 고친다(별도 결정 — `remotecfg` ·
    `import.*` · `discovery.http` 같은 꼴은 리뷰 rr1이 막은 것이다). 이름 목록 안의 변경(라벨 · 경로 · rule · 파일 속성)이면 FAIL 줄의 「더 있음 · 빠짐」 글자(행 = 경로 ·
    `rule#<순번>{<속성 이름=값 · 정렬 · 「 · 」로>}` 꼴 — 행 사이는 「, 」이고 행 안에도 「, 」가 들 수 있으니 행 머리로 나눈다)대로 그 기록 행을 고친다. 행 값에 작은따옴표(`'`)가
@@ -218,6 +233,6 @@ values · `extraConfig`(`collectors.alloy-metrics.extraConfig`) · `extraDiscove
    `kustomize build --enable-helm platform/monitoring` 결과로 바꾼다(자기검사 `mon-ok`과 저장소 루트가 같은 기록값을 본다).
 6. `bash tests/validate.sh` PASS · 자기검사(`VALIDATE_TESTS_ONLY='^mon-'` 반복 → 마무리 전체)를 확인한다.
 
-- 기록값을 바꾸는 PR은 사람 리뷰가 설정 diff를 본다는 전제다. 봇 PR(Renovate 판 올림)은 설정 글자가 바뀌면 검사 17.14가 FAIL한다 — 기록값을 고치는 커밋을 사람이 더하고
-  diff를 본 뒤에만 통과한다.
+- 기록값을 바꾸는 PR은 본문에 붙인 설정 diff(step 3)를 사람 리뷰가 점검표대로 본다는 전제다 — 허용 컴포넌트 안의 값 변경(r3 기록 밖)은 ⓐ만 잡기 때문이다(§6 위험 표).
+  봇 PR(Renovate 판 올림)은 설정 글자가 바뀌면 검사 17.14가 FAIL한다 — 기록값을 고치는 커밋을 사람이 더하고 diff를 붙여 본 뒤에만 통과한다.
 - 설정 글자 sha256은 렌더 ConfigMap의 **해독된 문자열**이다 — YAML 표기(블록 스칼라 · 줄 끝 공백 처리)가 아니라 Alloy가 읽는 바이트다. 끝 빈 줄 하나만 달라도 값이 바뀐다.
