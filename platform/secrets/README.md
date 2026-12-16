@@ -25,9 +25,12 @@ ExternalSecret의 **원본은 여기가 아니라 저장소 루트 `secrets/<ns>
 > 그리고 T053 `Cluster`는 백업 자격 없이 뜬다(WAL 아카이브 실패). 복구는 kv 시드(또는 정정) 한 가지다 — 다음 주기 ≤5분에 Secret이 생긴다.
 > **T098 G-PR1(2026-12-14) — `monitoring/grafana-cloud-credentials`가 읽는 `kv/platform/grafana-cloud`(키 7: `metrics_url` · `metrics_username` ·
 > `logs_url` · `logs_username` · `traces_url` · `traces_username` · `token` — 모노레포 data-model §8)는 이 PR 머지 **전에** 운영자가 시드한다**
-> (운영자 블록 — JSON stdin · `-cas=0` · 값은 화면 · argv · 파일에 0). 머지 전 운영자 확인(**값 미출력** · Vault는 `kubectl port-forward svc/vault 8200` 경유):
-> `vault kv get -format=json kv/platform/grafana-cloud | jq -r '.data.data|keys[]'` → 위 일곱 키 **일곱 줄**(사전순 출력)이 기대값이다.
-> 일곱 줄이 아니면 머지하지 않는다 — S3 자격과 같이 `Owner`라 시드 부재는 **Secret 부재**다(ES `SecretSyncedError` → `platform-secrets`
+> (운영자 블록 — 모노레포 `specs/003-platform-foundation/design/t098-blocks/`의 판정 R · 쓰기 W · 런북 `bootstrap.md` §4 「T098 — Grafana Cloud
+> 전송 자격 kv 시드」 · JSON stdin · `-cas=0` · 값은 화면 · argv · 파일에 0 · Vault는 창 C `kubectl port-forward svc/vault 18200:8200` 경유 =
+> `127.0.0.1:18200`). 머지 조건(**값 미출력** — 런북 「머지 조건」): 블록 W 끝 줄 `w1gc=PASS kv/platform/grafana-cloud v1 keys=7 readback=match`
+> (또는 `w1gc=SKIP present-same(version=<n>)`) **와** 블록 R 끝 줄 `r1gc=present(keys=logs_url,logs_username,metrics_url,metrics_username,token,traces_url,traces_username, version=<같은 n>)`
+> — R은 키 이름 · 판만 보고 값은 W가 해시로 대조한다. **2026-12-16 시드 완료**(v1 — 런북 「기록 칸」).
+> 이 끝 줄 둘이 없으면 머지하지 않는다 — S3 자격과 같이 `Owner`라 시드 부재는 **Secret 부재**다(ES `SecretSyncedError` → `platform-secrets`
 > Degraded → root **health** Degraded · 키 하나가 빠지면 Events `cannot find secret data for key: "<키>"` — §1 표). 소비자 Alloy(T098 G-PR2)는
 > 이 PR이 머지되고 Secret이 생긴 **뒤에** 머지한다(Application끼리의 갱신 순서는 보장되지 않는다).
 > **G3 머지 = 즉시 자동 sync = 이 클러스터에서 ExternalSecret이 처음으로 생겼다** — `../secret-stores/README.md` §3의
