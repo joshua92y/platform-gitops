@@ -3,9 +3,11 @@
 # 역할: root(app-of-apps)가 이 파일을 읽어 child Application `platform-authentik`을 만들고,
 #   그 Application이 `platform/authentik`을 서버 사이드 적용한다.
 #
-# 현재 상태(T041 시점): `platform/authentik/kustomization.yaml`은 `resources: []` 뼈대다 → 렌더 결과 0개.
-#   리소스 0인 Application이 Synced/Healthy가 되는지는 설계 VD-E로 실측한다(아니면 이 Application을 컴포넌트
-#   태스크로 이월). 실제 매니페스트(helm 차트 · CNPG DB 연결 · blueprint)는 T080이 채운다.
+# 내용(T080 보정 2026-12-04): `platform/authentik`은 helm 차트 authentik(Deployment server · worker · 차트 Secret ·
+#   Service)과 순수 매니페스트(ExternalSecret · 블루프린트 자리표시 ConfigMap — 블루프린트 내용은 T081)다. 외부 PG =
+#   CNPG DB `authentik`(verify-full). 어느 단계인지(공개 진입점 Ingress · bootstrap 값과 그 정리)는 이 파일에 적지 않는다 —
+#   절차는 `platform/authentik/README.md` §4 · §5 · §8, 지금 단계의 기계 판정은 `tests/validate.sh` 검사 15 AK의 단계 표식
+#   (계약 「(T080)」 줄이 정본)이다. 단계가 바뀌어도 이 파일은 고치지 않는다(spec이 그대로라 렌더 변화 0).
 #   DB(`platform-cnpg-databases`)와 시크릿(`platform-vault`·`platform-external-secrets`)이 앞 wave에 있는 이유가
 #   여기 있다 — 값은 계약 §sync-wave 단일 표 참조.
 #

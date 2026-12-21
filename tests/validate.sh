@@ -255,6 +255,41 @@
 #                           APP_KUST_OVERLAY_KEYS(dev 뼈대는 images만일 수 있다 — 세 이름 모두 · 키 글자 그대로 비교) · (재검토 G1B-4) 모든 깊이:
 #                           resources[] 문자열 · images[] 키 ⊆ APP_KUST_IMAGE_KEYS · patches[] 키 ⊆ APP_KUST_PATCH_KEYS(인라인 패치만 — 경로를 받는
 #                           중첩 자리를 앱에서 없앤다) · patches[].target 키 ⊆ APP_KUST_TARGET_KEYS · 그 밖 자리의 맵 · 목록 · 같은 맵의 중복 키 FAIL
+#   15   AK                 (T080 · 계약 §validate.yml 4 「(T080 보정 2026-12-03) platform/authentik 렌더(검사 15 AK)」 ⓪–⑬ — 검사 번호 · 이름 · FAIL 조건의 정본은
+#                           설계 design/t080-design.md D5-2와 그 계약 줄이고 아래는 요약이다). 렌더 = platform/authentik의 kustomize 렌더(검사 1의 것). 상수 AK_*는
+#                           계약 줄의 사본이고 판 키 기록값 셋(AK_CHART_PINS · AK_CHART_SECRET_KEYS · AK_IMAGE_PINS)만 계약 밖이다. 단계 표식 AK_INGRESS_PHASE
+#                           (g1 → g2) · AK_BOOTSTRAP_PHASE(worker-only → none)가 기대 집합을 고른다. 부분 트리에서 디렉터리 · Deployment가 없으면 대상 없음(15.11은 돈다)
+#   15.0 AK-render          fail-closed: 렌더 없음(kustomize build 실패 — 차트 가드 · 12.1 차단 포함) · Deployment authentik-server · authentik-worker 없음 · 둘 이상
+#                           (이름으로 센다 — 다른 ns 포함) · yq 추출 실패 · 단계 표식 값 이상 · 저장소 루트에서 디렉터리 · Deployment 없음 / kustomization helmCharts에
+#                           authentik 항목이 있으면 그 판의 차트 tgz sha256 = AK_CHART_PINS의 그 판 값 — repo index.yaml 그 판 항목의 urls[0](상대 URL은 repo 기준 ·
+#                           https://만) · curl 고정 인자(-q -fsSL --proto =https --proto-redir =https --max-time 60 --max-filesize — index · tgz 상한 따로) · 저장소
+#                           밖 임시 디렉터리 · 받기 실패 = FAIL(줄에는 URL까지만 — 본문 · curl 진단 0 · 제어 문자 ?)
+#   15.1 AK-svc             렌더의 모든 Service: spec.type ClusterIP(빈 값 포함) · externalIPs · loadBalancerIP · loadBalancerSourceRanges · externalTrafficPolicy ·
+#                           포트 nodePort 0 / Service authentik-server 정확히 하나 · 포트 = 정확히 AK_SVC_PORTS(이름:port:targetPort)
+#   15.2 AK-sa              ServiceAccount · Role · RoleBinding · ClusterRole · ClusterRoleBinding 0 · 두 Deployment automountServiceAccountToken: false(줄 없음 = FAIL) ·
+#                           serviceAccountName 없음 또는 default
+#   15.3 AK-psa             두 Deployment: 파드 runAsNonRoot true · seccompProfile RuntimeDefault · hostNetwork · hostPID · hostIPC 아님 / 모든 컨테이너(init 포함)
+#                           allowPrivilegeEscalation false · capabilities.drop ∋ ALL · runAsNonRoot true · seccompProfile RuntimeDefault · privileged 아님 · capabilities.add
+#                           없음 · hostPort 없음 / 컨테이너 꼴: containers 정확히 하나(AK_CONTAINERS) · initContainers 0(키 없음 · 빈 목록) · command 없음(`command: []`도
+#                           있음) · args = [server] / [worker] · lifecycle 없음 · 프로브 셋의 처리기 = AK_PROBES(시간 값은 보지 않는다)
+#   15.4 AK-secret          ① 차트 Secret authentik 키 집합 = AK_CHART_SECRET_KEYS의 그 판 행(판 = Deployment 라벨 helm.sh/chart) · 키에 금지 낱말 0 · stringData 없음
+#                           ② env 이름에 SECRET_KEY · PASSWORD · TOKEN → secretKeyRef만 · optional ≠ true ③ secretKeyRef 이름 = 렌더 ES target.name(authentik 아님) ·
+#                           짝 = AK_ENV_REFS ④ AUTHENTIK_SECRET_KEY · AUTHENTIK_POSTGRESQL__PASSWORD 주 컨테이너마다 정확히 한 번 ⑤ envFrom = 정확히 [secretRef
+#                           authentik] ⑥ 렌더 ConfigMap 키에 금지 낱말 0 ⑦ bootstrap 단계(worker-only = authentik-bootstrap 참조 · AUTHENTIK_BOOTSTRAP_*는 worker에만 ·
+#                           none = 0) ⑧ ES 내용 = AK_ES_DATA(spec.target 키 = {creationPolicy, name} · Owner · dataFrom 0 — `dataFrom: []`은 0)
+#   15.5 AK-image           모든 컨테이너 image = ghcr.io/goauthentik/server:<판>@sha256:<64 hex> · 판 = Deployment 라벨(둘이 같다) = kustomization version ·
+#                           digest = AK_IMAGE_PINS
+#   15.6 AK-env             주 컨테이너 env: AK_ENV_EXACT 셋 정확히 한 번(리터럴 값) · CONN_OPTIONS 0(env · 차트 Secret) · /etc/pg ← Secret pg-main-ca readOnly 정확히
+#                           하나 · env 이름 집합 = AK_ENV_NAMES(+ worker AK_BOOTSTRAP_ENV — worker-only)
+#   15.7 AK-node            nodeSelector = 정확히 AK_NODE_SELECTOR
+#   15.8 AK-reload          Deployment 어노테이션 AK_DEPLOY_ANNOT(reloader auto "true" · sync-wave "1")
+#   15.9 AK-bp              configMap 볼륨이 가리키는 ConfigMap이 같은 렌더 · 같은 ns에
+#   15.10 AK-objects        객체 (group, kind, ns, 이름) = AK_OBJECTS(단계 표식별) · 모든 객체 ns = identity · 같은 객체 한 번 · 그 밖 0 · Ingress 꼴(G2 — spec 키 ·
+#                           class · host · 경로 · 백엔드 포트 이름 · 어노테이션 키 정확히 둘)
+#   15.11 AK-consumer       저장소 렌더 전체(부분 트리 포함): store vault-platform ES의 키 마디(빈 · . · ..) 0 · 정규화 키 platform/authentik(· 아래) =
+#                           platform/authentik 렌더에만 · platform/db/authentik/owner = AK_KV_OWNER_DIRS 렌더에만 · dataFrom(extract · find)으로 잡기 0
+#   15.12 AK-res            replicas 1 · requests = {cpu 100m, memory 512Mi} · limits = {memory 1Gi | 1536Mi} · CPU limit 0(문자열 정확 일치)
+#   15.13 AK-vol            볼륨 · 마운트 = AK_MOUNTS(순서 무관 · 정확히 한 번 · subPath · subPathExpr 0 · 볼륨마다 출처 종류 하나)
 #
 # 입력(환경변수 또는 인자):
 #   --root <dir>            | VALIDATE_ROOT        검사 대상 트리(기본: 저장소 루트). 저장소 밖은 거부
@@ -292,10 +327,12 @@
 #   VALIDATE_KUBECONFORM_CACHE kubeconform 스키마 캐시 디렉터리(기본 ${TMPDIR:-/tmp}/kubeconform-cache — 저장소 밖 임시 경로)
 #   GITHUB_EVENT_NAME=pull_request|pull_request_target | VALIDATE_REQUIRE_AUTHOR=1   PR_AUTHOR 또는 PR_SENDER가 비어 있으면 검사 6 FAIL
 #
-# 원칙: --root 트리(와 명시적으로 넘긴 입력 파일) 밖을 읽거나 쓰지 않는다(예외: 저장소 밖 임시 경로 둘 — kubeconform 스키마 캐시 ·
-#       검사 1의 CRD 파생 스키마 디렉터리 ${TMPDIR:-/tmp}/validate-crd-schemas.*(mktemp · EXIT trap으로 삭제 · T053 — 바꾸는 환경변수 없음)).
-#       스크립트가 직접 임시 파일을 만들지 않는다(파이프·변수만 — 단, CRD 파생 스키마 파일은 그 임시 디렉터리에만 쓴다) — 또 검사 1의 kustomize --enable-helm
-#       인플레이트가 <kustomization>/charts/ 아래에 차트를 풀어 둔다(빌드 산출물 · .gitignore 대상). 자격·비밀을 요구하지 않는다.
+# 원칙: --root 트리(와 명시적으로 넘긴 입력 파일) 밖을 읽거나 쓰지 않는다(예외: 저장소 밖 임시 경로 셋 — kubeconform 스키마 캐시 ·
+#       검사 1의 CRD 파생 스키마 디렉터리 ${TMPDIR:-/tmp}/validate-crd-schemas.*(mktemp · EXIT trap으로 삭제 · T053 — 바꾸는 환경변수 없음) ·
+#       (T080) 검사 15.0의 차트 tgz 대조 디렉터리 ${TMPDIR:-/tmp}/validate-ak-chart.*(mktemp · 대조 뒤 곧바로 · EXIT trap으로 삭제)).
+#       스크립트가 직접 임시 파일을 만들지 않는다(파이프·변수만 — 단, CRD 파생 스키마 파일과 15.0의 index.yaml · tgz는 그 임시 디렉터리에만 쓴다) — 또 검사 1의
+#       kustomize --enable-helm 인플레이트가 <kustomization>/charts/ 아래에 차트를 풀어 둔다(빌드 산출물 · .gitignore 대상). 자격·비밀을 요구하지 않는다.
+#       네트워크: 검사 1의 helm 차트 pull · kubeconform 스키마 · (T080) 검사 15.0의 authentik 차트 index.yaml · tgz(curl — https만 · helm 캐시를 쓰지 않는다).
 #       결과는 [PASS]/[FAIL]/[WARN]/[SKIP] 한 줄씩이며 FAIL이 하나라도 있으면 exit 1(SKIP은 exit에 영향 없음 —
 #       단, 요약에 "불완전"으로 표시).
 # =============================================================================
@@ -472,6 +509,7 @@ external-secrets .metrics.listen.port 8080
 cnpg .webhook.port 9443
 vault .server.service.port 8200
 vault .server.service.targetPort 8200
+authentik .server.containerPorts.http 9000
 '
 
 # gitops-repo.md §ClusterSecretStore 5개 표 + §이름·인증 규약(검사 9).
@@ -567,6 +605,7 @@ vault https://helm.releases.hashicorp.com
 cloudnative-pg https://cloudnative-pg.github.io/charts
 plugin-barman-cloud https://cloudnative-pg.github.io/charts
 strimzi-kafka-operator oci://quay.io/strimzi-helm
+authentik https://charts.goauthentik.io
 '
 # 12.4 — Argo CD 설정이 사는 kustomization 디렉터리, 그 렌더의 ConfigMap(ns/이름)과 data 키, 그 값에 있어야 할 낱말.
 #   yq 식(YQ_ARGOCD_CM)이 strenv로 읽으므로 export한다.
@@ -771,6 +810,76 @@ APP_KUST_TARGET_KEYS='group version kind name namespace labelSelector annotation
 # 14.8 APP-remote(tests 범위 — 재검토 G1A-8 · 계약 14.8 행 tests 문장): platform/policies/tests/** kustomization 최상위 키 ⊆ 이 넷 · resources[] 문자열
 APP_TESTS_KUST_KEYS='apiVersion kind namespace resources'
 
+# 검사 15 AK(T080) — 계약 §validate.yml 4 「(T080 보정 2026-12-03) platform/authentik 렌더(검사 15 AK)」 ⓪–⑬의 코드 사본(설계 design/t080-design.md
+#   D5-2 「코드 상수」 — 값은 계약 줄 · 렌더 실측 그대로). 계약이 정본이고 이 블록이 유일한 코드 사본이다(README · 주석의 목록은 설명이지 대조 기준이 아니다).
+#   값을 바꿀 때(단계 전환 · env를 더하거나 뺄 때 · 프로브 처리기 · 마운트 · 객체)는 계약 줄을 먼저 고친다. 판 올림의 기록값 셋(아래 AK_CHART_PINS ·
+#   AK_CHART_SECRET_KEYS · AK_IMAGE_PINS — 계약 밖)만 계약 변경 없이 바꾼다. 원소 끝에 `@<표식 값>`이 붙은 것(AK_OBJECTS · AK_ES_DATA의 첫 필드)은 지금
+#   단계 표식(AK_INGRESS_PHASE · AK_BOOTSTRAP_PHASE)이 그 값일 때만 기대한다(두 표식의 값 집합은 겹치지 않는다).
+AK_DIR='platform/authentik'
+AK_RELEASE_NS='identity'                                          # 렌더의 모든 객체 metadata.namespace(⑩)
+AK_DEPLOYS='authentik-server authentik-worker'                    # ⓪ — 렌더에 이름마다 정확히 하나
+AK_CONTAINERS='authentik-server=server authentik-worker=worker'   # ③ — Deployment = 주 컨테이너 이름 = args의 유일한 원소
+AK_BOOTSTRAP_DEPLOY='authentik-worker'                            # ④ ⑦ — bootstrap 값을 받는 유일한 Deployment(worker-only)
+AK_SERVICE='authentik-server'
+AK_SVC_PORTS='http:9000:9000 https:443:9443'                      # ① — <이름>:<port>:<targetPort>
+AK_IMAGE_REPO='ghcr.io/goauthentik/server'                        # ⑤
+export AK_CHART_NAME='authentik'                                  # ⓪ helmCharts[].name(15.0 tgz) · 판 라벨 helm.sh/chart = <이 이름>-<판>(yq strenv로 읽는다)
+AK_CHART_SECRET='authentik'                                       # ④ ① 차트 Secret
+AK_CHART_SECRET_DENY='SECRET_KEY PASSWORD TOKEN BOOTSTRAP'        # ④ ① ⑥ — 차트 Secret · 렌더 ConfigMap 키 이름(대소문자 무시)
+AK_ENV_REF_WORDS='SECRET_KEY PASSWORD TOKEN'                      # ④ ② — 이 낱말이 든 env 이름은 secretKeyRef만(대소문자 무시)
+AK_ENV_REQUIRED='AUTHENTIK_SECRET_KEY AUTHENTIK_POSTGRESQL__PASSWORD'   # ④ ④ — 주 컨테이너마다 secretKeyRef로 정확히 한 번
+AK_ENVFROM_SECRET='authentik'                                     # ④ ⑤ — envFrom = 정확히 [secretRef <이 이름>]
+AK_ENV_EXACT='AUTHENTIK_POSTGRESQL__SSLMODE=verify-full AUTHENTIK_POSTGRESQL__SSLROOTCERT=/etc/pg/ca.crt AUTHENTIK_OUTPOSTS__DISCOVER=false'   # ⑥ 리터럴 value · 한 번
+AK_ENV_FORBIDDEN='AUTHENTIK_POSTGRESQL__CONN_OPTIONS'             # ⑥ — env · 차트 Secret 둘 다 0(2026.5 폐기)
+AK_CA_SECRET='pg-main-ca'                                         # ⑥ — /etc/pg 마운트의 Secret(T056 미러)
+AK_CA_PATH='/etc/pg'
+AK_NODE_SELECTOR='role=platform'                                  # ⑦ — 정확히 이 키 · 값
+AK_DEPLOY_ANNOT='reloader.stakater.com/auto=true argocd.argoproj.io/sync-wave=1'   # ⑧ — Deployment metadata.annotations(값은 문자열)
+AK_OBJECTS='/ConfigMap/ak-bp-core /ConfigMap/ak-bp-events /ConfigMap/ak-bp-providers apps/Deployment/authentik-server apps/Deployment/authentik-worker external-secrets.io/ExternalSecret/authentik-db-owner external-secrets.io/ExternalSecret/authentik-secret-key external-secrets.io/ExternalSecret/authentik-bootstrap@worker-only networking.k8s.io/Ingress/authentik@g2 /Secret/authentik /Service/authentik-server'   # ⑩ — <group>/<kind>/<이름>(core group = 빈 값) · ns = AK_RELEASE_NS
+AK_ENV_NAMES='AUTHENTIK_POSTGRESQL__SSLMODE AUTHENTIK_POSTGRESQL__SSLROOTCERT AUTHENTIK_POSTGRESQL__PASSWORD AUTHENTIK_SECRET_KEY AUTHENTIK_OUTPOSTS__DISCOVER AUTHENTIK_WEB__BASE_URL AUTHENTIK_DISABLE_STARTUP_ANALYTICS'   # ⑥ — 두 주 컨테이너 공통 7
+AK_BOOTSTRAP_SECRET='authentik-bootstrap'
+AK_BOOTSTRAP_ENV='AUTHENTIK_BOOTSTRAP_EMAIL AUTHENTIK_BOOTSTRAP_PASSWORD AUTHENTIK_BOOTSTRAP_TOKEN'   # ④ ⑦ · ⑥ — worker만 · worker-only일 때만
+AK_ENV_REFS='AUTHENTIK_POSTGRESQL__PASSWORD=authentik-db-owner/password AUTHENTIK_SECRET_KEY=authentik-secret-key/secret_key AUTHENTIK_BOOTSTRAP_PASSWORD=authentik-bootstrap/bootstrap_password AUTHENTIK_BOOTSTRAP_TOKEN=authentik-bootstrap/bootstrap_token'   # ④ ③ — <env>=<Secret>/<키> · none이면 AK_BOOTSTRAP_ENV 이름을 뺀다
+AK_ES_DATA='authentik-db-owner|authentik-db-owner|password|platform/db/authentik/owner|password authentik-secret-key|authentik-secret-key|secret_key|platform/authentik|secret_key authentik-bootstrap@worker-only|authentik-bootstrap|bootstrap_password|platform/authentik|bootstrap_password authentik-bootstrap@worker-only|authentik-bootstrap|bootstrap_token|platform/authentik|bootstrap_token'   # ④ ⑧ — <ES>[@단계]|<target.name>|<secretKey>|<remoteRef.key>|<property> · 같은 ES 원소 순서 = data[] 순서
+AK_MOUNTS='authentik-server|vol|pg-ca|secret|pg-main-ca authentik-server|mnt|pg-ca|/etc/pg|ro authentik-worker|vol|pg-ca|secret|pg-main-ca authentik-worker|vol|blueprints-cm-ak-bp-core|configMap|ak-bp-core authentik-worker|vol|blueprints-cm-ak-bp-providers|configMap|ak-bp-providers authentik-worker|vol|blueprints-cm-ak-bp-events|configMap|ak-bp-events authentik-worker|mnt|pg-ca|/etc/pg|ro authentik-worker|mnt|blueprints-cm-ak-bp-core|/blueprints/mounted/cm-ak-bp-core|- authentik-worker|mnt|blueprints-cm-ak-bp-providers|/blueprints/mounted/cm-ak-bp-providers|- authentik-worker|mnt|blueprints-cm-ak-bp-events|/blueprints/mounted/cm-ak-bp-events|-'   # ⑬ — vol: <이름>|<출처 종류>|<출처 이름> · mnt: <이름>|<mountPath>|<ro = readOnly true · - = 키 없음>
+AK_PROBES='authentik-server|startupProbe|httpGet|/-/health/live/|http authentik-server|livenessProbe|httpGet|/-/health/live/|http authentik-server|readinessProbe|httpGet|/-/health/ready/|http authentik-worker|startupProbe|exec|ak,healthcheck authentik-worker|livenessProbe|exec|ak,healthcheck authentik-worker|readinessProbe|exec|ak,healthcheck'   # ③ — 처리기만(시간 값 0)
+AK_INGRESS_NAME='authentik'                                       # ⑩ Ingress 꼴(G2 — 단계 표식 g2일 때만 있다)
+AK_INGRESS_CLASS='traefik'
+AK_INGRESS_HOST='auth.joshuatech.dev'
+AK_INGRESS_PATH='/'
+AK_INGRESS_PATH_TYPE='Prefix'
+AK_INGRESS_BACKEND='authentik-server:http'                        # <Service>:<포트 이름>(포트 번호 금지)
+AK_INGRESS_ANNOT_KEYS='traefik.ingress.kubernetes.io/router.entrypoints=websecure traefik.ingress.kubernetes.io/router.tls=true'   # 키 정확히 둘 · `=` 뒤 = 값(문자열)
+AK_REPLICAS=1                                                     # ⑫
+AK_REQUESTS='cpu=100m memory=512Mi'
+AK_LIMITS='authentik-server=1Gi authentik-worker=1536Mi'          # memory만 — CPU limit 0
+export AK_STORE='vault-platform'                                  # ⑪ — 이 store의 ExternalSecret만 본다(저장소 렌더 전체 · yq strenv로 읽는다)
+AK_KV_PATH='platform/authentik'
+AK_KV_OWNER='platform/db/authentik/owner'
+AK_KV_OWNER_DIRS='platform/cnpg-databases platform/authentik'
+# 15.0 차트 tgz 받기(설계 D5-2 15.0 · §5-4 #2 · #10): curl 고정 인자(-q -fsSL --proto =https --proto-redir =https --max-time) · 상한(index · tgz 따로 — 바이트)
+AK_CURL_MAX_TIME=60
+AK_INDEX_MAX_BYTES=1048576
+AK_TGZ_MAX_BYTES=1048576
+
+# 검사 15 AK(T080 · 계약 §validate.yml 4 「(T080) platform/authentik 렌더」 · 설계 design/t080-design.md D5-2 · C-8 · C-9) — 단계 표식 둘 · 판 키 기록값 둘.
+#   단계 표식(계약 「(T080)」 줄의 사본 — 계약 줄을 먼저 고친 뒤 바꾼다): AK_INGRESS_PHASE = g1(Ingress 0) → g2(G2 PR) ·
+#   AK_BOOTSTRAP_PHASE = worker-only → none(G2 전 정리 PR-D가 none).
+#   기록값(계약 밖 — 「차트 올림은 계약 변경이 아니다」): AK_CHART_PINS = <판>=<차트 tgz sha256>(15.0) · AK_CHART_SECRET_KEYS = <판>=<차트 Secret 키,…>(15.4 ①).
+#   판 올림 PR은 같은 대입 문자열 안에 공백으로 새 판 행을 더하고 옛 판 행은 남긴다.
+#   기록값 셋(이 둘 · 아래 AK_IMAGE_PINS)의 옛 판 행(2026.8.7)은 픽스처 전용 — 판 내림 PR 금지(옛 판 행이 남아 15 AK가 막지 않고 ak migrate도 막지 않는다).
+#   ⚠ 자기검사의 표식 사본 장치(validate.tests.sh 「검사 15 AK」 — 설계 C-9 · P-42)가 이 네 줄을 줄 단위로 찾아 바꾼다: 이름마다 `^<이름>=` 줄이
+#   정확히 하나이고 값은 한 줄 작은따옴표 문자열이어야 한다. 대입 줄을 늘리거나 지우면 그 이름을 다루는 조합의 사본 준비가 실패해 그 조합의 사례가
+#   FAIL이다(fail_case) — 표식 줄이면 모든 조합이라 AK 사례 전부, 기록값 줄이면 그 기록값을 바꾸는 사례(AK_CHART_PINS → ak-chart-pin ·
+#   AK_CHART_SECRET_KEYS → ak-chart-keys-nover)와 원본 값 사본 사례 ak-copy-same. `+=` 줄은 사본이 바꾸지 못한다 — 둘 다 쓰지 않는다.
+AK_INGRESS_PHASE='g1'
+AK_BOOTSTRAP_PHASE='worker-only'
+AK_CHART_PINS='2026.8.7=6308b057c0c9a3e1b57d38eb42825bb2ce667c4e4d4caf3ee880f6ca0ecc97bf 2026.11.0=7717d892931d6fa94026e5b175efdfed37c502a5edacd9854d503eb0326ef360'
+AK_CHART_SECRET_KEYS='2026.8.7=AUTHENTIK_EMAIL__PORT,AUTHENTIK_EMAIL__TIMEOUT,AUTHENTIK_EMAIL__USE_SSL,AUTHENTIK_EMAIL__USE_TLS,AUTHENTIK_ENABLED,AUTHENTIK_ERROR_REPORTING__ENABLED,AUTHENTIK_ERROR_REPORTING__ENVIRONMENT,AUTHENTIK_ERROR_REPORTING__SEND_PII,AUTHENTIK_EVENTS__CONTEXT_PROCESSORS__ASN,AUTHENTIK_EVENTS__CONTEXT_PROCESSORS__GEOIP,AUTHENTIK_LOG_LEVEL,AUTHENTIK_OUTPOSTS__CONTAINER_IMAGE_BASE,AUTHENTIK_POSTGRESQL__HOST,AUTHENTIK_POSTGRESQL__NAME,AUTHENTIK_POSTGRESQL__PORT,AUTHENTIK_POSTGRESQL__USER,AUTHENTIK_WEB__PATH 2026.11.0=AUTHENTIK_EMAIL__PORT,AUTHENTIK_EMAIL__TIMEOUT,AUTHENTIK_EMAIL__USE_SSL,AUTHENTIK_EMAIL__USE_TLS,AUTHENTIK_ENABLED,AUTHENTIK_ERROR_REPORTING__ENABLED,AUTHENTIK_ERROR_REPORTING__ENVIRONMENT,AUTHENTIK_ERROR_REPORTING__SEND_PII,AUTHENTIK_EVENTS__CONTEXT_PROCESSORS__ASN,AUTHENTIK_EVENTS__CONTEXT_PROCESSORS__GEOIP,AUTHENTIK_LOG_LEVEL,AUTHENTIK_OUTPOSTS__CONTAINER_IMAGE_BASE,AUTHENTIK_POSTGRESQL__HOST,AUTHENTIK_POSTGRESQL__NAME,AUTHENTIK_POSTGRESQL__PORT,AUTHENTIK_POSTGRESQL__USER,AUTHENTIK_WEB__PATH'
+# 셋째 기록값(계약 밖 · 15.5): AK_IMAGE_PINS = <판>=<이미지 digest>(멀티아치 인덱스 — L7 attestation과 같은 digest). 표식 사본 장치는 이 줄을 건드리지 않지만
+#   판 올림 규칙은 위 둘과 같다(같은 대입 문자열 안에 공백으로 새 판 행 · 옛 판 행은 남긴다 · 둘째 대입 줄 · `+=` 금지 — 뒤 대입이 앞 행을 지운다).
+AK_IMAGE_PINS='2026.8.7=sha256:1675a017c46ba7f4f15333aeafeeb64538c581673bcbcd36af872cdf7de4e7f7 2026.11.0=sha256:2621c13c611ef730d1c8bbc807bd4d7e2e786738347352f1c9cc05dcbd005398'
+
 # ExternalSecret 규약 정규식(계약 §validate.yml ExternalSecret 검사)
 RE_KEY='^(platform|dev|prod)/[a-z0-9_./-]+$'
 RE_WORKERS='^(dev|prod)/(access|web)/'
@@ -801,10 +910,19 @@ DATREE_SCHEMA='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.G
 #   kubeconform은 위치를 순서대로 찾고 파일이 없으면 다음 위치로 넘어간다(2026-10-13 실측) — 디렉터리가 비어 있어도(CRD 0개 · kustomize 없음 · SKIP 모드)
 #   datreeio만 쓴 결과와 같다. CRD_SCHEMA_DIR는 시작 절에서 mktemp로 만들고(kubeconform이 있을 때만 · --only-author 모드는 시작 절을 건너뛰므로 만들지 않는다)
 #   EXIT trap으로 지운다(이 스크립트의 유일한 trap — 더하려면 여기에 합친다). 채우는 쪽은 검사 1 패스 1.5(derive_crd_schemas).
+#   (T080) 검사 15.0의 차트 tgz 대조 디렉터리 AK_TMP_DIR(${TMPDIR:-/tmp}/validate-ak-chart.* — index.yaml · tgz)도 이 trap이 지운다(합쳤다 — 대조가 끝나면
+#   ak_tmp_cleanup이 곧바로 지우고, 그 사이에 끝나는 경우만 trap이 맡는다). 15.0이 디렉터리를 만들 때 같은 trap을 다시 건다(kubeconform이 없어 시작 절이
+#   trap을 걸지 않은 실행에서도 지워지게).
 CRD_SCHEMA_TMPL='{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 CRD_SCHEMA_DIR=''
+AK_TMP_DIR=''
 crd_schema_cleanup() { # EXIT trap — mktemp가 만든 디렉터리만 지운다(경로 모양을 한 번 더 확인)
   if [[ -n ${CRD_SCHEMA_DIR:-} && -d $CRD_SCHEMA_DIR && $CRD_SCHEMA_DIR == */validate-crd-schemas.* ]]; then rm -rf -- "$CRD_SCHEMA_DIR"; fi
+  ak_tmp_cleanup
+}
+ak_tmp_cleanup() { # 검사 15.0의 임시 디렉터리 — mktemp가 만든 것만 지운다(경로 모양을 한 번 더 확인)
+  if [[ -n ${AK_TMP_DIR:-} && -d $AK_TMP_DIR && $AK_TMP_DIR == */validate-ak-chart.* ]]; then rm -rf -- "$AK_TMP_DIR"; fi
+  AK_TMP_DIR=''
 }
 
 # -----------------------------------------------------------------------------
@@ -867,6 +985,7 @@ declare -A TOOL_HINT=(
   [kubeconform]='kubeconform — https://github.com/yannh/kubeconform/releases (brew install kubeconform)'
   [gitleaks]='gitleaks v8 — https://github.com/gitleaks/gitleaks/releases (brew install gitleaks)'
   [helm]='helm v3 — https://github.com/helm/helm/releases (kustomization helmCharts 렌더링에만 필요)'
+  [curl]='curl — 검사 15.0(T080)의 차트 index.yaml · tgz 받기에만 필요(--proto-redir · --max-filesize를 아는 판 — 러너 기본 설치). 머리의 도구 줄에는 싣지 않고 15.0이 그때 찾는다'
 )
 detect_tool() {
   local t=$1
@@ -5053,6 +5172,1121 @@ check_14_app() {
 }
 
 # -----------------------------------------------------------------------------
+# 검사 15 AK(T080 · 계약 §validate.yml 4 「(T080 보정 2026-12-03) platform/authentik 렌더(검사 15 AK)」 ⓪–⑬ — 검사 번호 · 이름 · FAIL 조건의 정본은
+#   설계 design/t080-design.md D5-2와 그 계약 줄이다. 상수 AK_*는 계약 줄의 사본이다(머리 상수 절 「검사 15 AK」).
+#   대상 = platform/authentik의 kustomize 렌더(검사 1이 만든 렌더 — 다시 빌드하지 않는다). 15.11만 저장소의 모든 렌더(부분 트리 포함)를 본다.
+#   판정 재료: 렌더를 yq로 한 번 풀어 낸 노드 행(YQ_AK_TREE)을 셸 표(AK_T · AK_CH)에 넣고 셸이 경로로 찾아 판정한다 — 판정 식을 yq 안에 두지 않아
+#   has · 가지 · 바인딩 함정(위 YQ_CSS · YQ_HELM_SCAN · YQ_RBAC_TOKEN_RULE 주석)이 판정에 끼지 않는다. 값은 to_json 글자로 비교한다(문자열 "1" ↔ 수 1 ·
+#   불리언 false ↔ 문자열 "false"가 갈리고, 키가 없는 것과 null이 갈린다).
+#   FAIL 줄: `<코드> — platform/authentik (rendered) <kind>/<ns>/<name>: <무엇이 다른가>`(metadata.namespace 없는 객체는 <kind>/<name> · 15.11은 렌더 출처
+#   이름 `<디렉터리> (rendered) ExternalSecret/<ns>/<name>` — SRC_LABEL 관례). 「: 」 뒤 첫 낱말이 주제다(자기검사가 거기까지 고정한다 — 바꾸면
+#   validate.tests.sh 「검사 15 AK」 절을 함께 고친다). 값은 계약 값(포트 · 경로 · 이름 · 판)과 꼴만 싣는다 — env 값 · Secret 데이터 · ConfigMap 값은
+#   싣지 않는다(이름만).
+#   대상 없음: 부분 트리(픽스처)에서 platform/authentik이 없거나 그 렌더에 Deployment가 0개면 15.0–15.10 · 15.12 · 15.13은 대상 없음이고 15.11만 돈다.
+#   저장소 루트에서는 둘 다 FAIL(fail-closed).
+# -----------------------------------------------------------------------------
+# 노드 행(문서마다 뿌리 밑 모든 노드): N · 문서 번호 · 부모 경로 JSON · 키 JSON(맵 키 = 문자열 · 목록 원소 = 번호) · 노드 종류(map|seq|scalar) · 태그 ·
+#   값(스칼라 = to_json · 목록 = 원소 수 · 맵 = -). to_json이 제어 문자 · 따옴표 · 역슬래시를 이스케이프하므로 행 하나가 줄 하나이고 구분 문자(US · RS)가
+#   값 안에 생기지 않는다. `.[-1]`은 빈 경로(문서 뿌리)에서 오류라 뿌리를 먼저 거른다.
+# shellcheck disable=SC2016  # $d 는 yq 변수다
+YQ_AK_TREE='document_index as $d | .. | select((path | length) > 0) | [ "N", ($d | tostring), (path | .[0:(length - 1)] | to_json(0)), (path | .[-1] | to_json(0)), kind, tag, ((select(kind == "scalar") | to_json(0)) // (select(kind == "seq") | length | tostring) // "-") ] | join(strenv(YQ_SEP))'
+# 15.11 — 렌더의 ExternalSecret 가운데 store AK_STORE인 것: E(ns · 이름) · D data 항목(ns · 이름 · remoteRef.key JSON — 없으면 null) · X dataFrom extract
+#   (ns · 이름 · extract.key JSON) · F dataFrom find(ns · 이름 · find.path JSON — 없으면 null). has()는 traverse 전에 본다(위 YQ_CSS 주석 — 없는 경로를
+#   traverse하면 키가 생긴다) · 가지는 괄호로 감싼다(YQ_HELM_SCAN 주석) · store 조건은 모든 `as` 바인딩보다 앞이다 — 뒤에 두면 걸러진 문서에서도 앞서 묶은 변수로 시작하는 식이 돌아 ns · 이름 없는 행이 나온다(실측 2026-12-04 — 라이브 platform/cnpg-databases의 store vault-data ES · 회귀 사례 ak-consumer-other-store)
+# shellcheck disable=SC2016  # $sp·$ns·$n 은 yq 변수다
+YQ_AK_ES='select(kind == "map") | select(((.kind // "") | tostring) == "ExternalSecret") | select((((.spec | select(kind == "map") | select(has("secretStoreRef")) | .secretStoreRef | select(kind == "map") | select(has("name")) | .name) // "") | tostring) == strenv(AK_STORE)) | ((.spec | select(kind == "map")) // {}) as $sp | (((.metadata | select(kind == "map") | select(has("namespace")) | .namespace) // "-") | tostring) as $ns | (((.metadata | select(kind == "map") | select(has("name")) | .name) // "-") | tostring) as $n | ( ( [ "E", $ns, $n ] | join(strenv(YQ_SEP)) ), ( (($sp | select(has("data")) | .data | select(kind == "seq")) // []) | .[] | select(kind == "map") | [ "D", $ns, $n, ((select(has("remoteRef")) | .remoteRef | select(kind == "map") | select(has("key")) | .key | to_json(0)) // "null") ] | join(strenv(YQ_SEP)) ), ( (($sp | select(has("dataFrom")) | .dataFrom | select(kind == "seq")) // []) | .[] | select(kind == "map") | select(has("extract")) | [ "X", $ns, $n, ((.extract | select(kind == "map") | select(has("key")) | .key | to_json(0)) // "null") ] | join(strenv(YQ_SEP)) ), ( (($sp | select(has("dataFrom")) | .dataFrom | select(kind == "seq")) // []) | .[] | select(kind == "map") | select(has("find")) | [ "F", $ns, $n, ((.find | select(kind == "map") | select(has("path")) | .path | to_json(0)) // "null") ] | join(strenv(YQ_SEP)) ) )'
+declare -A AK_T=() AK_CH=() AK_DI=() AK_MI=()
+AK_DKIND=(); AK_DAPI=(); AK_DHASNS=(); AK_DNS=(); AK_DNAME=(); AK_KS=(); AK_A=(); AK_E=()
+AK_NDOC=0; AK_JP=''; AK_K=''; AK_G=''; AK_V=''; AK_SV=''; AK_S=''; AK_L=''; AK_ST=''; AK_ROW=''; AK_N=0; AK_JL=''; AK_PE=''; AK_BR=''; AK_CLEAN=''
+AK_EXTRA=''; AK_MISS=''; AK_TGZ_TXT=''; AK_CONS_TXT=''; AK_PTXT=''; AK_CHART_VER=''; AK_SECV=''; AK_SECN=0; AK_NES=0; AK_NREF=0; AK_NCM=0; AK_NOBJ=0
+AK_NING=0; AK_NEN1=0; AK_NEN2=0
+
+ak_load() { # <SRC 인덱스> → AK_T["<문서> <부모 경로 JSON> <키 JSON>"] = "<종류>US<태그>US<값>" · AK_CH["<문서> <경로 JSON>"] = 자식 키 JSON(RS로 잇는다 ·
+  #   문서 순서) · AK_NDOC. yq 실패 · 행 모양 이상(필드 빔 · 값에 구분 문자)이면 1(fail-closed)
+  local out t d par key k tag val
+  AK_T=(); AK_CH=(); AK_NDOC=0
+  out=$(src_extract "$1" "$YQ_AK_TREE" 2>/dev/null) || return 1
+  while IFS=$YQ_SEP read -r t d par key k tag val; do
+    [[ -n $t ]] || continue
+    if [[ $t != N || ! $d =~ ^[0-9]+$ || $par != \[* || -z $key || -z $k || -z $val || $val == *"$YQ_SEP"* ]]; then return 1; fi
+    AK_T["$d $par $key"]="$k$YQ_SEP$tag$YQ_SEP$val"
+    AK_CH["$d $par"]+="$key$YQ_SEP2"
+    if [[ $d -ge $AK_NDOC ]]; then AK_NDOC=$((d + 1)); fi
+  done <<< "$out"
+  return 0
+}
+ak_jp() { # <세그먼트>... → AK_JP(경로 JSON — yq `path | to_json(0)`과 같은 글자). 숫자 꼴 세그먼트는 목록 원소 번호다(숫자 꼴 맵 키는 이 함수로 찾지 않는다)
+  local s out=''
+  for s in "$@"; do
+    if [[ $s =~ ^[0-9]+$ ]]; then out+="${out:+,}$s"; else out+="${out:+,}\"$s\""; fi
+  done
+  AK_JP="[$out]"
+}
+ak_get() { # <문서> <세그먼트>...(1개 이상) → 있으면 0과 AK_K(map|seq|scalar) · AK_G(태그) · AK_V(스칼라 = 값 JSON · 목록 = 원소 수 · 맵 = -). 없으면 1(셋 다 빈 값)
+  local d=$1 key row rest
+  shift
+  local -a segs=("$@")
+  key=${segs[$# - 1]}
+  ak_jp "${segs[@]:0:$# - 1}"
+  if [[ ! $key =~ ^[0-9]+$ ]]; then key="\"$key\""; fi
+  row=${AK_T["$d $AK_JP $key"]:-}
+  AK_K=''; AK_G=''; AK_V=''
+  [[ -n $row ]] || return 1
+  AK_K=${row%%"$YQ_SEP"*}; rest=${row#*"$YQ_SEP"}
+  AK_G=${rest%%"$YQ_SEP"*}; AK_V=${rest#*"$YQ_SEP"}
+  return 0
+}
+ak_keys() { # <문서> <세그먼트>... → AK_KS(그 노드의 자식 키 JSON — 문서 순서). 노드가 없거나 자식이 없으면 빈 배열
+  local d=$1 s
+  shift
+  ak_jp "$@"
+  s=${AK_CH["$d $AK_JP"]:-}
+  AK_KS=()
+  [[ -n $s ]] || return 0
+  IFS=$YQ_SEP2 read -r -a AK_KS <<< "$s"
+}
+ak_kplain() { # AK_KS(키 JSON) → AK_A(글자 — 이스케이프가 든 키는 판독하지 않고 「?<JSON>」으로 남긴다: 집합 비교에서 어긋남으로 드러난다)
+  local k
+  AK_A=()
+  for k in "${AK_KS[@]}"; do if ap_unjson "$k"; then AK_A+=("$AP_S"); else AK_A+=("?$k"); fi; done
+}
+ak_s() { # <문서> <세그먼트>... → 이스케이프 없는 문자열 스칼라면 0과 AK_SV(글자). 없거나 문자열이 아니면 1(AK_K · AK_V는 ak_get 그대로)
+  AK_SV=''
+  ak_get "$@" || return 1
+  [[ $AK_K == scalar ]] || return 1
+  ap_unjson "$AK_V" || return 1
+  AK_SV=$AP_S
+}
+ak_seqlen() { # <문서> <세그먼트>... → AK_N(목록 원소 수 — 노드가 없으면 0). 있는데 목록이 아니면 1(AK_N = -1)
+  AK_N=0
+  if ak_get "$@"; then
+    if [[ $AK_K == seq ]]; then AK_N=$AK_V; else AK_N=-1; return 1; fi
+  fi
+  return 0
+}
+ak_jlist() { # <문서> <세그먼트>... → AK_JL = 목록 원소 값 JSON을 쉼표로 이은 JSON 목록 꼴(원소가 스칼라가 아니면 <종류>) · 노드 없음 = 「없음」 · 목록 아님 = 그 값
+  local d=$1 n i
+  shift
+  local -a segs=("$@")
+  if ! ak_get "$d" "${segs[@]}"; then AK_JL='없음'; return 0; fi
+  if [[ $AK_K != seq ]]; then AK_JL=$AK_V; return 0; fi
+  n=$AK_V; AK_JL=''
+  for ((i = 0; i < n; i++)); do
+    if ak_get "$d" "${segs[@]}" "$i" && [[ $AK_K == scalar ]]; then AK_JL+="${AK_JL:+,}$AK_V"; else AK_JL+="${AK_JL:+,}<${AK_K:-없음}>"; fi
+  done
+  AK_JL="[$AK_JL]"
+}
+ak_cmp() { # AK_A(실제) ↔ AK_E(기대) — 다중 집합이 같으면 0. 다르면 1과 AK_EXTRA(더 있음) · AK_MISS(빠짐) — 「, 」로 잇고(나온 순서) 둘 이상 차이는 ×n
+  local x n
+  local -A ca=() ce=() sa=() se=()
+  AK_EXTRA=''; AK_MISS=''
+  for x in "${AK_A[@]}"; do ca["k:$x"]=$(( ${ca["k:$x"]:-0} + 1 )); done
+  for x in "${AK_E[@]}"; do ce["k:$x"]=$(( ${ce["k:$x"]:-0} + 1 )); done
+  for x in "${AK_A[@]}"; do
+    [[ -z ${sa["k:$x"]:-} ]] || continue
+    sa["k:$x"]=1; n=$(( ${ca["k:$x"]} - ${ce["k:$x"]:-0} ))
+    if [[ $n -gt 0 ]]; then AK_EXTRA+="${AK_EXTRA:+, }${x:-(빈 값)}"; if [[ $n -gt 1 ]]; then AK_EXTRA+=" ×$n"; fi; fi
+  done
+  for x in "${AK_E[@]}"; do
+    [[ -z ${se["k:$x"]:-} ]] || continue
+    se["k:$x"]=1; n=$(( ${ce["k:$x"]} - ${ca["k:$x"]:-0} ))
+    if [[ $n -gt 0 ]]; then AK_MISS+="${AK_MISS:+, }${x:-(빈 값)}"; if [[ $n -gt 1 ]]; then AK_MISS+=" ×$n"; fi; fi
+  done
+  [[ -z $AK_EXTRA && -z $AK_MISS ]]
+}
+ak_row() { # <표(공백 구분 <키>=<값>)> <키> → 그 키의 행이 정확히 하나면 0과 AK_ROW(값). 없거나 둘 이상이면 1(AK_ROW = 빈 값)
+  local r n=0 v=''
+  for r in $1; do
+    if [[ ${r%%=*} == "$2" ]]; then n=$((n + 1)); v=${r#*=}; fi
+  done
+  AK_ROW=''
+  [[ $n == 1 ]] || return 1
+  AK_ROW=$v
+}
+ak_phase_ok() { # <원소 · 필드> — 끝의 @<표식 값>이 없거나 그 값이 지금 단계 표식(AK_INGRESS_PHASE · AK_BOOTSTRAP_PHASE)이면 0. AK_PE = 표식을 뗀 글자
+  local m
+  AK_PE=${1%@*}
+  [[ $1 == *@* ]] || return 0
+  m=${1##*@}
+  [[ $m == "$AK_INGRESS_PHASE" || $m == "$AK_BOOTSTRAP_PHASE" ]]
+}
+ak_subj() { # <문서> → AK_S = "<라벨> <kind>/<ns>/<name>"(metadata.namespace 키가 없으면 <kind>/<name>)
+  if [[ ${AK_DHASNS[$1]} == 1 ]]; then AK_S="$AK_L ${AK_DKIND[$1]}/${AK_DNS[$1]}/${AK_DNAME[$1]}"; else AK_S="$AK_L ${AK_DKIND[$1]}/${AK_DNAME[$1]}"; fi
+}
+ak_objects() { # 문서마다 AK_DKIND · AK_DAPI · AK_DHASNS(0|1) · AK_DNS · AK_DNAME. kind · apiVersion · metadata.name이 판독할 수 있는 문자열이 아니면 1(fail-closed)
+  local d
+  AK_DKIND=(); AK_DAPI=(); AK_DHASNS=(); AK_DNS=(); AK_DNAME=()
+  for ((d = 0; d < AK_NDOC; d++)); do
+    ak_s "$d" kind || return 1
+    AK_DKIND[d]=$AK_SV
+    ak_s "$d" apiVersion || return 1
+    AK_DAPI[d]=$AK_SV
+    ak_s "$d" metadata name || return 1
+    AK_DNAME[d]=$AK_SV
+    AK_DHASNS[d]=0; AK_DNS[d]=''
+    if ak_get "$d" metadata namespace; then
+      AK_DHASNS[d]=1
+      if ak_s "$d" metadata namespace; then AK_DNS[d]=$AK_SV; else AK_DNS[d]="?$AK_V"; fi
+    fi
+  done
+  return 0
+}
+ak_podspec() { # <문서> → 파드 템플릿을 가진 kind면 0과 AK_PSP(파드 spec 경로 세그먼트 — 공백 구분). 아니면 1
+  case ${AK_DKIND[$1]} in
+    Deployment|StatefulSet|DaemonSet|ReplicaSet|ReplicationController|Job) AK_PSP='spec template spec' ;;
+    CronJob) AK_PSP='spec jobTemplate spec template spec' ;;
+    Pod) AK_PSP='spec' ;;
+    *) return 1 ;;
+  esac
+}
+ak_bsrefs() { # <문서> <파드 spec 세그먼트>... → AK_BR = Secret AK_BOOTSTRAP_SECRET을 가리키는 참조(env secretKeyRef · envFrom secretRef · volume secret ·
+  #   projected secret — 「, 」로 잇는다 · 없으면 빈 글자). 컨테이너는 init 포함
+  local d=$1 ps i j n m cn v
+  shift
+  local -a b=("$@")
+  AK_BR=''
+  for ps in initContainers containers; do
+    ak_seqlen "$d" "${b[@]}" "$ps" || continue
+    n=$AK_N
+    for ((i = 0; i < n; i++)); do
+      if ak_s "$d" "${b[@]}" "$ps" "$i" name; then cn=$AK_SV; else cn="#$i"; fi
+      ak_seqlen "$d" "${b[@]}" "$ps" "$i" env || true
+      m=$AK_N
+      for ((j = 0; j < m; j++)); do
+        if ak_get "$d" "${b[@]}" "$ps" "$i" env "$j" valueFrom secretKeyRef name && [[ $AK_V == "\"$AK_BOOTSTRAP_SECRET\"" ]]; then
+          if ak_s "$d" "${b[@]}" "$ps" "$i" env "$j" name; then v=$AK_SV; else v="#$j"; fi
+          AK_BR+="${AK_BR:+, }env $cn/$v"
+        fi
+      done
+      ak_seqlen "$d" "${b[@]}" "$ps" "$i" envFrom || true
+      m=$AK_N
+      for ((j = 0; j < m; j++)); do
+        if ak_get "$d" "${b[@]}" "$ps" "$i" envFrom "$j" secretRef name && [[ $AK_V == "\"$AK_BOOTSTRAP_SECRET\"" ]]; then AK_BR+="${AK_BR:+, }envFrom $cn"; fi
+      done
+    done
+  done
+  ak_seqlen "$d" "${b[@]}" volumes || true
+  n=$AK_N
+  for ((i = 0; i < n; i++)); do
+    if ak_s "$d" "${b[@]}" volumes "$i" name; then v=$AK_SV; else v="#$i"; fi
+    if ak_get "$d" "${b[@]}" volumes "$i" secret secretName && [[ $AK_V == "\"$AK_BOOTSTRAP_SECRET\"" ]]; then AK_BR+="${AK_BR:+, }volume $v"; fi
+    ak_seqlen "$d" "${b[@]}" volumes "$i" projected sources || true
+    m=$AK_N
+    for ((j = 0; j < m; j++)); do
+      if ak_get "$d" "${b[@]}" volumes "$i" projected sources "$j" secret name && [[ $AK_V == "\"$AK_BOOTSTRAP_SECRET\"" ]]; then AK_BR+="${AK_BR:+, }projected $v"; fi
+    done
+  done
+}
+
+# 15.0 차트 tgz — kustomization helmCharts의 AK_CHART_NAME 항목이 있으면 그 판의 tgz sha256 = AK_CHART_PINS의 그 판 값(설계 D5-2 15.0 · §5-4 #2 · #10).
+#   받는 꼴: repo의 index.yaml(그 판 항목 정확히 하나의 urls[0]) → 상대 URL은 repo URL 기준으로 푼다(helm ResolveReferenceURL과 같이 — 절대 경로 참조는 repo의
+#   스킴 · 호스트 · 그 밖의 상대 참조는 repo URL 끝에 `/` 하나) → https://가 아니면 받지 않고 FAIL. curl 인자 고정(-q는 맨 앞 — .curlrc를 읽지 않는다) ·
+#   index · tgz 둘 다 --max-filesize + 받은 뒤 크기 확인 · 저장소 밖 임시 디렉터리(mktemp — 대조 뒤 · EXIT trap으로 삭제) · helm 캐시 쓰기 0(helm을 부르지
+#   않는다). FAIL 줄에는 URL까지만(index urls[0] 값 — 상대면 푼 값 · 리다이렉트 전 · 제어 문자 ?) — 응답 본문 · curl 진단(stderr)은 싣지 않는다(종료 코드만).
+#   부르는 쪽은 12.1이 그 kustomization을 막지 않았을 때만 온다(막혔으면 렌더가 없어 15.0이 먼저 FAIL — 허용하지 않은 repo에서 받지 않는다). 자기검사의 함수 하네스(validate.tests.sh ak-tgz-*)가 이 함수와 rel · need_tool · ak_row · crd_schema_cleanup · ak_tmp_cleanup · report · fail을 이름 줄부터 글자 그대로 떼어 가짜 curl로 돌린다 — 이름 · 경계를 바꾸면 하네스를 함께 고친다.
+ak_chart_tgz() { # <kustomization 절대 경로> → AK_TGZ_TXT(PASS 줄 조각) · AK_CHART_VER(그 판 — 15.5가 라벨과 대조한다)
+  local kfile=$1 rk rows n repo ver subj want iurl url disp line nu b64 rc sz got org
+  local -a sha=()
+  rk=$(rel "$kfile"); AK_CHART_VER=''; AK_TGZ_TXT=''
+  # shellcheck disable=SC2016
+  if ! rows=$(yq -N 'explode(.) | ((.helmCharts | select(kind == "seq")) // []) | .[] | select(kind == "map") | select(((.name // "") | tostring) == strenv(AK_CHART_NAME)) | [ ((.repo // "") | tostring), ((.version // "") | tostring) ] | join(strenv(YQ_SEP))' "$kfile" 2>/dev/null | tr -d '\r' | sed '/^[[:space:]]*$/d'); then
+    fail "15.0 AK-render" "$rk: yq 추출 실패(helmCharts) — 차트 tgz를 대조할 수 없다(fail-closed · ⓪)"
+    return 0
+  fi
+  if [[ -z $rows ]]; then AK_TGZ_TXT="chart tgz 대조 0(helmCharts '$AK_CHART_NAME' 없음 — 렌더 사본)"; return 0; fi
+  n=$(printf '%s\n' "$rows" | wc -l | tr -d '[:space:]')
+  if [[ $n != 1 ]]; then fail "15.0 AK-render" "$rk helmCharts '$AK_CHART_NAME': 항목 ${n}개 — 정확히 하나(판을 정할 수 없다 · fail-closed · ⓪)"; return 0; fi
+  repo=${rows%%"$YQ_SEP"*}; ver=${rows#*"$YQ_SEP"}
+  subj="$rk helmCharts '$AK_CHART_NAME' ${ver:-(version 없음)}"
+  if [[ -z $ver || $ver == *"$YQ_SEP"* ]]; then fail "15.0 AK-render" "$subj: version을 읽지 못했다 — 판을 정할 수 없다(fail-closed · 12.2와 같은 결함 · ⓪)"; return 0; fi
+  AK_CHART_VER=$ver
+  if ! ak_row "$AK_CHART_PINS" "$ver"; then
+    fail "15.0 AK-render" "$subj: 차트 tgz 기록값 없음 — tests/validate.sh AK_CHART_PINS에 판 '$ver' 행이 정확히 하나 있어야 한다(판 올림 PR이 같은 대입 문자열 안에 한 줄 더한다 · ⓪)"
+    return 0
+  fi
+  want=$AK_ROW
+  if [[ ! $want =~ ^[0-9a-f]{64}$ ]]; then fail "15.0 AK-render" "$subj: AK_CHART_PINS '$ver' 행의 값이 64자리 소문자 hex가 아니다(fail-closed · ⓪)"; return 0; fi
+  if [[ $repo != https://* ]]; then fail "15.0 AK-render" "$subj: tgz 받기 실패 — repo '$repo'가 https://로 시작하지 않는다(받지 않는다 · ⓪)"; return 0; fi
+  if [[ -z ${TOOL_OK[curl]:-} ]]; then detect_tool curl; fi
+  if ! need_tool "15.0 AK-render" curl; then AK_TGZ_TXT='chart tgz 대조 건너뜀(curl 없음)'; return 0; fi
+  if command -v sha256sum >/dev/null 2>&1; then sha=(sha256sum); elif command -v shasum >/dev/null 2>&1; then sha=(shasum -a 256)
+  else fail "15.0 AK-render" "$subj: sha256 도구 없음(sha256sum · shasum) — 차트 tgz를 대조할 수 없다(fail-closed · ⓪)"; return 0; fi
+  ak_tmp_cleanup
+  if ! AK_TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/validate-ak-chart.XXXXXX" 2>/dev/null) || [[ ! -d $AK_TMP_DIR ]]; then
+    AK_TMP_DIR=''
+    fail "15.0 AK-render" "$subj: tgz 받기 실패 — 임시 디렉터리를 만들 수 없다(${TMPDIR:-/tmp}/validate-ak-chart.XXXXXX · ⓪)"
+    return 0
+  fi
+  trap crd_schema_cleanup EXIT
+  iurl="${repo%/}/index.yaml"
+  rc=0
+  curl -q -fsSL --proto =https --proto-redir =https --max-time "$AK_CURL_MAX_TIME" --max-filesize "$AK_INDEX_MAX_BYTES" -o "$AK_TMP_DIR/index.yaml" "$iurl" >/dev/null 2>&1 || rc=$?
+  if [[ $rc != 0 ]]; then ak_tmp_cleanup; fail "15.0 AK-render" "$subj: tgz 받기 실패 — index.yaml $iurl(curl 종료 코드 $rc · ⓪)"; return 0; fi
+  sz=$(wc -c < "$AK_TMP_DIR/index.yaml" | tr -d '[:space:]')
+  if [[ ! $sz =~ ^[0-9]+$ || $sz -gt $AK_INDEX_MAX_BYTES ]]; then ak_tmp_cleanup; fail "15.0 AK-render" "$subj: tgz 받기 실패 — index.yaml ${sz}바이트 > 상한 $AK_INDEX_MAX_BYTES(⓪)"; return 0; fi
+  # 그 판 항목의 urls[0] — 글자 그대로 받으려고 base64로 꺼낸다(줄바꿈 · 구분 문자가 든 값도 한 줄 · 문자열이 아니면 -). 풀 때도 글자를 지킨다: 명령 치환은 끝 줄바꿈을 떼고 bash 변수는 NUL을 담지 못해 빠뜨리므로(경고만) 끝에 표식 x를 붙였다 떼고 NUL은 \001로 바꾼다 — 둘 다 아래 제어 문자 판정에 걸려 받지 않는다(T080 빌드 2 리뷰 B1R2-3 · 자기검사 ak-tgz-trailing-nl · ak-tgz-nul)
+  # shellcheck disable=SC2016
+  if ! line=$(AK_V_WANT=$ver yq -N '((.entries | select(kind == "map") | .[strenv(AK_CHART_NAME)] | select(kind == "seq")) // []) | .[] | select(kind == "map") | select(((.version // "") | tostring) == strenv(AK_V_WANT)) | [ ((((.urls | select(kind == "seq")) // []) | length) | tostring), ((((.urls | select(kind == "seq")) // [])[0] | select(tag == "!!str") | @base64) // "-") ] | join(strenv(YQ_SEP))' "$AK_TMP_DIR/index.yaml" 2>/dev/null | tr -d '\r' | sed '/^[[:space:]]*$/d'); then
+    ak_tmp_cleanup; fail "15.0 AK-render" "$subj: tgz 받기 실패 — index.yaml 판독 실패($iurl · ⓪)"; return 0
+  fi
+  if [[ -z $line ]]; then ak_tmp_cleanup; fail "15.0 AK-render" "$subj: tgz 받기 실패 — index.yaml($iurl)에 '$AK_CHART_NAME' $ver 항목 없음(⓪)"; return 0; fi
+  if [[ $line == *$'\n'* ]]; then ak_tmp_cleanup; fail "15.0 AK-render" "$subj: tgz 받기 실패 — index.yaml($iurl)에 '$AK_CHART_NAME' $ver 항목 둘 이상(⓪)"; return 0; fi
+  nu=${line%%"$YQ_SEP"*}; b64=${line#*"$YQ_SEP"}
+  if [[ ! $nu =~ ^[1-9][0-9]*$ || $b64 == - || $b64 == *"$YQ_SEP"* ]]; then ak_tmp_cleanup; fail "15.0 AK-render" "$subj: tgz 받기 실패 — index.yaml '$AK_CHART_NAME' $ver 항목의 urls[0]이 문자열이 아니다(urls ${nu}개 · ⓪)"; return 0; fi
+  if ! url=$(printf '%s' "$b64" | base64 -d 2>/dev/null | LC_ALL=C tr '\000' '\001' && printf x); then ak_tmp_cleanup; fail "15.0 AK-render" "$subj: tgz 받기 실패 — urls[0] 판독 실패(⓪)"; return 0; fi; url=${url%x}
+  if [[ $url =~ ^[A-Za-z][A-Za-z0-9+.-]*: ]]; then :                         # 절대 URL(스킴이 있다 — RFC 3986)
+  elif [[ $url == //* ]]; then url="${repo%%:*}:$url"                     # 네트워크 경로 참조 — repo의 스킴
+  elif [[ $url == /* ]]; then
+    org=${repo#*://}; org="${repo%%://*}://${org%%[/?#]*}"; url="$org$url"  # 절대 경로 참조 — repo의 스킴 · 호스트
+  else url="${repo%/}/$url"                                               # 상대 경로 참조 — repo URL 끝에 `/` 하나
+  fi
+  disp=$(printf '%s' "$url" | LC_ALL=C tr '[:cntrl:]' '?')
+  if [[ $url != https://* ]]; then ak_tmp_cleanup; fail "15.0 AK-render" "$subj: tgz 받기 실패 — URL $disp 이 https://로 시작하지 않는다(받지 않는다 · ⓪)"; return 0; fi
+  if [[ $url != "$disp" ]]; then ak_tmp_cleanup; fail "15.0 AK-render" "$subj: tgz 받기 실패 — URL $disp 에 제어 문자(받지 않는다 · ⓪)"; return 0; fi
+  rc=0
+  curl -q -fsSL --proto =https --proto-redir =https --max-time "$AK_CURL_MAX_TIME" --max-filesize "$AK_TGZ_MAX_BYTES" -o "$AK_TMP_DIR/chart.tgz" "$url" >/dev/null 2>&1 || rc=$?
+  if [[ $rc != 0 ]]; then ak_tmp_cleanup; fail "15.0 AK-render" "$subj: tgz 받기 실패 — $disp(curl 종료 코드 $rc · ⓪)"; return 0; fi
+  sz=$(wc -c < "$AK_TMP_DIR/chart.tgz" | tr -d '[:space:]')
+  if [[ ! $sz =~ ^[0-9]+$ || $sz -gt $AK_TGZ_MAX_BYTES ]]; then ak_tmp_cleanup; fail "15.0 AK-render" "$subj: tgz 받기 실패 — $disp ${sz}바이트 > 상한 $AK_TGZ_MAX_BYTES(⓪)"; return 0; fi
+  got=$("${sha[@]}" "$AK_TMP_DIR/chart.tgz" 2>/dev/null | cut -c1-64) || got=''
+  ak_tmp_cleanup
+  if [[ ! $got =~ ^[0-9a-f]{64}$ ]]; then fail "15.0 AK-render" "$subj: 차트 tgz sha256 계산 실패($disp · ⓪)"; return 0; fi
+  if [[ $got != "$want" ]]; then fail "15.0 AK-render" "$subj: 차트 tgz sha256 $got ≠ 기록값 $want(AK_CHART_PINS '$ver' 행) — $disp(⓪)"; return 0; fi
+  AK_TGZ_TXT="chart tgz = 기록값($ver · sha256 ${want:0:12}…)"
+}
+
+# 15.1 AK-svc — 렌더의 모든 Service 노출 필드 · Service AK_SERVICE의 포트 집합(①)
+ak_c15_1() {
+  local d i n=0 np ds=-1 nm pt tp x
+  local -a ports=()
+  for ((d = 0; d < AK_NDOC; d++)); do
+    [[ ${AK_DKIND[$d]} == Service ]] || continue
+    ak_subj "$d"
+    if ak_get "$d" spec type && [[ $AK_V != '"ClusterIP"' && $AK_V != '""' ]]; then fail "15.1 AK-svc" "$AK_S: spec.type $AK_V — ClusterIP(또는 빈 값)만(①)"; fi
+    for x in externalIPs loadBalancerIP loadBalancerSourceRanges externalTrafficPolicy; do
+      if ak_get "$d" spec "$x"; then fail "15.1 AK-svc" "$AK_S: spec.$x — 있으면 안 된다(①)"; fi
+    done
+    ak_seqlen "$d" spec ports || true
+    np=$AK_N
+    for ((i = 0; i < np; i++)); do
+      if ak_get "$d" spec ports "$i" nodePort; then
+        if ak_s "$d" spec ports "$i" name; then nm=$AK_SV; else nm="#$i"; fi
+        fail "15.1 AK-svc" "$AK_S: 포트 '$nm' nodePort — 있으면 안 된다(①)"
+      fi
+    done
+    if [[ ${AK_DNAME[$d]} == "$AK_SERVICE" ]]; then n=$((n + 1)); ds=$d; fi
+  done
+  if [[ $n != 1 ]]; then fail "15.1 AK-svc" "$AK_L Service/$AK_RELEASE_NS/$AK_SERVICE: Service ${n}개 — 정확히 하나(①)"; return 0; fi
+  ak_subj "$ds"
+  ak_seqlen "$ds" spec ports || true
+  n=$AK_N
+  for ((i = 0; i < n; i++)); do
+    if ak_s "$ds" spec ports "$i" name; then nm=$AK_SV; else nm='-'; fi
+    if ak_get "$ds" spec ports "$i" port && [[ $AK_K == scalar ]]; then pt=$AK_V; else pt='-'; fi
+    if ak_s "$ds" spec ports "$i" targetPort; then tp=$AK_SV; elif ak_get "$ds" spec ports "$i" targetPort && [[ $AK_K == scalar ]]; then tp=$AK_V; else tp='-'; fi
+    ports+=("$nm:$pt:$tp")
+  done
+  AK_A=("${ports[@]}"); read -r -a AK_E <<< "$AK_SVC_PORTS"
+  if ! ak_cmp; then fail "15.1 AK-svc" "$AK_S: 포트 집합 ≠ {${AK_SVC_PORTS// /, }}(이름:port:targetPort · ①) — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS]"; fi
+}
+
+# 15.2 AK-sa — 렌더 전체 SA/RBAC 0 · 두 Deployment automount false · serviceAccountName 없음 또는 default(②)
+ak_c15_2() {
+  local d name
+  for ((d = 0; d < AK_NDOC; d++)); do
+    case ${AK_DKIND[$d]} in
+      ServiceAccount|Role|RoleBinding|ClusterRole|ClusterRoleBinding) ak_subj "$d"; fail "15.2 AK-sa" "$AK_S: ${AK_DKIND[$d]} — 렌더에 0이어야 한다(SA/RBAC 0 · ②)" ;;
+    esac
+  done
+  for name in $AK_DEPLOYS; do
+    d=${AK_DI[$name]}; ak_subj "$d"
+    if ! ak_get "$d" spec template spec automountServiceAccountToken || [[ $AK_V != false ]]; then
+      fail "15.2 AK-sa" "$AK_S: automountServiceAccountToken ${AK_V:-없음} — false여야 한다(줄 없음 = FAIL · ②)"
+    fi
+    if ak_get "$d" spec template spec serviceAccountName && [[ $AK_V != '"default"' ]]; then fail "15.2 AK-sa" "$AK_S: serviceAccountName $AK_V — 없거나 default(②)"; fi
+  done
+}
+
+# 15.3 AK-psa — 컨테이너 하나(init 포함)의 securityContext 4항목 · privileged · capabilities.add · hostPort
+ak_sc() { # <문서> <containers|initContainers> <번호> <사람용 이름>
+  local d=$1 ps=$2 i=$3 lbl=$4 j n found=0 pn
+  local -a b=(spec template spec "$ps" "$i")
+  if ! ak_get "$d" "${b[@]}" securityContext allowPrivilegeEscalation || [[ $AK_V != false ]]; then fail "15.3 AK-psa" "$AK_S: $lbl securityContext.allowPrivilegeEscalation ${AK_V:-없음} — false(③)"; fi
+  ak_seqlen "$d" "${b[@]}" securityContext capabilities drop || true
+  n=$AK_N
+  for ((j = 0; j < n; j++)); do
+    if ak_get "$d" "${b[@]}" securityContext capabilities drop "$j" && [[ $AK_V == '"ALL"' ]]; then found=1; fi
+  done
+  if [[ $found != 1 ]]; then fail "15.3 AK-psa" "$AK_S: $lbl securityContext.capabilities.drop — ALL이 있어야 한다(③)"; fi
+  if ! ak_get "$d" "${b[@]}" securityContext runAsNonRoot || [[ $AK_V != true ]]; then fail "15.3 AK-psa" "$AK_S: $lbl securityContext.runAsNonRoot ${AK_V:-없음} — true(③)"; fi
+  if ! ak_get "$d" "${b[@]}" securityContext seccompProfile type || [[ $AK_V != '"RuntimeDefault"' ]]; then fail "15.3 AK-psa" "$AK_S: $lbl securityContext.seccompProfile.type ${AK_V:-없음} — RuntimeDefault(③)"; fi
+  if ak_get "$d" "${b[@]}" securityContext privileged && [[ $AK_V == true ]]; then fail "15.3 AK-psa" "$AK_S: $lbl securityContext.privileged true — 금지(③)"; fi
+  if ak_get "$d" "${b[@]}" securityContext capabilities add; then fail "15.3 AK-psa" "$AK_S: $lbl securityContext.capabilities.add — 있으면 안 된다(③)"; fi
+  ak_seqlen "$d" "${b[@]}" ports || true
+  n=$AK_N
+  for ((j = 0; j < n; j++)); do
+    if ak_get "$d" "${b[@]}" ports "$j" hostPort; then
+      if ak_s "$d" "${b[@]}" ports "$j" name; then pn=$AK_SV; else pn="#$j"; fi
+      fail "15.3 AK-psa" "$AK_S: $lbl 포트 '$pn' hostPort — 있으면 안 된다(③)"
+    fi
+  done
+}
+ak_probes() { # <문서> <Deployment> <주 컨테이너 이름> <주 컨테이너 번호> — 프로브 셋의 처리기 = AK_PROBES(③ · 시간 값은 보지 않는다 — U-2)
+  local d=$1 dep=$2 cn=$3 mi=$4 p e want typ hs h rest wpath wport wcmd x ok
+  local -a b=(spec template spec containers "$mi")
+  for p in startupProbe livenessProbe readinessProbe; do
+    want=''
+    for e in $AK_PROBES; do
+      if [[ $e == "$dep|$p|"* ]]; then want=${e#"$dep|$p|"}; fi
+    done
+    if [[ -z $want ]]; then fail "15.3 AK-psa" "$AK_S: 컨테이너 '$cn' 프로브 $p — AK_PROBES에 기대가 없다(fail-closed · ③)"; continue; fi
+    if ! ak_get "$d" "${b[@]}" "$p" || [[ $AK_K != map ]]; then fail "15.3 AK-psa" "$AK_S: 컨테이너 '$cn' 프로브 $p 없음 — startup · liveness · readiness 셋 모두(③)"; continue; fi
+    hs=''
+    for h in exec httpGet tcpSocket grpc; do
+      if ak_get "$d" "${b[@]}" "$p" "$h"; then hs+="${hs:+, }$h"; fi
+    done
+    typ=${want%%|*}
+    if [[ $hs != "$typ" ]]; then fail "15.3 AK-psa" "$AK_S: 컨테이너 '$cn' 프로브 $p 처리기 {$hs} ≠ {$typ}(AK_PROBES · ③)"; continue; fi
+    ok=1
+    case $typ in
+      httpGet)
+        rest=${want#httpGet|}; wpath=${rest%%|*}; wport=${rest#*|}
+        ak_keys "$d" "${b[@]}" "$p" httpGet; ak_kplain; AK_E=(path port)
+        ak_cmp || ok=0
+        if ! ak_get "$d" "${b[@]}" "$p" httpGet path || [[ $AK_V != "\"$wpath\"" ]]; then ok=0; fi
+        if ! ak_get "$d" "${b[@]}" "$p" httpGet port || [[ $AK_V != "\"$wport\"" ]]; then ok=0; fi
+        if [[ $ok != 1 ]]; then fail "15.3 AK-psa" "$AK_S: 컨테이너 '$cn' 프로브 $p httpGet ≠ 기록(키 {path, port} · path $wpath · port 이름 '$wport' — AK_PROBES · ③)"; fi ;;
+      exec)
+        wcmd=${want#exec|}; x=''
+        local -a wl=()
+        IFS=',' read -r -a wl <<< "$wcmd"
+        for e in "${wl[@]}"; do x+="${x:+,}\"$e\""; done
+        ak_keys "$d" "${b[@]}" "$p" exec; ak_kplain; AK_E=(command)
+        ak_cmp || ok=0
+        ak_jlist "$d" "${b[@]}" "$p" exec command
+        if [[ $AK_JL != "[$x]" ]]; then ok=0; fi
+        if [[ $ok != 1 ]]; then fail "15.3 AK-psa" "$AK_S: 컨테이너 '$cn' 프로브 $p exec ≠ 기록(키 {command} · command [$x] — AK_PROBES · ③)"; fi ;;
+      *) fail "15.3 AK-psa" "$AK_S: 컨테이너 '$cn' 프로브 $p — AK_PROBES의 처리기 '$typ'를 모른다(fail-closed · ③)" ;;
+    esac
+  done
+}
+# 15.3 AK-psa — 파드 securityContext · host 이름공간 · 컨테이너 꼴(주 컨테이너 하나 · init 0 · command 0 · args) · lifecycle 0 · 프로브(③). AK_MI(주 컨테이너 번호 —
+#   15.4 ④ · 15.6 · 15.12 · 15.13이 쓴다 · 못 찾으면 -1)를 정한다
+ak_c15_3() {
+  local name d cn nc i n ps nm lbl key mi
+  for name in $AK_DEPLOYS; do
+    d=${AK_DI[$name]}; ak_subj "$d"
+    ak_row "$AK_CONTAINERS" "$name" || true
+    cn=$AK_ROW
+    if ! ak_get "$d" spec template spec securityContext runAsNonRoot || [[ $AK_V != true ]]; then fail "15.3 AK-psa" "$AK_S: 파드 securityContext.runAsNonRoot ${AK_V:-없음} — true(③)"; fi
+    if ! ak_get "$d" spec template spec securityContext seccompProfile type || [[ $AK_V != '"RuntimeDefault"' ]]; then fail "15.3 AK-psa" "$AK_S: 파드 securityContext.seccompProfile.type ${AK_V:-없음} — RuntimeDefault(③)"; fi
+    for key in hostNetwork hostPID hostIPC; do
+      if ak_get "$d" spec template spec "$key" && [[ $AK_V == true ]]; then fail "15.3 AK-psa" "$AK_S: 파드 $key true — PSA restricted 위반(③)"; fi
+    done
+    ak_seqlen "$d" spec template spec containers || true
+    nc=$AK_N
+    if [[ $nc != 1 ]]; then fail "15.3 AK-psa" "$AK_S: 컨테이너 ${nc}개 — 정확히 하나('$cn' — 사이드카 · extraContainers 금지 · ③)"; fi
+    if ak_get "$d" spec template spec initContainers && [[ $AK_K != seq || $AK_V != 0 ]]; then
+      fail "15.3 AK-psa" "$AK_S: initContainers($AK_K $AK_V) — 0이어야 한다(키 없음 또는 빈 목록 · ③)"
+    fi
+    for ps in initContainers containers; do
+      ak_seqlen "$d" spec template spec "$ps" || continue
+      n=$AK_N
+      for ((i = 0; i < n; i++)); do
+        if ak_s "$d" spec template spec "$ps" "$i" name; then nm=$AK_SV; else nm="#$i"; fi
+        if [[ $ps == initContainers ]]; then lbl="init 컨테이너 '$nm'"; else lbl="컨테이너 '$nm'"; fi
+        ak_sc "$d" "$ps" "$i" "$lbl"
+      done
+    done
+    mi=-1
+    for ((i = 0; i < nc; i++)); do
+      if ak_s "$d" spec template spec containers "$i" name && [[ $AK_SV == "$cn" ]]; then mi=$i; break; fi
+    done
+    AK_MI[$name]=$mi
+    if [[ $mi -lt 0 ]]; then fail "15.3 AK-psa" "$AK_S: 컨테이너 '$cn' 없음 — 주 컨테이너 이름(AK_CONTAINERS · ③)"; continue; fi
+    # `command: []`도 있음(FAIL — 키가 있으면 이미지 ENTRYPOINT를 덮는다는 뜻으로 읽는다 · 설계 §5-4 #12 ①)
+    if ak_get "$d" spec template spec containers "$mi" command; then fail "15.3 AK-psa" "$AK_S: 컨테이너 '$cn' command — 있으면 안 된다(빈 목록 포함 · ③)"; fi
+    ak_jlist "$d" spec template spec containers "$mi" args
+    if [[ $AK_JL != "[\"$cn\"]" ]]; then fail "15.3 AK-psa" "$AK_S: 컨테이너 '$cn' args $AK_JL — 정확히 [\"$cn\"](③)"; fi
+    if ak_get "$d" spec template spec containers "$mi" lifecycle; then fail "15.3 AK-psa" "$AK_S: 컨테이너 '$cn' lifecycle — 있으면 안 된다(③)"; fi
+    ak_probes "$d" "$name" "$cn" "$mi"
+  done
+}
+
+# 15.4 AK-secret — ① 차트 Secret 키 ② env 비밀 낱말 = secretKeyRef ③ 참조 대상 · 짝 ④ 필수 둘 ⑤ envFrom ⑥ ConfigMap 키 ⑦ bootstrap 단계 ⑧ ES data(④)
+ak_c15_4() {
+  local d ds name n s k w e ps nps i j ne cn lbl key hasv skr sn sk vfk sec mi cnm f1 rest nm tgt why got wsk wk wp item r2 x
+  local -a keys=() bs=() lst=()
+  local -A esT=() refW=() req=() esTgt=() esN=() esW=() esSeen=()
+  # ① 차트 Secret — 판 V는 Deployment(AK_DEPLOYS 첫째 — server) 라벨 helm.sh/chart = <AK_CHART_NAME>-<V>에서 읽는다. 두 Deployment의 판 라벨이 다르면 15.5가
+  #   잡으므로 어느 쪽 라벨을 고르는지는 판정에 영향이 없다(설계 §5-4 #12 ① — 두 평가기 같은 판정). 「기록값에도 금지 낱말을 둘 수 없다」는 따로 보지 않는다 —
+  #   키 집합 = 기록값 행이면서 렌더 키에 금지 낱말 0이면 기록값에도 0이다(기록값에만 금지 낱말이 있으면 키 집합이 어긋나 FAIL).
+  AK_SECV=''; AK_SECN=0
+  ds=${AK_DI[${AK_DEPLOYS%% *}]}
+  if ak_s "$ds" metadata labels helm.sh/chart && [[ $AK_SV == "$AK_CHART_NAME"-?* ]]; then AK_SECV=${AK_SV#"$AK_CHART_NAME"-}; fi
+  for ((d = 0; d < AK_NDOC; d++)); do
+    [[ ${AK_DKIND[$d]} == Secret && ${AK_DNAME[$d]} == "$AK_CHART_SECRET" ]] || continue
+    ak_subj "$d"; keys=()
+    for s in data stringData; do ak_keys "$d" "$s"; ak_kplain; keys+=("${AK_A[@]}"); done
+    if ak_get "$d" stringData; then fail "15.4 AK-secret" "$AK_S: stringData — 있으면 안 된다(①)"; fi
+    for k in "${keys[@]}"; do
+      for w in $AK_CHART_SECRET_DENY; do
+        if [[ ${k^^} == *"$w"* ]]; then fail "15.4 AK-secret" "$AK_S: 차트 Secret 키 '$k'에 금지 낱말 '$w'(대소문자 무시 · ①)"; fi
+      done
+    done
+    if [[ -z $AK_SECV ]]; then
+      fail "15.4 AK-secret" "$AK_S: 차트 Secret 판 — Deployment ${AK_DEPLOYS%% *} 라벨 helm.sh/chart에서 판을 읽지 못했다($AK_CHART_NAME-<판> 꼴 · ①)"
+    elif ! ak_row "$AK_CHART_SECRET_KEYS" "$AK_SECV"; then
+      fail "15.4 AK-secret" "$AK_S: 차트 Secret 판 '$AK_SECV' — AK_CHART_SECRET_KEYS에 그 판 행이 정확히 하나 있어야 한다(판 올림 PR이 새 판 렌더로 같은 대입 문자열 안에 한 줄 더한다 · ①)"
+    else
+      AK_A=("${keys[@]}"); IFS=',' read -r -a AK_E <<< "$AK_ROW"
+      AK_SECN=${#AK_E[@]}
+      if ! ak_cmp; then fail "15.4 AK-secret" "$AK_S: 차트 Secret 키 집합 ≠ 기록값 AK_CHART_SECRET_KEYS '$AK_SECV' 행(${#AK_E[@]}개 · 이름만) — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](①)"; fi
+    fi
+  done
+  # ③의 재료: 렌더 ExternalSecret의 대상 Secret 이름(spec.target.name — 없으면 metadata.name: ESO 기본) · 짝 표(none이면 AK_BOOTSTRAP_ENV 이름을 뺀다)
+  for ((d = 0; d < AK_NDOC; d++)); do
+    [[ ${AK_DKIND[$d]} == ExternalSecret ]] || continue
+    if ak_s "$d" spec target name; then esT["k:$AK_SV"]=1; else esT["k:${AK_DNAME[$d]}"]=1; fi
+  done
+  AK_NREF=0
+  for e in $AK_ENV_REFS; do
+    nm=${e%%=*}
+    if [[ $AK_BOOTSTRAP_PHASE == none && " $AK_BOOTSTRAP_ENV " == *" $nm "* ]]; then continue; fi
+    refW["k:$nm"]=${e#*=}; AK_NREF=$((AK_NREF + 1))
+  done
+  # ② ③ ④ ⑤ — 두 Deployment의 모든 컨테이너(init 포함). ④는 주 컨테이너만 센다
+  for name in $AK_DEPLOYS; do
+    d=${AK_DI[$name]}; ak_subj "$d"; req=()
+    mi=${AK_MI[$name]:--1}
+    for ps in initContainers containers; do
+      ak_seqlen "$d" spec template spec "$ps" || continue
+      nps=$AK_N
+      for ((i = 0; i < nps; i++)); do
+        if ak_s "$d" spec template spec "$ps" "$i" name; then cn=$AK_SV; else cn="#$i"; fi
+        if [[ $ps == initContainers ]]; then lbl="init 컨테이너 '$cn'"; else lbl="컨테이너 '$cn'"; fi
+        local -a cb=(spec template spec "$ps" "$i")
+        # ⑤ envFrom = 정확히 [secretRef AK_ENVFROM_SECRET](항목 하나 · 그 키 secretRef 하나 · secretRef 키 name 하나)
+        x=0
+        if ak_get "$d" "${cb[@]}" envFrom && [[ $AK_K == seq && $AK_V == 1 ]]; then
+          ak_keys "$d" "${cb[@]}" envFrom 0; ak_kplain
+          if [[ ${#AK_A[@]} == 1 && ${AK_A[0]} == secretRef ]]; then
+            ak_keys "$d" "${cb[@]}" envFrom 0 secretRef; ak_kplain
+            if [[ ${#AK_A[@]} == 1 && ${AK_A[0]} == name ]] && ak_get "$d" "${cb[@]}" envFrom 0 secretRef name && [[ $AK_V == "\"$AK_ENVFROM_SECRET\"" ]]; then x=1; fi
+          fi
+        fi
+        if [[ $x != 1 ]]; then fail "15.4 AK-secret" "$AK_S: $lbl envFrom ≠ 정확히 [secretRef $AK_ENVFROM_SECRET](다른 secretRef · configMapRef · prefix 금지 · ⑤)"; fi
+        ak_seqlen "$d" "${cb[@]}" env || true
+        ne=$AK_N
+        for ((j = 0; j < ne; j++)); do
+          if ak_s "$d" "${cb[@]}" env "$j" name; then key=$AK_SV; else key="#$j"; fi
+          hasv=0; skr=0; sn=''; sk=''
+          if ak_get "$d" "${cb[@]}" env "$j" value; then hasv=1; fi
+          ak_keys "$d" "${cb[@]}" env "$j" valueFrom; ak_kplain; vfk="${AK_A[*]}"
+          if ak_get "$d" "${cb[@]}" env "$j" valueFrom secretKeyRef; then
+            skr=1
+            if ak_s "$d" "${cb[@]}" env "$j" valueFrom secretKeyRef name; then sn=$AK_SV; fi
+            if ak_s "$d" "${cb[@]}" env "$j" valueFrom secretKeyRef key; then sk=$AK_SV; fi
+            if ak_get "$d" "${cb[@]}" env "$j" valueFrom secretKeyRef optional && [[ $AK_V == true ]]; then
+              fail "15.4 AK-secret" "$AK_S: $lbl env '$key' secretKeyRef.optional true — 금지(②)"
+            fi
+          fi
+          # ② 이름에 비밀 낱말(대소문자 무시) = secretKeyRef만 — 리터럴 value · 다른 valueFrom 금지(값은 싣지 않는다)
+          sec=0
+          for w in $AK_ENV_REF_WORDS; do
+            if [[ ${key^^} == *"$w"* ]]; then sec=1; fi
+          done
+          if [[ $sec == 1 ]]; then
+            if [[ $hasv == 1 ]] || [[ $skr == 0 && -z $vfk ]]; then fail "15.4 AK-secret" "$AK_S: $lbl env '$key' 리터럴 — secretKeyRef만(값은 싣지 않는다 · ②)"
+            elif [[ $vfk != secretKeyRef ]]; then fail "15.4 AK-secret" "$AK_S: $lbl env '$key' valueFrom {${vfk// /, }} — secretKeyRef만(②)"
+            fi
+          fi
+          # ③ secretKeyRef → 같은 렌더 ES target · 차트 Secret 아님 · 짝 = AK_ENV_REFS
+          if [[ $skr == 1 ]]; then
+            if [[ -z $sn || $sn == "$AK_CHART_SECRET" || -z ${esT["k:$sn"]:-} ]]; then
+              fail "15.4 AK-secret" "$AK_S: $lbl env '$key' secretKeyRef 이름 '${sn:-?}' — 같은 렌더 ExternalSecret의 target.name이어야 한다(차트 Secret $AK_CHART_SECRET 금지 · ③)"
+            fi
+            if [[ -z ${refW["k:$key"]:-} ]]; then
+              fail "15.4 AK-secret" "$AK_S: $lbl env '$key' 짝 — secretKeyRef를 쓰는 env는 AK_ENV_REFS(단계 $AK_BOOTSTRAP_PHASE) 가운데서만(③)"
+            elif [[ "$sn/$sk" != "${refW["k:$key"]}" ]]; then
+              fail "15.4 AK-secret" "$AK_S: $lbl env '$key' 짝 ${sn:-?}/${sk:-?} ≠ 기록 ${refW["k:$key"]}(AK_ENV_REFS · ③)"
+            fi
+            if [[ $ps == containers && $i == "$mi" && " $AK_ENV_REQUIRED " == *" $key "* ]]; then req["k:$key"]=$(( ${req["k:$key"]:-0} + 1 )); fi
+          fi
+        done
+      done
+    done
+    # ④ 주 컨테이너에 AK_ENV_REQUIRED가 secretKeyRef로 정확히 한 번씩
+    if [[ $mi -ge 0 ]]; then
+      ak_row "$AK_CONTAINERS" "$name" || true
+      cnm=$AK_ROW
+      for k in $AK_ENV_REQUIRED; do
+        n=${req["k:$k"]:-0}
+        if [[ $n == 0 ]]; then fail "15.4 AK-secret" "$AK_S: 컨테이너 '$cnm' env '$k' secretKeyRef 없음 — 정확히 한 번(④)"
+        elif [[ $n -gt 1 ]]; then fail "15.4 AK-secret" "$AK_S: 컨테이너 '$cnm' env '$k' secretKeyRef ${n}번 — 정확히 한 번(④)"
+        fi
+      done
+    fi
+  done
+  # ⑥ 렌더 ConfigMap의 data · binaryData 키 이름에 금지 낱말 0(대소문자 무시)
+  for ((d = 0; d < AK_NDOC; d++)); do
+    [[ ${AK_DKIND[$d]} == ConfigMap ]] || continue
+    ak_subj "$d"
+    for s in data binaryData; do
+      ak_keys "$d" "$s"; ak_kplain; lst=("${AK_A[@]}")
+      for k in "${lst[@]}"; do
+        for w in $AK_CHART_SECRET_DENY; do
+          if [[ ${k^^} == *"$w"* ]]; then fail "15.4 AK-secret" "$AK_S: $s 키 '$k'에 금지 낱말 '$w'(대소문자 무시 · ⑥)"; fi
+        done
+      done
+    done
+  done
+  # ⑦ bootstrap 단계 — Secret AK_BOOTSTRAP_SECRET 참조는 렌더의 모든 파드 템플릿 가운데 AK_BOOTSTRAP_DEPLOY에만(worker-only) · 어디에도 0(none)
+  for ((d = 0; d < AK_NDOC; d++)); do
+    ak_podspec "$d" || continue
+    # shellcheck disable=SC2086  # AK_PSP는 경로 세그먼트 목록이다(의도적 단어 분리)
+    ak_bsrefs "$d" $AK_PSP
+    [[ -n $AK_BR ]] || continue
+    ak_subj "$d"
+    if [[ $AK_BOOTSTRAP_PHASE == none ]]; then
+      fail "15.4 AK-secret" "$AK_S: bootstrap 단계 none: Secret $AK_BOOTSTRAP_SECRET 참조 [$AK_BR] — 0이어야 한다(⑦)"
+    elif [[ ${AK_DKIND[$d]} != Deployment || $d != "${AK_DI[$AK_BOOTSTRAP_DEPLOY]}" ]]; then
+      fail "15.4 AK-secret" "$AK_S: bootstrap 단계 worker-only: Secret $AK_BOOTSTRAP_SECRET 참조 [$AK_BR] — $AK_BOOTSTRAP_DEPLOY에만(⑦)"
+    fi
+  done
+  #   주 컨테이너의 AUTHENTIK_BOOTSTRAP_* env 이름: worker-only = AK_BOOTSTRAP_DEPLOY에 정확히 AK_BOOTSTRAP_ENV 각 한 번(그 밖 — _PASSWORD_HASH 포함 — 0) ·
+  #   다른 Deployment에 0 / none = 모두 0
+  for name in $AK_DEPLOYS; do
+    d=${AK_DI[$name]}; mi=${AK_MI[$name]:--1}
+    [[ $mi -ge 0 ]] || continue
+    ak_subj "$d"
+    ak_row "$AK_CONTAINERS" "$name" || true
+    cnm=$AK_ROW; bs=()
+    ak_seqlen "$d" spec template spec containers "$mi" env || true
+    ne=$AK_N
+    for ((j = 0; j < ne; j++)); do
+      if ak_s "$d" spec template spec containers "$mi" env "$j" name && [[ $AK_SV == AUTHENTIK_BOOTSTRAP_* ]]; then bs+=("$AK_SV"); fi
+    done
+    if [[ $AK_BOOTSTRAP_PHASE == none ]]; then
+      if [[ ${#bs[@]} -gt 0 ]]; then fail "15.4 AK-secret" "$AK_S: bootstrap 단계 none: 컨테이너 '$cnm' AUTHENTIK_BOOTSTRAP_* [${bs[*]}] — 0이어야 한다(⑦)"; fi
+    elif [[ $name == "$AK_BOOTSTRAP_DEPLOY" ]]; then
+      AK_A=("${bs[@]}"); read -r -a AK_E <<< "$AK_BOOTSTRAP_ENV"
+      if ! ak_cmp; then fail "15.4 AK-secret" "$AK_S: bootstrap 단계 worker-only: 컨테이너 '$cnm' AUTHENTIK_BOOTSTRAP_* ≠ {${AK_BOOTSTRAP_ENV// /, }} 각 한 번 — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](⑦)"; fi
+    elif [[ ${#bs[@]} -gt 0 ]]; then
+      fail "15.4 AK-secret" "$AK_S: bootstrap 단계 worker-only: 컨테이너 '$cnm' AUTHENTIK_BOOTSTRAP_* [${bs[*]}] — $AK_BOOTSTRAP_DEPLOY에만(⑦)"
+    fi
+  done
+  # ⑧ ExternalSecret 내용 = AK_ES_DATA(단계 표식별): 이름 · spec.target 키 = {creationPolicy, name} · target.name · creationPolicy Owner · dataFrom 0
+  #   (`dataFrom: []` = 0 — 통과 · 설계 §5-4 #12 ①) · data[] 순서 · 개수 · 항목 키 = {remoteRef, secretKey} · remoteRef 키 = {key, property} · 값
+  for e in $AK_ES_DATA; do
+    f1=${e%%|*}; rest=${e#*|}
+    ak_phase_ok "$f1" || continue
+    nm=$AK_PE
+    esTgt["k:$nm"]=${rest%%|*}
+    esW["k:$nm"]+="${rest#*|}"$'\n'
+    esN["k:$nm"]=$(( ${esN["k:$nm"]:-0} + 1 ))
+  done
+  AK_NES=0
+  for ((d = 0; d < AK_NDOC; d++)); do
+    [[ ${AK_DKIND[$d]} == ExternalSecret ]] || continue
+    ak_subj "$d"; nm=${AK_DNAME[$d]}; AK_NES=$((AK_NES + 1))
+    if [[ -z ${esTgt["k:$nm"]:-} ]]; then fail "15.4 AK-secret" "$AK_S: ES data — 표(AK_ES_DATA · 단계 $AK_BOOTSTRAP_PHASE)에 없는 ExternalSecret(④ ⑧)"; continue; fi
+    esSeen["k:$nm"]=$(( ${esSeen["k:$nm"]:-0} + 1 ))
+    tgt=${esTgt["k:$nm"]}; why=''
+    ak_keys "$d" spec target; ak_kplain; AK_E=(creationPolicy name)
+    if ! ak_cmp; then why+="${why:+ · }spec.target 키(더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS])"; fi
+    if ! ak_get "$d" spec target name || [[ $AK_V != "\"$tgt\"" ]]; then why+="${why:+ · }target.name ${AK_V:-없음} ≠ $tgt"; fi
+    if ! ak_get "$d" spec target creationPolicy || [[ $AK_V != '"Owner"' ]]; then why+="${why:+ · }target.creationPolicy ${AK_V:-없음} ≠ Owner"; fi
+    if ak_get "$d" spec dataFrom && [[ $AK_K != seq || $AK_V != 0 ]]; then why+="${why:+ · }dataFrom($AK_K $AK_V) — 0이어야 한다"; fi
+    n=-1
+    if ak_get "$d" spec data && [[ $AK_K == seq ]]; then n=$AK_V; fi
+    if [[ $n != "${esN["k:$nm"]}" ]]; then why+="${why:+ · }data[] ${n/#-1/없음}개 ≠ 표 ${esN["k:$nm"]}개"; fi
+    j=0
+    while IFS= read -r item; do
+      [[ -n $item ]] || continue
+      if [[ $j -lt $n ]]; then
+        wsk=${item%%|*}; r2=${item#*|}; wk=${r2%%|*}; wp=${r2#*|}
+        ak_keys "$d" spec data "$j"; ak_kplain; AK_E=(remoteRef secretKey)
+        if ! ak_cmp; then why+="${why:+ · }data[$j] 항목 키(더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS])"; fi
+        ak_keys "$d" spec data "$j" remoteRef; ak_kplain; AK_E=(key property)
+        if ! ak_cmp; then why+="${why:+ · }data[$j].remoteRef 키(더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS])"; fi
+        got=''
+        if ak_get "$d" spec data "$j" secretKey; then got+=$AK_V; else got+='없음'; fi
+        if ak_get "$d" spec data "$j" remoteRef key; then got+=" · $AK_V"; else got+=' · 없음'; fi
+        if ak_get "$d" spec data "$j" remoteRef property; then got+=" · $AK_V"; else got+=' · 없음'; fi
+        if [[ $got != "\"$wsk\" · \"$wk\" · \"$wp\"" ]]; then why+="${why:+ · }data[$j] ($got) ≠ 표 ($wsk · $wk · $wp)"; fi
+      fi
+      j=$((j + 1))
+    done <<< "${esW["k:$nm"]}"
+    if [[ -n $why ]]; then fail "15.4 AK-secret" "$AK_S: ES data — $why(AK_ES_DATA · ⑧)"; fi
+  done
+  for e in $AK_ES_DATA; do
+    ak_phase_ok "${e%%|*}" || continue
+    nm=$AK_PE
+    [[ -z ${esSeen["k:$nm"]+x} || ${esSeen["k:$nm"]} -gt 1 ]] || continue
+    if [[ -z ${esSeen["k:$nm"]:-} ]]; then
+      fail "15.4 AK-secret" "$AK_L ExternalSecret/$AK_RELEASE_NS/$nm: ES data — 렌더에 없음(AK_ES_DATA · 단계 $AK_BOOTSTRAP_PHASE · ⑧)"
+    else
+      fail "15.4 AK-secret" "$AK_L ExternalSecret/$AK_RELEASE_NS/$nm: ES data — 같은 이름 ${esSeen["k:$nm"]}개(⑧)"
+    fi
+    esSeen["k:$nm"]=1
+  done
+}
+
+# 15.5 AK-image — 모든 컨테이너(init 포함) image = AK_IMAGE_REPO:<판>@sha256:<64 hex> · 판 = Deployment 라벨 helm.sh/chart = kustomization version ·
+#   digest = AK_IMAGE_PINS(⑤). 두 Deployment의 판 라벨이 다르면 여기서 FAIL(15.4 ①이 판 하나를 고르는 근거)
+ak_c15_5() {
+  local name d v v0='' pin ps n i cn lbl img hex
+  for name in $AK_DEPLOYS; do
+    d=${AK_DI[$name]}; ak_subj "$d"
+    if ak_s "$d" metadata labels helm.sh/chart && [[ $AK_SV == "$AK_CHART_NAME"-?* ]]; then v=${AK_SV#"$AK_CHART_NAME"-}
+    else fail "15.5 AK-image" "$AK_S: 라벨 helm.sh/chart ${AK_V:-없음} — $AK_CHART_NAME-<판> 꼴이어야 한다(⑤)"; continue; fi
+    if [[ -n $AK_CHART_VER && $v != "$AK_CHART_VER" ]]; then fail "15.5 AK-image" "$AK_S: 라벨 helm.sh/chart 판 '$v' ≠ kustomization helmCharts '$AK_CHART_NAME' version '$AK_CHART_VER'(⑤)"; fi
+    if [[ -z $v0 ]]; then v0=$v
+    elif [[ $v != "$v0" ]]; then fail "15.5 AK-image" "$AK_S: 라벨 helm.sh/chart 판 '$v' ≠ ${AK_DEPLOYS%% *}의 '$v0' — 두 Deployment의 판이 같아야 한다(⑤)"; fi
+    pin=''
+    if ak_row "$AK_IMAGE_PINS" "$v"; then pin=$AK_ROW
+    else fail "15.5 AK-image" "$AK_S: 판 '$v' — AK_IMAGE_PINS에 그 판 행이 정확히 하나 있어야 한다(판 올림 PR이 같은 대입 문자열 안에 한 줄 더한다 · ⑤)"; fi
+    for ps in initContainers containers; do
+      ak_seqlen "$d" spec template spec "$ps" || continue
+      n=$AK_N
+      for ((i = 0; i < n; i++)); do
+        if ak_s "$d" spec template spec "$ps" "$i" name; then cn=$AK_SV; else cn="#$i"; fi
+        if [[ $ps == initContainers ]]; then lbl="init 컨테이너 '$cn'"; else lbl="컨테이너 '$cn'"; fi
+        img=''
+        if ak_s "$d" spec template spec "$ps" "$i" image; then img=$AK_SV; fi
+        hex=${img#"$AK_IMAGE_REPO:$v@"}
+        if [[ -z $img || $img != "$AK_IMAGE_REPO:$v@"* || ! $hex =~ ^sha256:[0-9a-f]{64}$ ]]; then
+          fail "15.5 AK-image" "$AK_S: $lbl image ${AK_V:-없음} — $AK_IMAGE_REPO:$v@sha256:<64자리 소문자 hex>(⑤)"
+        elif [[ -n $pin && $hex != "$pin" ]]; then
+          fail "15.5 AK-image" "$AK_S: $lbl image digest ≠ 기록값(AK_IMAGE_PINS '$v' 행 · ⑤)"
+        fi
+      done
+    done
+  done
+}
+
+# 15.6 AK-env — 주 컨테이너 env: AK_ENV_EXACT 정확히 한 번(리터럴) · AK_ENV_FORBIDDEN 0(env · 차트 Secret) · /etc/pg ← Secret pg-main-ca readOnly · 이름 집합(⑥)
+ak_c15_6() {
+  local name d s k f e mi cn n j c nm want ro mv ok
+  local -a names=() be=() lst=()
+  local -A cnt=() idx=()
+  for ((d = 0; d < AK_NDOC; d++)); do
+    [[ ${AK_DKIND[$d]} == Secret && ${AK_DNAME[$d]} == "$AK_CHART_SECRET" ]] || continue
+    ak_subj "$d"
+    for s in data stringData; do
+      ak_keys "$d" "$s"; ak_kplain; lst=("${AK_A[@]}")
+      for k in "${lst[@]}"; do
+        for f in $AK_ENV_FORBIDDEN; do
+          if [[ $k == "$f" ]]; then fail "15.6 AK-env" "$AK_S: 차트 Secret 키 '$k' — 있으면 안 된다(env · 차트 Secret 둘 다 0 · ⑥)"; fi
+        done
+      done
+    done
+  done
+  read -r -a lst <<< "$AK_ENV_NAMES"; AK_NEN1=${#lst[@]}; AK_NEN2=$AK_NEN1
+  for name in $AK_DEPLOYS; do
+    d=${AK_DI[$name]}; mi=${AK_MI[$name]:--1}
+    [[ $mi -ge 0 ]] || continue
+    ak_subj "$d"
+    ak_row "$AK_CONTAINERS" "$name" || true
+    cn=$AK_ROW
+    names=(); cnt=(); idx=()
+    ak_seqlen "$d" spec template spec containers "$mi" env || true
+    n=$AK_N
+    for ((j = 0; j < n; j++)); do
+      if ak_s "$d" spec template spec containers "$mi" env "$j" name; then k=$AK_SV; else k="?#$j"; fi
+      names+=("$k"); cnt["k:$k"]=$(( ${cnt["k:$k"]:-0} + 1 )); idx["k:$k"]=$j
+    done
+    for e in $AK_ENV_EXACT; do
+      nm=${e%%=*}; want=${e#*=}; c=${cnt["k:$nm"]:-0}
+      if [[ $c == 0 ]]; then fail "15.6 AK-env" "$AK_S: 컨테이너 '$cn' env '$nm' 없음 — '$want' 정확히 한 번(⑥)"
+      elif [[ $c -gt 1 ]]; then fail "15.6 AK-env" "$AK_S: 컨테이너 '$cn' env '$nm' ${c}번 — 중복(뒤의 것이 이긴다 · 정확히 한 번 · ⑥)"
+      else
+        j=${idx["k:$nm"]}
+        if ! ak_get "$d" spec template spec containers "$mi" env "$j" value || [[ $AK_V != "\"$want\"" ]] || ak_get "$d" spec template spec containers "$mi" env "$j" valueFrom; then
+          fail "15.6 AK-env" "$AK_S: 컨테이너 '$cn' env '$nm' ≠ '$want'(리터럴 value · 값은 싣지 않는다 · ⑥)"
+        fi
+      fi
+    done
+    for f in $AK_ENV_FORBIDDEN; do
+      if [[ -n ${cnt["k:$f"]:-} ]]; then fail "15.6 AK-env" "$AK_S: 컨테이너 '$cn' env '$f' — 있으면 안 된다(env · 차트 Secret 둘 다 0 · ⑥)"; fi
+    done
+    # /etc/pg = Secret AK_CA_SECRET 볼륨의 readOnly 마운트 정확히 하나(그 아래 경로를 덮는 다른 마운트는 15.13이 막는다)
+    ak_seqlen "$d" spec template spec containers "$mi" volumeMounts || true
+    n=$AK_N; c=0; mv=''; ro=''
+    for ((j = 0; j < n; j++)); do
+      if ak_get "$d" spec template spec containers "$mi" volumeMounts "$j" mountPath && [[ $AK_V == "\"$AK_CA_PATH\"" ]]; then
+        c=$((c + 1))
+        if ak_s "$d" spec template spec containers "$mi" volumeMounts "$j" name; then mv=$AK_SV; fi
+        if ak_get "$d" spec template spec containers "$mi" volumeMounts "$j" readOnly; then ro=$AK_V; else ro='없음'; fi
+      fi
+    done
+    ok=0
+    if [[ $c == 1 && $ro == true && -n $mv ]]; then
+      ak_seqlen "$d" spec template spec volumes || true
+      n=$AK_N
+      for ((j = 0; j < n; j++)); do
+        if ak_s "$d" spec template spec volumes "$j" name && [[ $AK_SV == "$mv" ]] && ak_get "$d" spec template spec volumes "$j" secret secretName && [[ $AK_V == "\"$AK_CA_SECRET\"" ]]; then ok=1; fi
+      done
+    fi
+    if [[ $ok != 1 ]]; then fail "15.6 AK-env" "$AK_S: 컨테이너 '$cn' 마운트 '$AK_CA_PATH' — Secret $AK_CA_SECRET 볼륨의 readOnly true 마운트 정확히 하나(${c}개 · readOnly ${ro:-없음} · ⑥)"; fi
+    # 이름 집합 = AK_ENV_NAMES(+ AK_BOOTSTRAP_DEPLOY는 worker-only일 때 AK_BOOTSTRAP_ENV) · 이름마다 한 번
+    AK_A=("${names[@]}"); read -r -a AK_E <<< "$AK_ENV_NAMES"
+    if [[ $name == "$AK_BOOTSTRAP_DEPLOY" && $AK_BOOTSTRAP_PHASE == worker-only ]]; then read -r -a be <<< "$AK_BOOTSTRAP_ENV"; AK_E+=("${be[@]}"); AK_NEN2=${#AK_E[@]}; fi
+    if ! ak_cmp; then fail "15.6 AK-env" "$AK_S: 컨테이너 '$cn' env 이름 집합 ≠ 기록(AK_ENV_NAMES ${#AK_E[@]}개 · 이름마다 한 번) — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](⑥)"; fi
+  done
+}
+
+# 15.7 AK-node — 두 Deployment nodeSelector = 정확히 AK_NODE_SELECTOR(⑦)
+ak_c15_7() {
+  local name d e ok
+  for name in $AK_DEPLOYS; do
+    d=${AK_DI[$name]}; ak_subj "$d"; ok=1
+    ak_keys "$d" spec template spec nodeSelector; ak_kplain
+    AK_E=(); for e in $AK_NODE_SELECTOR; do AK_E+=("${e%%=*}"); done
+    ak_cmp || ok=0
+    for e in $AK_NODE_SELECTOR; do
+      if ! ak_get "$d" spec template spec nodeSelector "${e%%=*}" || [[ $AK_V != "\"${e#*=}\"" ]]; then ok=0; fi
+    done
+    if [[ $ok != 1 ]]; then fail "15.7 AK-node" "$AK_S: nodeSelector ≠ 정확히 {$AK_NODE_SELECTOR}(⑦)"; fi
+  done
+}
+
+# 15.8 AK-reload — 두 Deployment metadata.annotations = AK_DEPLOY_ANNOT의 값(문자열 · ⑧)
+ak_c15_8() {
+  local name d e k v
+  for name in $AK_DEPLOYS; do
+    d=${AK_DI[$name]}; ak_subj "$d"
+    for e in $AK_DEPLOY_ANNOT; do
+      k=${e%%=*}; v=${e#*=}
+      if ! ak_get "$d" metadata annotations "$k" || [[ $AK_V != "\"$v\"" ]]; then fail "15.8 AK-reload" "$AK_S: 어노테이션 '$k' ${AK_V:-없음} — \"$v\"(⑧)"; fi
+    done
+  done
+}
+
+# 15.9 AK-bp — 두 Deployment의 configMap 볼륨이 가리키는 ConfigMap이 같은 렌더 · 같은 ns에 있다(⑨ — worker의 blueprint CM · server의 configMap 볼륨은 15.13이 막는다)
+ak_c15_9() {
+  local name d n j x cm vn found
+  AK_NCM=0
+  for name in $AK_DEPLOYS; do
+    d=${AK_DI[$name]}; ak_subj "$d"
+    ak_seqlen "$d" spec template spec volumes || true
+    n=$AK_N
+    for ((j = 0; j < n; j++)); do
+      ak_get "$d" spec template spec volumes "$j" configMap || continue
+      if ak_s "$d" spec template spec volumes "$j" configMap name; then cm=$AK_SV; else cm='?'; fi
+      if ak_s "$d" spec template spec volumes "$j" name; then vn=$AK_SV; else vn="#$j"; fi
+      found=0
+      for ((x = 0; x < AK_NDOC; x++)); do
+        if [[ ${AK_DKIND[$x]} == ConfigMap && ${AK_DNAME[$x]} == "$cm" && ${AK_DHASNS[$x]} == "${AK_DHASNS[$d]}" && ${AK_DNS[$x]} == "${AK_DNS[$d]}" ]]; then found=1; fi
+      done
+      if [[ $found == 1 ]]; then AK_NCM=$((AK_NCM + 1)); else fail "15.9 AK-bp" "$AK_S: ConfigMap '$cm' — 같은 렌더 · 같은 ns에 없음(configMap 볼륨 '$vn' — 없으면 FailedMount · ⑨)"; fi
+    done
+  done
+}
+
+# 15.10 AK-objects — 렌더 객체 (group, kind, ns, 이름) = AK_OBJECTS(단계 표식별) · 모든 객체 ns = AK_RELEASE_NS · 한 번씩 · 그 밖 0 · Ingress 꼴(⑩)
+ak_ingress() { # <문서> — Ingress AK_INGRESS_NAME의 꼴(G2)
+  local d=$1 e k v n ok
+  ak_subj "$d"
+  ak_keys "$d" spec; ak_kplain; AK_E=(ingressClassName rules)
+  if ! ak_cmp; then fail "15.10 AK-objects" "$AK_S: spec 키 집합 ≠ {ingressClassName, rules} — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](defaultBackend · tls 금지 · ⑩)"; fi
+  if ! ak_get "$d" spec ingressClassName || [[ $AK_V != "\"$AK_INGRESS_CLASS\"" ]]; then fail "15.10 AK-objects" "$AK_S: ingressClassName ${AK_V:-없음} — $AK_INGRESS_CLASS(⑩)"; fi
+  ak_keys "$d" metadata annotations; ak_kplain
+  AK_E=(); for e in $AK_INGRESS_ANNOT_KEYS; do AK_E+=("${e%%=*}"); done
+  if ! ak_cmp; then fail "15.10 AK-objects" "$AK_S: 어노테이션 키 집합 ≠ 정확히 둘 — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](router.middlewares · router.tls.options 등 금지 · ⑩)"; fi
+  for e in $AK_INGRESS_ANNOT_KEYS; do
+    k=${e%%=*}; v=${e#*=}
+    if ! ak_get "$d" metadata annotations "$k" || [[ $AK_V != "\"$v\"" ]]; then fail "15.10 AK-objects" "$AK_S: 어노테이션 ${k##*/} ≠ '$v'(${AK_V:-없음} · ⑩)"; fi
+  done
+  ak_seqlen "$d" spec rules || true
+  n=$AK_N
+  if [[ $n != 1 ]]; then fail "15.10 AK-objects" "$AK_S: host 규칙 ${n}개 — $AK_INGRESS_HOST 하나(⑩)"; return 0; fi
+  if ! ak_get "$d" spec rules 0 host || [[ $AK_V != "\"$AK_INGRESS_HOST\"" ]]; then fail "15.10 AK-objects" "$AK_S: host ${AK_V:-없음} — $AK_INGRESS_HOST(⑩)"; fi
+  ak_seqlen "$d" spec rules 0 http paths || true
+  n=$AK_N
+  if [[ $n != 1 ]]; then fail "15.10 AK-objects" "$AK_S: 경로 ${n}개 — $AK_INGRESS_PATH $AK_INGRESS_PATH_TYPE 하나(⑩)"; return 0; fi
+  ok=1
+  if ! ak_get "$d" spec rules 0 http paths 0 path || [[ $AK_V != "\"$AK_INGRESS_PATH\"" ]]; then ok=0; fi
+  if ! ak_get "$d" spec rules 0 http paths 0 pathType || [[ $AK_V != "\"$AK_INGRESS_PATH_TYPE\"" ]]; then ok=0; fi
+  if [[ $ok != 1 ]]; then fail "15.10 AK-objects" "$AK_S: 경로 ≠ $AK_INGRESS_PATH $AK_INGRESS_PATH_TYPE(⑩)"; fi
+  ok=1
+  ak_keys "$d" spec rules 0 http paths 0 backend; ak_kplain; AK_E=(service); ak_cmp || ok=0
+  ak_keys "$d" spec rules 0 http paths 0 backend service; ak_kplain; AK_E=(name port); ak_cmp || ok=0
+  if ! ak_get "$d" spec rules 0 http paths 0 backend service name || [[ $AK_V != "\"${AK_INGRESS_BACKEND%%:*}\"" ]]; then ok=0; fi
+  ak_keys "$d" spec rules 0 http paths 0 backend service port; ak_kplain; AK_E=(name); ak_cmp || ok=0
+  if ! ak_get "$d" spec rules 0 http paths 0 backend service port name || [[ $AK_V != "\"${AK_INGRESS_BACKEND#*:}\"" ]]; then ok=0; fi
+  if [[ $ok != 1 ]]; then fail "15.10 AK-objects" "$AK_S: 백엔드 ≠ Service ${AK_INGRESS_BACKEND%%:*} 포트 이름 '${AK_INGRESS_BACKEND#*:}'(포트 번호 · resource 금지 · ⑩)"; fi
+}
+ak_c15_10() {
+  local d e key nm gk kind ing=-1
+  local -A want=() seen=()
+  for e in $AK_OBJECTS; do
+    ak_phase_ok "$e" || continue
+    want["k:$AK_PE"]=1
+  done
+  AK_NOBJ=0; AK_NING=0
+  for ((d = 0; d < AK_NDOC; d++)); do
+    ak_subj "$d"; AK_NOBJ=$((AK_NOBJ + 1))
+    if [[ ${AK_DKIND[$d]} == Ingress ]]; then AK_NING=$((AK_NING + 1)); fi
+    if [[ ${AK_DHASNS[$d]} != 1 || ${AK_DNS[$d]} != "$AK_RELEASE_NS" ]]; then
+      fail "15.10 AK-objects" "$AK_S: metadata.namespace ${AK_DNS[$d]:-없음} — $AK_RELEASE_NS여야 한다(키가 없거나 다르면 FAIL · ⑩)"
+      continue
+    fi
+    ap_gk "${AK_DAPI[$d]}" "${AK_DKIND[$d]}"
+    key="$AP_GK/${AK_DNAME[$d]}"
+    if [[ -z ${want["k:$key"]:-} ]]; then
+      if [[ ${AK_DKIND[$d]} == Ingress && ${AK_DNAME[$d]} == "$AK_INGRESS_NAME" ]]; then
+        fail "15.10 AK-objects" "$AK_S: Ingress 단계 $AK_INGRESS_PHASE — Ingress 0이어야 한다(AK_INGRESS_PHASE · ⑩)"
+      else
+        fail "15.10 AK-objects" "$AK_S: 객체 집합(AK_OBJECTS · $AK_INGRESS_PHASE · $AK_BOOTSTRAP_PHASE) 밖 — 차트 부가물 · additionalObjects · 패치로 생긴 것 0(⑩)"
+      fi
+    fi
+    seen["k:$key"]=$(( ${seen["k:$key"]:-0} + 1 ))
+    if [[ ${seen["k:$key"]} == 2 ]]; then fail "15.10 AK-objects" "$AK_S: 같은 객체 둘 이상 — 한 번만(⑩)"; fi
+    if [[ ${AK_DKIND[$d]} == Ingress && ${AK_DNAME[$d]} == "$AK_INGRESS_NAME" && $ing -lt 0 ]]; then ing=$d; fi
+  done
+  for e in $AK_OBJECTS; do
+    ak_phase_ok "$e" || continue
+    key=$AK_PE
+    [[ -z ${seen["k:$key"]:-} ]] || continue
+    nm=${key##*/}; gk=${key%/*}; kind=${gk##*/}
+    if [[ $kind == Ingress && $nm == "$AK_INGRESS_NAME" ]]; then
+      fail "15.10 AK-objects" "$AK_L Ingress/$AK_RELEASE_NS/$nm: Ingress 단계 $AK_INGRESS_PHASE — Ingress $nm 정확히 하나(없음 · ⑩)"
+    else
+      fail "15.10 AK-objects" "$AK_L $kind/$AK_RELEASE_NS/$nm: 없음 — AK_OBJECTS($AK_INGRESS_PHASE · $AK_BOOTSTRAP_PHASE)의 객체(⑩)"
+    fi
+  done
+  if [[ $ing -ge 0 ]]; then ak_ingress "$ing"; fi
+}
+
+# 15.12 AK-res — replicas · 주 컨테이너 requests · limits(문자열 정확 일치 · 단위 환산 0 · CPU limit 0 · ⑫)
+ak_c15_12() {
+  local name d mi cn e k lw ok
+  local -a ka=()
+  for name in $AK_DEPLOYS; do
+    d=${AK_DI[$name]}; ak_subj "$d"
+    if ! ak_get "$d" spec replicas || [[ $AK_V != "$AK_REPLICAS" ]]; then fail "15.12 AK-res" "$AK_S: replicas ${AK_V:-없음} ≠ $AK_REPLICAS(⑫)"; fi
+    mi=${AK_MI[$name]:--1}
+    [[ $mi -ge 0 ]] || continue
+    ak_row "$AK_CONTAINERS" "$name" || true
+    cn=$AK_ROW
+    ok=1
+    ak_keys "$d" spec template spec containers "$mi" resources requests; ak_kplain
+    AK_E=(); for e in $AK_REQUESTS; do AK_E+=("${e%%=*}"); done
+    ak_cmp || ok=0
+    for e in $AK_REQUESTS; do
+      if ! ak_get "$d" spec template spec containers "$mi" resources requests "${e%%=*}" || [[ $AK_V != "\"${e#*=}\"" ]]; then ok=0; fi
+    done
+    if [[ $ok != 1 ]]; then fail "15.12 AK-res" "$AK_S: 컨테이너 '$cn' resources.requests ≠ {$AK_REQUESTS}(문자열 정확 일치 · ⑫)"; fi
+    if ak_get "$d" spec template spec containers "$mi" resources limits cpu; then fail "15.12 AK-res" "$AK_S: 컨테이너 '$cn' CPU limit — 있으면 안 된다(⑫)"; fi
+    ak_row "$AK_LIMITS" "$name" || true
+    lw=$AK_ROW; ok=1
+    ak_keys "$d" spec template spec containers "$mi" resources limits; ak_kplain
+    ka=(); for k in "${AK_A[@]}"; do if [[ $k != cpu ]]; then ka+=("$k"); fi; done
+    AK_A=("${ka[@]}"); AK_E=(memory)
+    ak_cmp || ok=0
+    if ! ak_get "$d" spec template spec containers "$mi" resources limits memory || [[ $AK_V != "\"$lw\"" ]]; then ok=0; fi
+    if [[ $ok != 1 ]]; then fail "15.12 AK-res" "$AK_S: 컨테이너 '$cn' resources.limits ≠ {memory=$lw}(CPU limit 0 · ⑫)"; fi
+  done
+}
+
+# 15.13 AK-vol — Deployment마다 파드 volumes (이름, 출처 종류, 출처 이름) · 주 컨테이너 volumeMounts (이름, mountPath, readOnly) = AK_MOUNTS · subPath 0(⑬)
+ak_c15_13() {
+  local name d mi cn e r n j k vn kinds sname p ro
+  local -a vols=() mnts=() av=() am=() src=() ks=()
+  for name in $AK_DEPLOYS; do
+    d=${AK_DI[$name]}; ak_subj "$d"; mi=${AK_MI[$name]:--1}
+    ak_row "$AK_CONTAINERS" "$name" || true
+    cn=$AK_ROW
+    vols=(); mnts=(); av=(); am=()
+    for e in $AK_MOUNTS; do
+      [[ $e == "$name|"* ]] || continue
+      r=${e#"$name|"}
+      case ${r%%|*} in
+        vol) vols+=("${r#vol|}") ;;
+        mnt) mnts+=("${r#mnt|}") ;;
+      esac
+    done
+    ak_seqlen "$d" spec template spec volumes || true
+    n=$AK_N
+    for ((j = 0; j < n; j++)); do
+      if ak_s "$d" spec template spec volumes "$j" name; then vn=$AK_SV; else vn="?#$j"; fi
+      ak_keys "$d" spec template spec volumes "$j"; ak_kplain; ks=("${AK_A[@]}")
+      src=(); for k in "${ks[@]}"; do if [[ $k != name ]]; then src+=("$k"); fi; done
+      sname='-'
+      if [[ ${#src[@]} == 1 ]]; then
+        kinds=${src[0]}
+        case $kinds in
+          secret) if ak_s "$d" spec template spec volumes "$j" secret secretName; then sname=$AK_SV; fi ;;
+          configMap) if ak_s "$d" spec template spec volumes "$j" configMap name; then sname=$AK_SV; fi ;;
+        esac
+      else
+        kinds="${src[*]}"; kinds=${kinds// /+}; kinds=${kinds:-(출처 없음)}
+      fi
+      av+=("$vn|$kinds|$sname")
+    done
+    AK_A=("${av[@]}"); AK_E=("${vols[@]}")
+    if ! ak_cmp; then fail "15.13 AK-vol" "$AK_S: 볼륨 ≠ AK_MOUNTS(<이름>|<출처 종류>|<출처 이름> · 볼륨마다 출처 하나 · 정확히 한 번) — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](⑬)"; fi
+    [[ $mi -ge 0 ]] || continue
+    ak_seqlen "$d" spec template spec containers "$mi" volumeMounts || true
+    n=$AK_N
+    for ((j = 0; j < n; j++)); do
+      if ak_s "$d" spec template spec containers "$mi" volumeMounts "$j" name; then vn=$AK_SV; else vn="?#$j"; fi
+      if ak_s "$d" spec template spec containers "$mi" volumeMounts "$j" mountPath; then p=$AK_SV; else p='?'; fi
+      ro='-'
+      if ak_get "$d" spec template spec containers "$mi" volumeMounts "$j" readOnly; then if [[ $AK_V == true ]]; then ro=ro; else ro=$AK_V; fi; fi
+      am+=("$vn|$p|$ro")
+      for k in subPath subPathExpr; do
+        if ak_get "$d" spec template spec containers "$mi" volumeMounts "$j" "$k"; then fail "15.13 AK-vol" "$AK_S: 컨테이너 '$cn' 마운트 '$p' $k — 있으면 안 된다(⑬)"; fi
+      done
+    done
+    AK_A=("${am[@]}"); AK_E=("${mnts[@]}")
+    if ! ak_cmp; then fail "15.13 AK-vol" "$AK_S: 컨테이너 '$cn' 마운트 ≠ AK_MOUNTS(<이름>|<mountPath>|<ro · ->) — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](⑬)"; fi
+  done
+}
+
+# 15.11 AK-consumer — 저장소의 모든 렌더(부분 트리 포함)에서 store AK_STORE ExternalSecret의 키 자리(⑪): ⓐ data[].remoteRef.key · dataFrom[].extract.key의
+#   마디에 빈 마디 · . · ..(위치 무관) ⓑ path.Clean 규칙으로 정규화한 키: AK_KV_PATH(· 아래) = AK_DIR 렌더에만 · AK_KV_OWNER = AK_KV_OWNER_DIRS 렌더에만 ·
+#   그 경로(· AK_KV_PATH 아래)를 dataFrom(extract · path가 없거나 그 경로의 접두인 find)으로 잡는 것 0(어느 디렉터리든)
+ak_badseg() { # <키> — 빈 마디(앞뒤 / · //) · . · ..가 있으면 0
+  [[ "/$1/" == *//* || "/$1/" == */./* || "/$1/" == */../* ]]
+}
+ak_clean() { # <키> → AK_CLEAN(path.Clean과 같은 규칙 — 빈 마디 · .는 없애고 ..는 앞 마디를 지운다 · 뿌리 위로 가는 ..는 남긴다 · 결과가 비면 .)
+  local seg
+  local -a segs=() out=()
+  IFS=/ read -r -a segs <<< "$1"
+  for seg in "${segs[@]}"; do
+    case $seg in
+      ''|.) ;;
+      ..) if [[ ${#out[@]} -gt 0 && ${out[-1]} != .. ]]; then unset 'out[-1]'; else out+=(..); fi ;;
+      *) out+=("$seg") ;;
+    esac
+  done
+  local IFS=/
+  AK_CLEAN="${out[*]}"
+  if [[ -z $AK_CLEAN ]]; then AK_CLEAN=.; fi
+}
+ak_findhit() { # <정규화 path> — find path가 뿌리(.)이거나 AK_KV_PATH · AK_KV_OWNER의 접두(마디 단위 · 같은 경로 포함)이거나 AK_KV_PATH 아래면 0
+  local t
+  if [[ $1 == . ]]; then return 0; fi
+  for t in "$AK_KV_PATH" "$AK_KV_OWNER"; do
+    if [[ $t == "$1" || $t == "$1"/* ]]; then return 0; fi
+  done
+  [[ $1 == "$AK_KV_PATH"/* ]]
+}
+ak_consumer() { # → AK_CONS_TXT(PASS 줄 조각)
+  local i t ns n kj key norm sp lbl s nes=0 nr=0
+  for ((i = 0; i < SRC_N; i++)); do
+    [[ ${SRC_KIND[$i]} == rendered ]] || continue
+    [[ ${SRC_CONTENT[$i]} == *"$AK_STORE"* ]] || continue      # store 이름이 없는 렌더는 대상이 없다(yq를 부르지 않는다)
+    nr=$((nr + 1)); sp=${SRC_PATH[$i]}; lbl=${SRC_LABEL[$i]}
+    if ! ap_extract "$i" "$YQ_AK_ES" 'E=2 D=3 X=3 F=3'; then fail "15.11 AK-consumer" "$lbl: yq 추출 실패(ExternalSecret — $AP_XWHY) — fail-closed(⑪)"; continue; fi
+    while IFS=$YQ_SEP read -r t ns n kj; do
+      [[ -n $t ]] || continue
+      s="$lbl ExternalSecret/$ns/$n"
+      if [[ $t == E ]]; then nes=$((nes + 1)); continue; fi
+      if [[ $kj == null ]]; then
+        if [[ $t == F ]]; then fail "15.11 AK-consumer" "$s: dataFrom find — path 없음(kv 전체를 잡는다 · ⑪ ⓑ)"; fi
+        continue
+      fi
+      if ! ap_unjson "$kj"; then fail "15.11 AK-consumer" "$s: 키 $kj 판독 불가(이스케이프 · 문자열 아님 — fail-closed · ⑪)"; continue; fi
+      key=$AP_S
+      if [[ $t != F ]] && ak_badseg "$key"; then fail "15.11 AK-consumer" "$s: 키 마디 — '$key'에 빈 마디 · '.' · '..'(위치와 무관 · ⑪ ⓐ)"; fi
+      ak_clean "$key"
+      norm=$AK_CLEAN
+      case $t in
+        D)
+          if [[ $norm == "$AK_KV_PATH" || $norm == "$AK_KV_PATH"/* ]]; then
+            if [[ $sp != "$AK_DIR" ]]; then fail "15.11 AK-consumer" "$s: data 키 '$key'(정규화 '$norm') — $AK_KV_PATH(· 아래 경로)를 읽는 ExternalSecret은 $AK_DIR 렌더에만(⑪ ⓑ)"; fi
+          elif [[ $norm == "$AK_KV_OWNER" ]]; then
+            if [[ " $AK_KV_OWNER_DIRS " != *" $sp "* ]]; then fail "15.11 AK-consumer" "$s: data 키 '$key'(정규화 '$norm') — $AK_KV_OWNER는 {${AK_KV_OWNER_DIRS// /, }} 렌더에만(⑪ ⓑ)"; fi
+          fi ;;
+        X)
+          if [[ $norm == "$AK_KV_PATH" || $norm == "$AK_KV_PATH"/* || $norm == "$AK_KV_OWNER" ]]; then
+            fail "15.11 AK-consumer" "$s: dataFrom extract '$key'(정규화 '$norm') — $AK_KV_PATH(· 아래) · $AK_KV_OWNER를 dataFrom으로 잡는 ExternalSecret 0(어느 디렉터리든 · ⑪ ⓑ)"
+          fi ;;
+        F)
+          if ak_findhit "$norm"; then fail "15.11 AK-consumer" "$s: dataFrom find path '$key'(정규화 '$norm') — $AK_KV_PATH · $AK_KV_OWNER의 접두 · 그 아래를 잡는 find 0(⑪ ⓑ)"; fi ;;
+      esac
+    done <<< "$AP_X"
+  done
+  AK_CONS_TXT="소비자 자리(store $AK_STORE ExternalSecret ${nes}개 · 렌더 ${nr}개)"
+}
+
+# 15.0 AK-render + 15.1–15.10 · 15.12 · 15.13 → AK_ST(ok · none-dir · none-deploy · fail · skip) · AK_PTXT(ok일 때 PASS 줄 본문)
+ak_main() {
+  local kfile idx=-1 i d n name nd=0 bad=0 e a b c svc='' cns='' req='' lim='' env3='' ann='' bt
+  local -A dc=()
+  AK_ST=fail; AK_L="$AK_DIR (rendered)"; AK_TGZ_TXT=''; AK_CHART_VER=''; AK_DI=(); AK_MI=()
+  # 단계 표식 값(계약 「(T080)」 줄의 사본) — 모르는 값이면 기대 집합을 정할 수 없다(fail-closed)
+  if [[ $AK_INGRESS_PHASE != g1 && $AK_INGRESS_PHASE != g2 ]] || [[ $AK_BOOTSTRAP_PHASE != worker-only && $AK_BOOTSTRAP_PHASE != none ]]; then
+    fail "15.0 AK-render" "tests/validate.sh 단계 표식 AK_INGRESS_PHASE='$AK_INGRESS_PHASE' · AK_BOOTSTRAP_PHASE='$AK_BOOTSTRAP_PHASE' — g1|g2 · worker-only|none만(fail-closed · ⑩ · ④)"
+    return 0
+  fi
+  if ! kfile=$(kust_file_in "$ROOT/$AK_DIR"); then
+    if [[ $ROOT == "$REPO_ROOT" ]]; then fail "15.0 AK-render" "$AK_DIR/kustomization.yaml 없음 — 저장소 루트에 platform/authentik 컴포넌트가 없다(fail-closed · ⓪)"
+    else AK_ST=none-dir; fi
+    return 0
+  fi
+  if grep -Eq '^[[:space:]]*helmCharts:' "$kfile" && ! need_tool "15 AK" helm; then AK_ST=skip; return 0; fi
+  for ((i = 0; i < SRC_N; i++)); do
+    if [[ ${SRC_KIND[$i]} == rendered && ${SRC_PATH[$i]} == "$AK_DIR" ]]; then idx=$i; fi
+  done
+  if [[ $idx -lt 0 ]]; then
+    fail "15.0 AK-render" "$AK_DIR 렌더 결과 없음 — kustomize build가 실패했거나 건너뛰었다(검사 1의 KUST 줄 — 차트 가드 · 12.1 차트 출처 판정 포함). 판정할 대상이 없으므로 fail-closed(⓪)"
+    return 0
+  fi
+  AK_L=${SRC_LABEL[$idx]}
+  if ! ak_load "$idx" || ! ak_objects; then fail "15.0 AK-render" "$AK_L: yq 추출 실패(노드 행 · kind · apiVersion · metadata.name을 판독할 수 없는 문서 — fail-closed · ⓪)"; return 0; fi
+  ak_chart_tgz "$kfile"
+  for ((d = 0; d < AK_NDOC; d++)); do
+    [[ ${AK_DKIND[$d]} == Deployment ]] || continue
+    nd=$((nd + 1)); name=${AK_DNAME[$d]}
+    dc["k:$name"]=$(( ${dc["k:$name"]:-0} + 1 ))
+    if [[ " $AK_DEPLOYS " == *" $name "* ]]; then AK_DI[$name]=$d; fi
+  done
+  if [[ $nd == 0 ]]; then
+    if [[ $ROOT == "$REPO_ROOT" ]]; then fail "15.0 AK-render" "$AK_L: Deployment 0개 — 저장소 루트에서는 ${AK_DEPLOYS// /, }가 있어야 한다(fail-closed · ⓪)"
+    else AK_ST=none-deploy; fi
+    return 0
+  fi
+  for name in $AK_DEPLOYS; do
+    n=${dc["k:$name"]:-0}
+    if [[ $n == 0 ]]; then fail "15.0 AK-render" "$AK_L: Deployment $name 없음 — 판정할 대상이 없다(fail-closed · ⓪)"; bad=1
+    elif [[ $n -gt 1 ]]; then fail "15.0 AK-render" "$AK_L: Deployment $name ${n}개 — 둘 이상(정확히 하나 — 이름으로 센다: 다른 ns의 같은 이름 포함 · ⓪)"; bad=1
+    fi
+  done
+  [[ $bad == 0 ]] || return 0
+  ak_c15_1; ak_c15_2; ak_c15_3; ak_c15_4; ak_c15_5; ak_c15_6; ak_c15_7; ak_c15_8; ak_c15_9; ak_c15_10; ak_c15_12; ak_c15_13
+  # 그룹 PASS 줄 본문(상수에서 만든다 — 값을 두 번 적지 않는다)
+  for e in $AK_SVC_PORTS; do IFS=: read -r a b c <<< "$e"; svc+="${svc:+, }$a $b->$c"; done
+  for e in $AK_CONTAINERS; do cns+="${cns:+/}${e#*=}"; done
+  for e in $AK_REQUESTS; do req+="${req:+/}${e#*=}"; done
+  for e in $AK_LIMITS; do lim+="${lim:+/}${e#*=}"; done
+  for e in $AK_ENV_EXACT; do a=${e%%=*}; env3+="${env3:+ · }${a##*__} ${e#*=}"; done
+  for e in $AK_DEPLOY_ANNOT; do a=${e%%=*}; ann+="${ann:+ · }${a##*/} ${e#*=}"; done
+  if [[ $AK_BOOTSTRAP_PHASE == worker-only ]]; then bt="$AK_BOOTSTRAP_DEPLOY만(worker-only)"; else bt="0(none)"; fi
+  AK_PTXT="Service $AK_SERVICE ClusterIP {$svc} · SA/RBAC 0 · automount false ×2 · securityContext 4항목 ×2 · host 이름공간 · hostPort 0 · 컨테이너 $cns 하나씩(init 0 · command 0 · lifecycle 0 · 프로브 = 기록 꼴) · 차트 Secret 키 $AK_SECN = 기록값 $AK_SECV 행(비밀 키 0) · env 비밀 = secretKeyRef(ES $AK_NES · 짝 $AK_NREF) · ES data = 표($AK_NES · target Owner) · env 이름 $AK_NEN1/$AK_NEN2 · envFrom [$AK_ENVFROM_SECRET] ×2 · bootstrap = $bt · image $AK_IMAGE_REPO:$AK_SECV@sha256 = 기록값 ×2 · $AK_TGZ_TXT · $env3 · nodeSelector $AK_NODE_SELECTOR · $ann · blueprint CM $AK_NCM · 객체 $AK_NOBJ 정확(ns $AK_RELEASE_NS · $AK_INGRESS_PHASE · $AK_BOOTSTRAP_PHASE) · Ingress $AK_NING · replicas $AK_REPLICAS ×2 · requests $req · limits $lim · 볼륨 · 마운트 = 기록 집합"
+  AK_ST=ok
+}
+
+check_15_authentik() {
+  header 15 "Authentik 렌더(T080 · 계약 §validate.yml 4 「(T080) platform/authentik 렌더」) — 15.0 렌더 · 차트 tgz · 15.1 Service · 15.2 SA/RBAC · 15.3 PSA · 컨테이너 꼴 · 프로브 · 15.4 비밀 · ES data · 15.5 image · 15.6 env · 15.7 nodeSelector · 15.8 어노테이션 · 15.9 blueprint CM · 15.10 객체 · Ingress · 15.11 소비자 자리(저장소 렌더 전체) · 15.12 replicas · resources · 15.13 볼륨 · 마운트"
+  need_tool "15 AK" yq || return 0
+  need_tool "15 AK" kustomize || return 0
+  local f0=$N_FAIL
+  AK_PTXT=''; AK_CONS_TXT=''
+  ak_main
+  ak_consumer
+  case $AK_ST in
+    ok) finish_group "15 AK" "$AK_L: $AK_PTXT · $AK_CONS_TXT" "$f0" ;;
+    none-dir) finish_group "15 AK" "$AK_DIR 없음 — 부분 트리(픽스처)라 대상 없음 · $AK_CONS_TXT" "$f0" ;;
+    none-deploy) finish_group "15 AK" "$AK_L: Deployment 0개 — 부분 트리(픽스처)라 대상 없음 · $AK_CONS_TXT" "$f0" ;;
+  esac
+}
+
+# -----------------------------------------------------------------------------
 # 실행
 # -----------------------------------------------------------------------------
 if [[ $ONLY_AUTHOR == 1 ]]; then
@@ -5096,6 +6330,7 @@ check_12_helm
 check_13_rbac
 check_13_appproject  # 13.7(T075) — AppProject의 자리와 dev/prod 꼴(전 렌더 · 부분 트리에서도 그대로)
 check_14_app         # 14.0–14.8(T075) — 앱 렌더 검사(pod 표)
+check_15_authentik   # 15.0–15.13(T080) — platform/authentik 렌더 검사 · 15.11은 저장소 렌더 전체
 
 printf '\n== 요약 ==\n'
 printf 'PASS %d · FAIL %d · WARN %d · SKIP %d\n' "$N_PASS" "$N_FAIL" "$N_WARN" "$N_SKIP"

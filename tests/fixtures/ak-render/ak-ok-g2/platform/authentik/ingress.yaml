@@ -1,0 +1,41 @@
+# platform/authentik/ingress.yaml — Authentik 공개 진입점 `auth.joshuatech.dev` (T080 G2)
+#
+# 정본 계약: hostnames-and-access.md :25–26 · :45(공개 경로 · Access 앱 auth-admin = /if/admin/*만 — T011 · /api/v3 공개 · 보상 통제) ·
+#   network-policy.md(kube-system(traefik) → identity 9000 — platform/policies allow-from-traefik, 이미 라이브) · spec FR-026.
+# 형태(platform/vault/ingress.yaml · bootstrap/argocd/ingress.yaml 선례 그대로 — 검사 15.10이 이 꼴을 정확히 본다 · 단계 표식 AK_INGRESS_PHASE = g2):
+#   - 백엔드 = Service `authentik-server`의 포트 **이름** `http`(9000).
+#   - `router.entrypoints: websecure` **필수** — 생략하면 traefik(8080) · metrics(9100) 엔트리포인트에도 붙어 Access · AOP를 지나지 않는 내부 경로가 생긴다.
+#   - 어노테이션은 아래 둘뿐이다 — `router.tls.options`(kube-system TLSOption default — AOP RequireAndVerifyClientCert) · `router.middlewares`를 적지 않는다 ·
+#     `spec.tls` 없음(TLSStore default 와일드카드).
+#   - 경로 `/` Prefix 하나 — 로그인 SPA · /static · /ws · /source/oauth/callback(T081) · /-/health가 같은 호스트에 필요하다. 그 밖의 경로(예:
+#     /outpost.goauthentik.io/*)도 `/` 전체라서 함께 열린다. 관리 UI /if/admin/*만 엣지(Access 앱 auth-admin)가 막는다. /api/v3/*는 공개다(관리 API 접두 보호 = SP-2 검토).
+# ⚠ 받아들인 위험(사용자 결정 2026-12-03 — README §8 · 설계 §5-1): Q4 bootstrap 토큰이 공개 /api/v3 앞에 있다(개발 마무리까지) · Q6 자격 POST에 엣지
+#   Rate Limiting 없음(측정 뒤 결정까지) · Q7 T081 블루프린트 전까지 hna:45 보상 통제 넷 가운데 서 있는 것은 Rate Limiting(/if/flow/* — SPA 경로만)뿐이다
+#   (WebAuthn · Reputation 바인딩 · 서비스 계정 권한 한정 = T081 · T083) — 그 사이 관리 UI는 Access(/if/admin/*)에, 로그인은 강한 akadmin 비밀번호에 기댄다.
+# 되돌리기: 이 파일 제거 PR을 머지해도 platform-authentik은 prune:false라 객체가 남는다 → 운영자 `kubectl -n identity delete ingress authentik`
+#   (급할 때는 Cloudflare에서 auth. 차단이 먼저다 — README §5).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: authentik
+  namespace: identity
+  labels:
+    app.kubernetes.io/name: authentik
+    app.kubernetes.io/instance: authentik
+    app.kubernetes.io/part-of: platform-authentik
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: auth.joshuatech.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: authentik-server
+                port:
+                  name: http

@@ -1,0 +1,37 @@
+# platform/authentik/configmaps-blueprints.yaml — 빈 자리표시 ConfigMap 3(ns identity · 리소스 wave "0") (T080 · 사용자 결정 Q9 a)
+#
+# 차트 values blueprints.configMaps가 이 세 이름을 worker에 /blueprints/mounted/cm-<이름>으로 마운트한다 — optional이 없어 CM이 없으면 worker가
+#   FailedMount로 뜨지 않는다(templates/worker/deployment.yaml:232–236). 그래서 T080이 빈 CM을 먼저 둔다.
+# Authentik은 `.yaml`로 끝나는 키만 블루프린트로 적용한다 — data가 없으면 적용 0(T080은 흐름 · provider를 만들지 않는다).
+# T081이 같은 이름으로 채운다(tasks T081 `platform/authentik/blueprints/{core,providers,events}.yaml`). configMapGenerator로 바꾸면 disableNameSuffixHash: true가
+#   필수다 — 이름이 helm values 안에 있어 kustomize nameReference가 해시 접미를 따라 고치지 않는다(이름이 바뀌면 FailedMount).
+# 키 이름에 SECRET_KEY · PASSWORD · TOKEN · BOOTSTRAP 낱말을 쓰지 않는다(검사 15.4 — 렌더 ConfigMap 키 deny).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ak-bp-core
+  namespace: identity
+  labels:
+    app.kubernetes.io/part-of: platform-authentik
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ak-bp-providers
+  namespace: identity
+  labels:
+    app.kubernetes.io/part-of: platform-authentik
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ak-bp-events
+  namespace: identity
+  labels:
+    app.kubernetes.io/part-of: platform-authentik
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"

@@ -21,7 +21,8 @@
 #                            사본에 변이 하나: JSON6902 패치 · yq -i · 파일 하나. 커밋되는 픽스처 디렉터리를 72개 더 두지 않는다 — 아래 「T075」 절),
 #                            검사 1 「네트워크 없는 렌더」의 kustomize 심 디렉터리(nonet-bin — build마다 차단 env를 찍고 실패한다)와
 #                            승인 관문 classify의 자기 시험 저장소(classify-* — .github/workflows/validate.yml의 스텝 classify `run:` 글자를 yq로 꺼내
-#                            임시 git 저장소에서 그대로 돌린다).
+#                            임시 git 저장소에서 그대로 돌린다), (T080) 검사 15의 표식 사본(validate.ak-<조합>.sh)과 15.0 받기 함수 하네스(ak-tgz-* —
+#                            validate.sh의 함수를 글자 그대로 떼어 만든 드라이버 · 가짜 curl 심 · 시나리오 디렉터리 — 아래 「검사 15 AK」 절).
 #                            --root는 저장소 안이어야 하므로 여기에 만든다(.gitignore 대상). 시작할 때와 끝날 때(EXIT trap) 통째로 지운다
 # 실제 트리 검사(validate.sh 기본 실행)는 tests/ 를 제외하므로 픽스처가 실제 결과에 섞이지 않는다.
 #
@@ -2140,6 +2141,490 @@ else
   for c in $AP_CASES; do
     ap_case "$c" 1 '+[SKIP] 1 KUST — 도구 없음(kustomize)'
   done
+fi
+
+# --- 검사 15 AK(T080 · 계약 §validate.yml 4 「(T080) platform/authentik 렌더」) — 렌더 사본 픽스처 · 표식 사본(tests/.tmp) --------------------------
+# 사례 표 · 조항 · 사본 열 · 기대 줄의 정본은 모노레포 specs/003-platform-foundation/design/t080-design.md D5-4(113사례)이고 픽스처 꼴은 C-9다.
+#   (변이 — 빌드 2) 설계 D5-5 변이 검사에서 살아남은 FAIL 자리(FAIL 줄 하나를 지운 사본이 113사례를 모두 지났다)마다 설계 표 밖 사례 18을 더했고(줄 끝 주석
+#   「(변이)」 · 사본 두 조합 bad · pinsnover), 같은 접두의 FAIL 줄 둘이 서로를 가리던 기존 사례 셋(ak-bootstrap-server · ak-bootstrap-none-env ·
+#   ak-mount-extra)에 자리마다 단언을 하나씩 더했다(기존 단언은 그대로).
+#   (하위 변이 — 빌드 2 리뷰) FAIL 줄 하나를 나눠 쓰는 하위 판정(정확 키 집합 · 값 대조 — ok=0 · why+=)은 FAIL 줄을 지우는 변이로 보이지 않는다 — 그 조건만 끈
+#   사본이 살아남은 자리 10마다 사례 하나를 더했다(줄 끝 주석 「(하위 변이)」 — 15.3 httpGet 키 · port 이름 · 15.4 ⑤ envFrom 항목 키 · ⑥ binaryData · ⑧ dataFrom ·
+#   remoteRef 키 · 15.10 경로 값 · 15.11 ⓐ '.' 마디 · 15.12 requests · limits 키). 15.0의 URL · 응답 판정과 helmCharts 항목 수는 아래 「15.0 차트 tgz 받기 — 함수
+#   하네스」(ak-tgz-* 18 — 네트워크 0)가 본다. 사례를 두지 않은 자리(방어 갈래 — 환경 실패 · 설정 오류 · 12.1 · 12.2가 렌더 전에 막는 꼴 · 루트 모드 전용 · kustomize가 만들지 않는 렌더 ·
+#   yq 추출 실패 · 다른 판정이 먼저 막는 등가 변이)와 그 까닭은 과제 기록(모노레포 build-notes 「T080」)에 둔다.
+#   (회귀 — 빌드 2) 저장소 루트 실행에서 찾은 15.11 결함(같은 렌더에 다른 store의 ES가 있으면 추출 행이 깨져 fail-closed — 라이브 platform/cnpg-databases의
+#   vault-data ES)의 회귀 사례 하나 = ak-consumer-other-store(줄 끝 주석 「(회귀)」). 렌더 사례 모두 142 + 함수 하네스 18.
+#   - 픽스처 = tests/fixtures/ak-render/<사례>/platform/authentik/: chart-render.yaml(G1 렌더의 Secret · Service · Deployment 둘 — 차트 Secret 해시 어노테이션
+#     checksum/secret 두 곳은 저엔트로피 표식 "0"×64) + externalsecrets.yaml · configmaps-blueprints.yaml(D4-2 · D4-3 바이트 그대로) + 사례별 변이 하나
+#     (kustomization.yaml은 resources만 — helm · 네트워크 0). 변이로 바꾼 파일은 머리 주석 없는 본문이고(변이는 아래 사례 줄의 주석), 더한 객체는 extra.yaml ·
+#     ingress.yaml, 15.11 사례의 소비자 ES는 같은 트리의 다른 디렉터리(platform/<디렉터리>/)다. 트리가 바이트까지 같은 사례는 디렉터리 하나를 함께 쓴다
+#     (ak-copy-same → ak-no-deploy · ak-chart-keys-nover · ak-bootstrap-none-env · ak-ing-g2-absent · (변이) ak-phase-bad → ak-ok-g1 · ak-ing-g1-present → ak-ok-g2 ·
+#     (변이) ak-chart-pin-nover → ak-chart-pin — 다른 것은 사본뿐).
+#     helm 사례 넷(ak-helm-guard · ak-chart-pin · helm-src-authentik-allow · pol-port-authentik)과 (변이) ak-chart-pin-nover는 D4-1의 실제 helmCharts라 렌더에
+#     helm과 네트워크(차트 pull)가 필요하다(풀린 차트는 charts/ — .gitignore). 변이를 넣은 D4-1은 주석을 뺀 본문(yq)이다.
+#   - 표식 사본(C-9 · P-15 · P-42): 모든 사례는 단계 표식 둘을 명시한 validate.sh 사본으로 돈다 — tests/.tmp 바로 아래 validate.ak-<조합>.sh(조합마다 한 번).
+#     사본의 저장소 루트는 스크립트 디렉터리의 부모(= tests/)라 픽스처 트리(tests/fixtures/…)를 그대로 --root로 받고, 루트와 같지 않아 부분 트리 모드다.
+#     조합 = g1(기본 — g1 · worker-only) · g2 · none · pins(AK_CHART_PINS 다른 64 hex) · keys(AK_CHART_SECRET_KEYS 다른 판 행 하나) · same(원본 값 그대로)
+#     · (변이 — 빌드 2) bad(AK_INGRESS_PHASE 'g3') · pinsnover(AK_CHART_PINS 렌더 판 행 없음).
+#     준비 판정: 원본 validate.sh에서 바꾸는 줄(^AK_INGRESS_PHASE= · ^AK_BOOTSTRAP_PHASE= · 바꾸는 기록값 줄)이 정확히 하나씩이고, 사본의 그 줄이 의도한 값과
+#     같다(원본과 같은 값인 조합도 정상 — ak-copy-same이 이 갈래를 고정한다). 어긋나면 그 조합의 사례는 모두 fail_case다. 그래서 실제 validate.sh의 표식
+#     (PR-B g2 · PR-D none)은 사례 기대에 닿지 않는다.
+#   - 판정 근거: 부분 트리라 exit 1은 무관한 검사(5.x 등)로도 나므로 근거가 아니다 — `+[FAIL] 15.n …` 단언과 음성 단언 `-[PASS] 15 AK`(그룹 PASS 줄 없음)다.
+#     FAIL 줄 꼴(설계 D5-2): `[FAIL] 15.n AK-<이름> — platform/authentik (rendered) <kind>/<ns>/<name>: <무엇이 다른가>`(클러스터 범위는 <kind>/<name> ·
+#     15.11은 `<디렉터리> (rendered) ExternalSecret/<ns>/<name>` — 설계 문면은 `<디렉터리> ExternalSecret/…`이고 ` (rendered)`는 저장소 관례다: 렌더
+#     출처 이름 `<디렉터리> (rendered)`(vsh add_src)를 주어로 쓰는 3.8 · 9.x · 10 REL · 13.x 줄과 같은 꼴) — 단언은 「: 」 뒤 첫 낱말(필드 · 주제)까지
+#     고정한다. 값은 계약 값만 싣는다(env 값 · Secret 데이터 · ConfigMap 값 0).
+#   - 렌더를 보는 검사라 kustomize가 없으면 「도구 없음」이 정답이다(helm 사례는 helm도). 15.0의 tgz 대조(ak-chart-pin · helm-src-authentik-allow)는 차트
+#     저장소에서 받는다(네트워크).
+AK_L='platform/authentik (rendered)'
+AK_SEC="$AK_L Secret/identity/authentik"
+AK_SVC="$AK_L Service/identity/authentik-server"
+AK_DS="$AK_L Deployment/identity/authentik-server"
+AK_DW="$AK_L Deployment/identity/authentik-worker"
+AK_ESK="$AK_L ExternalSecret/identity/authentik-secret-key"
+AK_ESB="$AK_L ExternalSecret/identity/authentik-bootstrap"
+AK_ING="$AK_L Ingress/identity/authentik"
+AK_MON='platform/monitoring (rendered) ExternalSecret/monitoring/ak-reader'
+AK_OK="+[PASS] 15 AK — $AK_L:"
+AK_NO='-[PASS] 15 AK'
+AK_NOF='-[FAIL] 15.'
+AK_NONE="+[PASS] 15 AK — $AK_L: Deployment 0개 — 부분 트리(픽스처)라 대상 없음"
+AK_Z64='0000000000000000000000000000000000000000000000000000000000000000'
+# keys 조합의 기록값 — 렌더 판(2026.8.7) 행 대신 다른 판 행 하나(키 목록은 2026.8.7 행과 같다 — 설계 D5-4 ak-chart-keys-nover)
+AK_KEYS17='AUTHENTIK_EMAIL__PORT,AUTHENTIK_EMAIL__TIMEOUT,AUTHENTIK_EMAIL__USE_SSL,AUTHENTIK_EMAIL__USE_TLS,AUTHENTIK_ENABLED,AUTHENTIK_ERROR_REPORTING__ENABLED,AUTHENTIK_ERROR_REPORTING__ENVIRONMENT,AUTHENTIK_ERROR_REPORTING__SEND_PII,AUTHENTIK_EVENTS__CONTEXT_PROCESSORS__ASN,AUTHENTIK_EVENTS__CONTEXT_PROCESSORS__GEOIP,AUTHENTIK_LOG_LEVEL,AUTHENTIK_OUTPOSTS__CONTAINER_IMAGE_BASE,AUTHENTIK_POSTGRESQL__HOST,AUTHENTIK_POSTGRESQL__NAME,AUTHENTIK_POSTGRESQL__PORT,AUTHENTIK_POSTGRESQL__USER,AUTHENTIK_WEB__PATH'
+declare -A AK_COPY=() AK_COPY_WHY=()
+ak_copy_spec() { # <조합> → 전역 AK_SPEC: 바꿀 줄 명세('<이름>=<값>' — 대입 오른쪽 글자 그대로) · 이름만이면 원본 값 그대로
+  case $1 in
+    g1) AK_SPEC=("AK_INGRESS_PHASE='g1'" "AK_BOOTSTRAP_PHASE='worker-only'") ;;
+    g2) AK_SPEC=("AK_INGRESS_PHASE='g2'" "AK_BOOTSTRAP_PHASE='worker-only'") ;;
+    none) AK_SPEC=("AK_INGRESS_PHASE='g1'" "AK_BOOTSTRAP_PHASE='none'") ;;
+    pins) AK_SPEC=("AK_INGRESS_PHASE='g1'" "AK_BOOTSTRAP_PHASE='worker-only'" "AK_CHART_PINS='2026.8.7=$AK_Z64'") ;;
+    keys) AK_SPEC=("AK_INGRESS_PHASE='g1'" "AK_BOOTSTRAP_PHASE='worker-only'" "AK_CHART_SECRET_KEYS='2026.8.6=$AK_KEYS17'") ;;
+    same) AK_SPEC=(AK_INGRESS_PHASE AK_BOOTSTRAP_PHASE AK_CHART_PINS AK_CHART_SECRET_KEYS) ;;
+    # (변이 — 빌드 2) 설계 표 밖 조합 둘: 단계 표식 값 이상(fail-closed) · 차트 tgz 기록값에 렌더 판 행 없음(받기 전에 FAIL)
+    bad) AK_SPEC=("AK_INGRESS_PHASE='g3'" "AK_BOOTSTRAP_PHASE='worker-only'") ;;
+    pinsnover) AK_SPEC=("AK_INGRESS_PHASE='g1'" "AK_BOOTSTRAP_PHASE='worker-only'" "AK_CHART_PINS='2026.8.6=$AK_Z64'") ;;
+    *) return 1 ;;
+  esac
+}
+ak_copy_prepare() { # <조합> — tests/.tmp/validate.ak-<조합>.sh를 만든다 → 전역 AK_COPY[조합](성공) 또는 AK_COPY_WHY[조합](사유)
+  local combo=$1 spec name want got n ln dst i
+  local -a names=() wants=() lines=()
+  dst="$TMP/validate.ak-$combo.sh"
+  if ! ak_copy_spec "$combo"; then AK_COPY_WHY[$combo]='알 수 없는 조합'; return 1; fi
+  for spec in "${AK_SPEC[@]}"; do
+    name=${spec%%=*}
+    n=$(grep -c "^$name=" "$VALIDATE" || true)
+    if [[ $n != 1 ]]; then AK_COPY_WHY[$combo]="원본 validate.sh의 '^$name=' 줄 ${n}개 ≠ 1"; return 1; fi
+    if [[ $spec == *=* ]]; then want=$spec; else want=$(grep "^$name=" "$VALIDATE"); fi
+    names+=("$name"); wants+=("$want")
+  done
+  mkdir -p "$TMP" || { AK_COPY_WHY[$combo]='tests/.tmp를 만들 수 없음'; return 1; }
+  mapfile -t lines < "$VALIDATE"
+  for i in "${!names[@]}"; do
+    ln=$(grep -n "^${names[i]}=" "$VALIDATE" | cut -d: -f1)
+    lines[ln - 1]=${wants[i]}
+  done
+  printf '%s\n' "${lines[@]}" > "$dst" || { AK_COPY_WHY[$combo]='사본을 쓸 수 없음'; return 1; }
+  for i in "${!names[@]}"; do
+    n=$(grep -c "^${names[i]}=" "$dst" || true)
+    got=$(grep "^${names[i]}=" "$dst" || true)
+    if [[ $n != 1 || $got != "${wants[i]}" ]]; then AK_COPY_WHY[$combo]="사본의 '^${names[i]}=' 줄(${n}개)이 의도한 값이 아니다"; return 1; fi
+  done
+  AK_COPY[$combo]=$dst
+}
+# ak_case <사례> <트리(tests/fixtures 기준)> <조합> <도구 k|kh|-> [단언...] — 필터 밖이면 건너뜀으로 센다. 조합 사본 준비가 실패하면 fail_case.
+#   도구 k = kustomize · kh = kustomize + helm — 없으면 단언을 「도구 없음」 한 줄로 바꾼다(- = 바꾸지 않는다 · 단언을 부른 쪽이 고른다)
+ak_case() {
+  local name=$1 root="$FIX/$2" combo=$3 need=$4; shift 4
+  if ! any_selected "$name"; then skip_cases "$name"; return 0; fi
+  if [[ -z ${AK_COPY[$combo]:-} && -z ${AK_COPY_WHY[$combo]:-} ]]; then ak_copy_prepare "$combo" || true; fi
+  if [[ -z ${AK_COPY[$combo]:-} ]]; then
+    fail_case "$name" "표식 사본 validate.ak-$combo.sh 준비 실패 — ${AK_COPY_WHY[$combo]:-사유 없음}"
+    return 0
+  fi
+  case $need in
+    k) command -v kustomize >/dev/null 2>&1 || set -- '+[SKIP] 15 AK — 도구 없음(kustomize)' ;;
+    kh) { command -v kustomize >/dev/null 2>&1 && command -v helm >/dev/null 2>&1; } || set -- '+15 AK — 도구 없음' ;;
+  esac
+  run_case "$name" "$root" 1 --script "${AK_COPY[$combo]}" "$@"
+}
+AR='ak-render'
+# (사본 장치) 원본 값 그대로인 사본이 준비를 지나는지 먼저 본다(P-42 — 트리는 ak-no-deploy와 같다 · 단계 표식에 닿지 않는다)
+ak_case ak-copy-same "$AR/ak-no-deploy" same k "$AK_NONE" "$AK_NOF"
+# ⓪ 기본 렌더 셋(단계 표식별 통과 꼴) · 렌더 · Deployment 판정
+ak_case ak-ok-g1 "$AR/ak-ok-g1" g1 k "$AK_OK" '+객체 10 정확(ns identity · g1 · worker-only) · Ingress 0' "$AK_NOF"
+ak_case ak-ok-g2 "$AR/ak-ok-g2" g2 k "$AK_OK" '+객체 11 정확(ns identity · g2 · worker-only) · Ingress 1' "$AK_NOF"   # + ingress.yaml(D4-4 그대로)
+ak_case ak-ok-none "$AR/ak-ok-none" none k "$AK_OK" '+객체 9 정확(ns identity · g1 · none) · Ingress 0' "$AK_NOF"   # worker bootstrap env 셋 · ES authentik-bootstrap 삭제
+ak_case ak-no-deploy "$AR/ak-no-deploy" g1 k "$AK_NONE" "$AK_NOF"   # Deployment 둘 삭제(부분 트리)
+#   ak-deploy-dup: server Deployment 문서 하나 더(같은 이름 · ns monitoring — kustomize는 같은 (kind, ns, 이름)을 렌더하지 않는다: 「may not add resource with an
+#     already registered id」 실측). 15.0은 이름으로 센다
+ak_case ak-deploy-dup "$AR/ak-deploy-dup" g1 k "+[FAIL] 15.0 AK-render — $AK_L: Deployment authentik-server 2개 — 둘 이상" "$AK_NO"
+ak_case ak-worker-missing "$AR/ak-worker-missing" g1 k "+[FAIL] 15.0 AK-render — $AK_L: Deployment authentik-worker 없음" "$AK_NO"
+ak_case ak-helm-guard "$AR/ak-helm-guard" g1 kh '+[FAIL] 1 KUST — kustomize build 실패: platform/authentik' \
+  '+[FAIL] 15.0 AK-render — platform/authentik 렌더 결과 없음' "$AK_NO"   # D4-1 + valuesInline 최상위 nodeSelector(n3 — 차트 가드)
+ak_case ak-chart-pin "$AR/ak-chart-pin" pins kh "+[FAIL] 15.0 AK-render — platform/authentik/kustomization.yaml helmCharts 'authentik' 2026.8.7: 차트 tgz sha256" \
+  "$AK_NO"   # D4-1–D4-3 그대로 · 사본의 AK_CHART_PINS = 다른 64 hex
+ak_case ak-phase-bad "$AR/ak-ok-g1" bad k "+[FAIL] 15.0 AK-render — tests/validate.sh 단계 표식" "$AK_NO"   # (변이) 사본 AK_INGRESS_PHASE 'g3' — 표식 값 이상 fail-closed
+ak_case ak-chart-pin-nover "$AR/ak-chart-pin" pinsnover kh \
+  "+[FAIL] 15.0 AK-render — platform/authentik/kustomization.yaml helmCharts 'authentik' 2026.8.7: 차트 tgz 기록값 없음" "$AK_NO"   # (변이) 트리 = ak-chart-pin · 받기 전 FAIL
+# ① Service
+ak_case ak-svc-80 "$AR/ak-svc-80" g1 k "+[FAIL] 15.1 AK-svc — $AK_SVC: 포트 집합" "$AK_NO"   # http port 80(n5)
+ak_case ak-svc-target "$AR/ak-svc-target" g1 k "+[FAIL] 15.1 AK-svc — $AK_SVC: 포트 집합" "$AK_NO"   # http targetPort 9001
+ak_case ak-svc-lb "$AR/ak-svc-lb" g1 k "+[FAIL] 15.1 AK-svc — $AK_SVC: spec.type" "+[FAIL] 15.1 AK-svc — $AK_SVC: spec.externalIPs" "$AK_NO"   # va
+ak_case ak-svc-nodeport "$AR/ak-svc-nodeport" g1 k "+[FAIL] 15.1 AK-svc — $AK_SVC: spec.type" "+[FAIL] 15.1 AK-svc — $AK_SVC: 포트 'http' nodePort" \
+  "+[FAIL] 15.1 AK-svc — $AK_SVC: 포트 'https' nodePort" "$AK_NO"   # vh
+ak_case ak-svc-lbfields "$AR/ak-svc-lbfields" g1 k "+[FAIL] 15.1 AK-svc — $AK_SVC: spec.loadBalancerIP" \
+  "+[FAIL] 15.1 AK-svc — $AK_SVC: spec.loadBalancerSourceRanges" "+[FAIL] 15.1 AK-svc — $AK_SVC: spec.externalTrafficPolicy" \
+  "-[FAIL] 15.1 AK-svc — $AK_SVC: spec.type" "$AK_NO"   # type ClusterIP 그대로
+ak_case ak-svc-extra-port "$AR/ak-svc-extra-port" g1 k "+[FAIL] 15.1 AK-svc — $AK_SVC: 포트 집합" "$AK_NO"   # 셋째 포트 metrics 9300
+ak_case ak-svc-metrics "$AR/ak-svc-metrics" g1 k "+[FAIL] 15.10 AK-objects — $AK_L Service/identity/authentik-server-metrics:" \
+  "+[FAIL] 15.1 AK-svc — $AK_L Service/identity/authentik-server-metrics: spec.type" "$AK_NO"   # 차트 server.metrics.* 렌더(LoadBalancer · metrics 9300)
+ak_case ak-addl-service "$AR/ak-addl-service" g1 k "+[FAIL] 15.10 AK-objects — $AK_L Service/identity/ak-extra:" \
+  "+[FAIL] 15.1 AK-svc — $AK_L Service/identity/ak-extra: spec.type" "$AK_NO"   # additionalObjects Service LoadBalancer 9000
+ak_case ak-addl-extip "$AR/ak-addl-extip" g1 k "+[FAIL] 15.10 AK-objects — $AK_L Service/identity/ak-intercept:" \
+  "+[FAIL] 15.1 AK-svc — $AK_L Service/identity/ak-intercept: spec.externalIPs" "$AK_NO"   # ClusterIP + externalIPs 203.0.113.10 443 → 9000
+ak_case ak-svc-missing "$AR/ak-svc-missing" g1 k "+[FAIL] 15.1 AK-svc — $AK_SVC: Service 0개" "$AK_NO"   # (변이) Service authentik-server 삭제
+# ② SA · RBAC · automount
+ak_case ak-rbac "$AR/ak-rbac" g1 k "+[FAIL] 15.2 AK-sa — $AK_L ServiceAccount/identity/authentik:" "+[FAIL] 15.2 AK-sa — $AK_L Role/identity/authentik:" \
+  "+[FAIL] 15.2 AK-sa — $AK_L RoleBinding/identity/authentik:" "+[FAIL] 15.2 AK-sa — $AK_L ClusterRole/authentik-identity:" \
+  "+[FAIL] 15.2 AK-sa — $AK_L ClusterRoleBinding/authentik-identity:" "+[FAIL] 15.10 AK-objects — $AK_L ClusterRole/authentik-identity:" "$AK_NO"   # n2 렌더의 다섯
+ak_case ak-automount "$AR/ak-automount" g1 k "+[FAIL] 15.2 AK-sa — $AK_DS: automountServiceAccountToken" "$AK_NO"   # n1
+ak_case ak-sa-name "$AR/ak-sa-name" g1 k "+[FAIL] 15.2 AK-sa — $AK_DW: serviceAccountName" "$AK_NO"   # worker serviceAccountName authentik
+# ③ securityContext · host 이름공간 · 컨테이너 꼴 · 프로브 · lifecycle
+ak_case ak-psa-pod-nonroot "$AR/ak-psa-pod-nonroot" g1 k "+[FAIL] 15.3 AK-psa — $AK_DS: 파드 securityContext.runAsNonRoot" "$AK_NO"
+ak_case ak-psa-pod-seccomp "$AR/ak-psa-pod-seccomp" g1 k "+[FAIL] 15.3 AK-psa — $AK_DS: 파드 securityContext.seccompProfile.type" "$AK_NO"
+ak_case ak-psa-ape "$AR/ak-psa-ape" g1 k "+[FAIL] 15.3 AK-psa — $AK_DW: 컨테이너 'worker' securityContext.allowPrivilegeEscalation" "$AK_NO"
+ak_case ak-psa-drop "$AR/ak-psa-drop" g1 k "+[FAIL] 15.3 AK-psa — $AK_DW: 컨테이너 'worker' securityContext.capabilities.drop" "$AK_NO"
+ak_case ak-psa-c-nonroot "$AR/ak-psa-c-nonroot" g1 k "+[FAIL] 15.3 AK-psa — $AK_DS: 컨테이너 'server' securityContext.runAsNonRoot" "$AK_NO"
+ak_case ak-psa-c-seccomp "$AR/ak-psa-c-seccomp" g1 k "+[FAIL] 15.3 AK-psa — $AK_DW: 컨테이너 'worker' securityContext.seccompProfile.type" "$AK_NO"
+ak_case ak-psa-priv "$AR/ak-psa-priv" g1 k "+[FAIL] 15.3 AK-psa — $AK_DS: 컨테이너 'server' securityContext.privileged" "$AK_NO"
+ak_case ak-psa-capadd "$AR/ak-psa-capadd" g1 k "+[FAIL] 15.3 AK-psa — $AK_DS: 컨테이너 'server' securityContext.capabilities.add" "$AK_NO"   # NET_BIND_SERVICE
+ak_case ak-psa-hostnet "$AR/ak-psa-hostnet" g1 k "+[FAIL] 15.3 AK-psa — $AK_DS: 파드 hostNetwork" "$AK_NO"
+ak_case ak-psa-hostpid "$AR/ak-psa-hostpid" g1 k "+[FAIL] 15.3 AK-psa — $AK_DW: 파드 hostPID" "$AK_NO"
+ak_case ak-psa-hostipc "$AR/ak-psa-hostipc" g1 k "+[FAIL] 15.3 AK-psa — $AK_DW: 파드 hostIPC" "$AK_NO"
+ak_case ak-psa-hostport "$AR/ak-psa-hostport" g1 k "+[FAIL] 15.3 AK-psa — $AK_DS: 컨테이너 'server' 포트 'http' hostPort" "$AK_NO"   # hostPort 9000
+ak_case ak-sidecar "$AR/ak-sidecar" g1 k "+[FAIL] 15.3 AK-psa — $AK_DS: 컨테이너 2개" "$AK_NO"   # 컨테이너 side(같은 이미지 · env · envFrom · securityContext · /etc/pg · sleep)
+ak_case ak-init "$AR/ak-init" g1 k "+[FAIL] 15.3 AK-psa — $AK_DW: initContainers" "$AK_NO"   # initContainers init(같은 이미지 · env · envFrom · securityContext)
+ak_case ak-probe-exec "$AR/ak-probe-exec" g1 k "+[FAIL] 15.3 AK-psa — $AK_DW: 컨테이너 'worker' 프로브 livenessProbe" "$AK_NO"   # exec [sh, -c, "true"]
+ak_case ak-lifecycle "$AR/ak-lifecycle" g1 k "+[FAIL] 15.3 AK-psa — $AK_DW: 컨테이너 'worker' lifecycle" "$AK_NO"   # postStart exec [sh, -c, "true"]
+ak_case ak-probe-missing "$AR/ak-probe-missing" g1 k "+[FAIL] 15.3 AK-psa — $AK_DW: 컨테이너 'worker' 프로브 readinessProbe 없음" "$AK_NO"   # (변이) worker readinessProbe 삭제
+ak_case ak-probe-handler "$AR/ak-probe-handler" g1 k "+[FAIL] 15.3 AK-psa — $AK_DS: 컨테이너 'server' 프로브 livenessProbe 처리기" "$AK_NO"   # (변이) httpGet → tcpSocket
+ak_case ak-probe-path "$AR/ak-probe-path" g1 k "+[FAIL] 15.3 AK-psa — $AK_DS: 컨테이너 'server' 프로브 readinessProbe httpGet" "$AK_NO"   # (변이) ready → live 경로
+ak_case ak-container-name "$AR/ak-container-name" g1 k "+[FAIL] 15.3 AK-psa — $AK_DW: 컨테이너 'worker' 없음" "$AK_NO"   # (변이) 주 컨테이너 이름 worker → wk
+ak_case ak-command "$AR/ak-command" g1 k "+[FAIL] 15.3 AK-psa — $AK_DS: 컨테이너 'server' command" "$AK_NO"   # (변이) 주 컨테이너 command [ak]
+ak_case ak-args "$AR/ak-args" g1 k "+[FAIL] 15.3 AK-psa — $AK_DW: 컨테이너 'worker' args" "$AK_NO"   # (변이) args [worker] → [server]
+ak_case ak-probe-http-scheme "$AR/ak-probe-http-scheme" g1 k "+[FAIL] 15.3 AK-psa — $AK_DS: 컨테이너 'server' 프로브 livenessProbe httpGet" \
+  "$AK_NO"   # (하위 변이) httpGet + scheme HTTP — 키 = 정확히 {path, port}
+ak_case ak-probe-port-num "$AR/ak-probe-port-num" g1 k "+[FAIL] 15.3 AK-psa — $AK_DS: 컨테이너 'server' 프로브 readinessProbe httpGet" \
+  "$AK_NO"   # (하위 변이) port 이름 http → 번호 9000(같은 포트) — port = 이름 http
+# ④ 비밀 — 차트 Secret · env secretKeyRef · envFrom · ConfigMap 키 · bootstrap 단계 · ES data
+ak_case ak-secret-chart "$AR/ak-secret-chart" g1 k "+[FAIL] 15.4 AK-secret — $AK_SEC: 차트 Secret 키 'AUTHENTIK_SECRET_KEY'에 금지 낱말" "$AK_NO"   # n4(값 = 표식)
+ak_case ak-secret-stringdata "$AR/ak-secret-stringdata" g1 k "+[FAIL] 15.4 AK-secret — $AK_SEC: stringData" "$AK_NO"   # stringData AUTHENTIK_LOG_LEVEL(비밀 아님)
+ak_case ak-chart-key-extra "$AR/ak-chart-key-extra" g1 k "+[FAIL] 15.4 AK-secret — $AK_SEC: 차트 Secret 키 집합" "$AK_NO"   # + AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS(값 = 표식)
+ak_case ak-chart-keys-nover "$AR/ak-ok-g1" keys k "+[FAIL] 15.4 AK-secret — $AK_SEC: 차트 Secret 판 '2026.8.7'" "$AK_NO"   # 트리 = ak-ok-g1 · 사본 = 2026.8.6 행만
+ak_case ak-secret-literal "$AR/ak-secret-literal" g1 k "+[FAIL] 15.4 AK-secret — $AK_DS: 컨테이너 'server' env 'AUTHENTIK_SECRET_KEY' 리터럴" \
+  "+[FAIL] 15.4 AK-secret — $AK_DW: 컨테이너 'worker' env 'AUTHENTIK_SECRET_KEY' 리터럴" "$AK_NO"   # global.env 꼴 — 두 컨테이너(값 = 표식)
+ak_case ak-secret-optional "$AR/ak-secret-optional" g1 k \
+  "+[FAIL] 15.4 AK-secret — $AK_DW: 컨테이너 'worker' env 'AUTHENTIK_BOOTSTRAP_PASSWORD' secretKeyRef.optional" "$AK_NO"   # ve
+ak_case ak-secret-ref-chart "$AR/ak-secret-ref-chart" g1 k \
+  "+[FAIL] 15.4 AK-secret — $AK_DS: 컨테이너 'server' env 'AUTHENTIK_POSTGRESQL__PASSWORD' secretKeyRef 이름 'authentik'" \
+  "+[FAIL] 15.4 AK-secret — $AK_DW: 컨테이너 'worker' env 'AUTHENTIK_POSTGRESQL__PASSWORD' secretKeyRef 이름 'authentik'" "$AK_NO"   # 차트 Secret을 가리킨다(두 컨테이너)
+ak_case ak-secret-ref-missing "$AR/ak-secret-ref-missing" g1 k \
+  "+[FAIL] 15.4 AK-secret — $AK_DS: 컨테이너 'server' env 'AUTHENTIK_SECRET_KEY' secretKeyRef 이름 'authentik-sk-missing'" \
+  "+[FAIL] 15.4 AK-secret — $AK_DW: 컨테이너 'worker' env 'AUTHENTIK_SECRET_KEY' secretKeyRef 이름 'authentik-sk-missing'" "$AK_NO"   # 렌더 ES target에 없는 이름
+ak_case ak-env-ref-swap "$AR/ak-env-ref-swap" g1 k "+[FAIL] 15.4 AK-secret — $AK_DW: 컨테이너 'worker' env 'AUTHENTIK_BOOTSTRAP_PASSWORD' 짝" \
+  "-[FAIL] 15.4 AK-secret — $AK_DW: 컨테이너 'worker' env 'AUTHENTIK_BOOTSTRAP_PASSWORD' secretKeyRef 이름" "$AK_NO"   # → authentik-secret-key/secret_key(렌더에 있는 target)
+ak_case ak-secret-dup "$AR/ak-secret-dup" g1 k \
+  "+[FAIL] 15.4 AK-secret — $AK_DS: 컨테이너 'server' env 'AUTHENTIK_SECRET_KEY' secretKeyRef 2번 — 정확히 한 번" "$AK_NO"
+ak_case ak-secret-absent "$AR/ak-secret-absent" g1 k \
+  "+[FAIL] 15.4 AK-secret — $AK_DW: 컨테이너 'worker' env 'AUTHENTIK_POSTGRESQL__PASSWORD' secretKeyRef 없음" "$AK_NO"
+ak_case ak-envfrom-bootstrap-server "$AR/ak-envfrom-bootstrap-server" g1 k "+[FAIL] 15.4 AK-secret — $AK_DS: 컨테이너 'server' envFrom" \
+  "+[FAIL] 15.4 AK-secret — $AK_DS: bootstrap 단계 worker-only:" "$AK_NO"   # vb
+ak_case ak-envfrom-cm "$AR/ak-envfrom-cm" g1 k "+[FAIL] 15.4 AK-secret — $AK_DS: 컨테이너 'server' envFrom" \
+  "+[FAIL] 15.4 AK-secret — $AK_DW: 컨테이너 'worker' envFrom" "$AK_NO"   # vc — configMapRef ak-bp-core
+ak_case ak-cm-denykey "$AR/ak-cm-denykey" g1 k "+[FAIL] 15.4 AK-secret — $AK_L ConfigMap/identity/ak-bp-core: data 키 'AUTHENTIK_SECRET_KEY'" "$AK_NO"   # 값 = 표식
+ak_case ak-bootstrap-server "$AR/ak-bootstrap-server" g1 k "+[FAIL] 15.4 AK-secret — $AK_DS: bootstrap 단계 worker-only:" "$AK_NO" \
+  "+[FAIL] 15.4 AK-secret — $AK_DS: bootstrap 단계 worker-only: 컨테이너 'server' AUTHENTIK_BOOTSTRAP_*"   # server env BOOTSTRAP_TOKEN · (변이) env 이름 자리 단언
+ak_case ak-bootstrap-missing "$AR/ak-bootstrap-missing" g1 k \
+  "+[FAIL] 15.4 AK-secret — $AK_DW: bootstrap 단계 worker-only: 컨테이너 'worker' AUTHENTIK_BOOTSTRAP_*" "$AK_NO"   # worker BOOTSTRAP_TOKEN 삭제
+ak_case ak-bootstrap-pwhash "$AR/ak-bootstrap-pwhash" g1 k "+[FAIL] 15.4 AK-secret — $AK_DW: 컨테이너 'worker' env 'AUTHENTIK_BOOTSTRAP_PASSWORD_HASH' 리터럴" \
+  "+[FAIL] 15.4 AK-secret — $AK_DW: bootstrap 단계 worker-only: 컨테이너 'worker' AUTHENTIK_BOOTSTRAP_*" "$AK_NO"   # vg(값 = 표식)
+ak_case ak-bootstrap-vol "$AR/ak-bootstrap-vol" g1 k "+[FAIL] 15.4 AK-secret — $AK_DS: bootstrap 단계 worker-only:" \
+  "+[FAIL] 15.13 AK-vol — $AK_DS: 볼륨" "$AK_NO"   # server 볼륨 secret authentik-bootstrap + 마운트
+ak_case ak-addl-deploy "$AR/ak-addl-deploy" g1 k "+[FAIL] 15.10 AK-objects — $AK_L Deployment/identity/ak-extra:" \
+  "+[FAIL] 15.4 AK-secret — $AK_L Deployment/identity/ak-extra: bootstrap 단계 worker-only:" "$AK_NO"   # additionalObjects(envFrom authentik-bootstrap)
+ak_case ak-es-extra "$AR/ak-es-extra" g1 k "+[FAIL] 15.10 AK-objects — $AK_L ExternalSecret/identity/ak-bs-mirror:" \
+  "+[FAIL] 15.4 AK-secret — $AK_L ExternalSecret/identity/ak-bs-mirror: ES data" "$AK_NO"   # 같은 디렉터리 ES(platform/authentik bootstrap_token)
+ak_case ak-bootstrap-none-env "$AR/ak-ok-g1" none k "+[FAIL] 15.4 AK-secret — $AK_DW: bootstrap 단계 none:" "$AK_NO" \
+  "+[FAIL] 15.4 AK-secret — $AK_DW: bootstrap 단계 none: Secret authentik-bootstrap 참조" \
+  "+[FAIL] 15.4 AK-secret — $AK_DW: bootstrap 단계 none: 컨테이너 'worker' AUTHENTIK_BOOTSTRAP_*"   # 트리 = ak-ok-g1(bootstrap env 그대로) · (변이) 참조 · env 이름 자리 단언
+ak_case ak-bootstrap-none-es "$AR/ak-bootstrap-none-es" none k "+[FAIL] 15.4 AK-secret — $AK_ESB: ES data" \
+  "+[FAIL] 15.10 AK-objects — $AK_ESB:" "$AK_NO"   # worker bootstrap env 셋 삭제 · ES 그대로
+ak_case ak-es-noprop "$AR/ak-es-noprop" g1 k "+[FAIL] 15.4 AK-secret — $AK_ESK: ES data" "$AK_NO"   # data[0].remoteRef.property 삭제
+ak_case ak-es-gjson "$AR/ak-es-gjson" g1 k "+[FAIL] 15.4 AK-secret — $AK_ESK: ES data" "$AK_NO"   # property "@this"
+ak_case ak-es-noprop-none "$AR/ak-es-noprop-none" none k "+[FAIL] 15.4 AK-secret — $AK_ESK: ES data" "$AK_NO"   # ak-ok-none + property 삭제
+ak_case ak-es-target-manifest "$AR/ak-es-target-manifest" g1 k "+[FAIL] 15.4 AK-secret — $AK_ESB: ES data" "$AK_NO"   # spec.target.manifest ConfigMap
+ak_case ak-es-orphan "$AR/ak-es-orphan" g1 k "+[FAIL] 15.4 AK-secret — $AK_ESB: ES data" "$AK_NO"   # creationPolicy Orphan
+ak_case ak-chart-label "$AR/ak-chart-label" g1 k "+[FAIL] 15.4 AK-secret — $AK_SEC: 차트 Secret 판 —" "+[FAIL] 15.5 AK-image — $AK_DS: 라벨 helm.sh/chart" \
+  "$AK_NO"   # (변이) server 라벨 helm.sh/chart 삭제
+ak_case ak-secret-cmref "$AR/ak-secret-cmref" g1 k "+[FAIL] 15.4 AK-secret — $AK_DW: 컨테이너 'worker' env 'AUTHENTIK_BOOTSTRAP_TOKEN' valueFrom" \
+  "$AK_NO"   # (변이) secretKeyRef → configMapKeyRef ak-bp-core
+ak_case ak-env-ref-extra "$AR/ak-env-ref-extra" g1 k "+[FAIL] 15.4 AK-secret — $AK_DS: 컨테이너 'server' env 'AUTHENTIK_FOO_TOKEN' 짝" "$AK_NO"   # (변이) AK_ENV_REFS 밖 secretKeyRef env
+ak_case ak-es-missing "$AR/ak-es-missing" g1 k "+[FAIL] 15.4 AK-secret — $AK_L ExternalSecret/identity/authentik-db-owner: ES data" \
+  "+[FAIL] 15.10 AK-objects — $AK_L ExternalSecret/identity/authentik-db-owner: 없음" "$AK_NO"   # (변이) ES authentik-db-owner 삭제
+ak_case ak-es-dup "$AR/ak-es-dup" g1 k "+[FAIL] 15.4 AK-secret — $AK_ESK: ES data — 같은 이름 2개" "$AK_NO"   # (변이) + ES authentik-secret-key 사본(ns monitoring)
+ak_case ak-envfrom-prefix "$AR/ak-envfrom-prefix" g1 k "+[FAIL] 15.4 AK-secret — $AK_DS: 컨테이너 'server' envFrom" \
+  "$AK_NO"   # (하위 변이) envFrom[0] + prefix X_ — 항목 키 = 정확히 {secretRef}
+ak_case ak-cm-binary-denykey "$AR/ak-cm-binary-denykey" g1 k "+[FAIL] 15.4 AK-secret — $AK_L ConfigMap/identity/ak-bp-core: binaryData 키 'AUTHENTIK_TOKEN'" \
+  "$AK_NO"   # (하위 변이) binaryData 키(값 = 저엔트로피 표식) — data · binaryData 둘 다
+ak_case ak-es-datafrom "$AR/ak-es-datafrom" g1 k "+[FAIL] 15.4 AK-secret — $AK_ESK: ES data — dataFrom(" \
+  "$AK_NO"   # (하위 변이) + dataFrom extract platform/monitoring/grafana(15.11 밖 키) — spec.dataFrom 0
+ak_case ak-es-rr-version "$AR/ak-es-rr-version" g1 k "+[FAIL] 15.4 AK-secret — $AK_ESK: ES data — data[0].remoteRef 키" \
+  "$AK_NO"   # (하위 변이) data[0].remoteRef + version "1" — 키 = 정확히 {key, property}
+# ⑤ 이미지
+ak_case ak-image-drift "$AR/ak-image-drift" g1 k "+[FAIL] 15.5 AK-image — $AK_DS: 컨테이너 'server' image" \
+  "+[FAIL] 15.5 AK-image — $AK_DW: 컨테이너 'worker' image" "$AK_NO"   # 태그 2026.8.6(라벨 8.7)
+ak_case ak-image-nodigest "$AR/ak-image-nodigest" g1 k "+[FAIL] 15.5 AK-image — $AK_DW: 컨테이너 'worker' image" "$AK_NO"
+ak_case ak-image-repo "$AR/ak-image-repo" g1 k "+[FAIL] 15.5 AK-image — $AK_DS: 컨테이너 'server' image" "$AK_NO"   # docker.io/goauthentik/server
+ak_case ak-image-digest-drift "$AR/ak-image-digest-drift" g1 k "+[FAIL] 15.5 AK-image — $AK_DS: 컨테이너 'server' image digest ≠ 기록값" \
+  "+[FAIL] 15.5 AK-image — $AK_DW: 컨테이너 'worker' image digest ≠ 기록값" "$AK_NO"   # digest "0"×64(꼴은 맞다)
+ak_case ak-label-mismatch "$AR/ak-label-mismatch" g1 k "+[FAIL] 15.5 AK-image — $AK_DW: 라벨 helm.sh/chart 판 '2026.8.6' ≠" \
+  "+[FAIL] 15.5 AK-image — $AK_DW: 판 '2026.8.6' — AK_IMAGE_PINS" "$AK_NO"   # (변이) worker 라벨 authentik-2026.8.6(server는 8.7)
+# ⑥ env · CA 마운트
+ak_case ak-ssl-verifyca "$AR/ak-ssl-verifyca" g1 k "+[FAIL] 15.6 AK-env — $AK_DS: 컨테이너 'server' env 'AUTHENTIK_POSTGRESQL__SSLMODE'" \
+  "+[FAIL] 15.6 AK-env — $AK_DW: 컨테이너 'worker' env 'AUTHENTIK_POSTGRESQL__SSLMODE'" "$AK_NO"   # verify-ca(global.env 꼴 — 두 컨테이너)
+ak_case ak-ssl-dup "$AR/ak-ssl-dup" g1 k "+[FAIL] 15.6 AK-env — $AK_DS: 컨테이너 'server' env 'AUTHENTIK_POSTGRESQL__SSLMODE' 2번 — 중복" "$AK_NO"   # 둘째 disable
+ak_case ak-ca-mount "$AR/ak-ca-mount" g1 k "+[FAIL] 15.6 AK-env — $AK_DS: 컨테이너 'server' 마운트 '/etc/pg'" "$AK_NO"
+ak_case ak-ca-mount-rw "$AR/ak-ca-mount-rw" g1 k "+[FAIL] 15.6 AK-env — $AK_DW: 컨테이너 'worker' 마운트 '/etc/pg'" "$AK_NO"   # readOnly false
+ak_case ak-discover "$AR/ak-discover" g1 k "+[FAIL] 15.6 AK-env — $AK_DS: 컨테이너 'server' env 'AUTHENTIK_OUTPOSTS__DISCOVER'" \
+  "+[FAIL] 15.6 AK-env — $AK_DW: 컨테이너 'worker' env 'AUTHENTIK_OUTPOSTS__DISCOVER'" "$AK_NO"   # 삭제(global.env 꼴 — 두 컨테이너)
+ak_case ak-connopts-env "$AR/ak-connopts-env" g1 k "+[FAIL] 15.6 AK-env — $AK_DS: 컨테이너 'server' env 'AUTHENTIK_POSTGRESQL__CONN_OPTIONS'" "$AK_NO"
+ak_case ak-connopts-chart "$AR/ak-connopts-chart" g1 k "+[FAIL] 15.6 AK-env — $AK_SEC: 차트 Secret 키 'AUTHENTIK_POSTGRESQL__CONN_OPTIONS'" "$AK_NO"
+ak_case ak-env-extra "$AR/ak-env-extra" g1 k "+[FAIL] 15.6 AK-env — $AK_DS: 컨테이너 'server' env 이름 집합" \
+  "+[FAIL] 15.6 AK-env — $AK_DW: 컨테이너 'worker' env 이름 집합" "$AK_NO"   # + AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS 0.0.0.0/0(두 컨테이너)
+# ⑦ nodeSelector · ⑧ 어노테이션 · ⑨ 블루프린트 CM
+ak_case ak-nodesel "$AR/ak-nodesel" g1 k "+[FAIL] 15.7 AK-node — $AK_DW: nodeSelector" "$AK_NO"
+ak_case ak-nodesel-extra "$AR/ak-nodesel-extra" g1 k "+[FAIL] 15.7 AK-node — $AK_DS: nodeSelector" "$AK_NO"   # + kubernetes.io/arch
+ak_case ak-reload "$AR/ak-reload" g1 k "+[FAIL] 15.8 AK-reload — $AK_DS: 어노테이션 'reloader.stakater.com/auto'" "$AK_NO"
+ak_case ak-wave "$AR/ak-wave" g1 k "+[FAIL] 15.8 AK-reload — $AK_DW: 어노테이션 'argocd.argoproj.io/sync-wave'" "$AK_NO"   # "2"
+ak_case ak-bp-missing "$AR/ak-bp-missing" g1 k "+[FAIL] 15.9 AK-bp — $AK_DW: ConfigMap 'ak-bp-events'" "$AK_NO"   # CM ak-bp-events 삭제
+# ⑩ 객체 정확 집합 · Ingress 꼴(단계 표식)
+ak_case ak-extra-kind "$AR/ak-extra-kind" g1 k "+[FAIL] 15.10 AK-objects — $AK_L HorizontalPodAutoscaler/identity/authentik-server:" "$AK_NO"
+ak_case ak-extra-secret "$AR/ak-extra-secret" g1 k "+[FAIL] 15.10 AK-objects — $AK_L Secret/identity/authentik-extra:" "$AK_NO"
+ak_case ak-ns-es "$AR/ak-ns-es" g1 k "+[FAIL] 15.10 AK-objects — $AK_L ExternalSecret/monitoring/authentik-bootstrap:" "$AK_NO"   # ns monitoring
+ak_case ak-ing-g1-present "$AR/ak-ok-g2" g1 k "+[FAIL] 15.10 AK-objects — $AK_ING: Ingress 단계 g1" "$AK_NO"   # 트리 = ak-ok-g2
+ak_case ak-ing-g2-absent "$AR/ak-ok-g1" g2 k "+[FAIL] 15.10 AK-objects — $AK_ING: Ingress 단계 g2" "$AK_NO"   # 트리 = ak-ok-g1
+ak_case ak-ing-entry "$AR/ak-ing-entry" g2 k "+[FAIL] 15.10 AK-objects — $AK_ING: 어노테이션 router.entrypoints ≠ 'websecure'" "$AK_NO"   # entrypoints 삭제
+ak_case ak-ing-backend "$AR/ak-ing-backend" g2 k "+[FAIL] 15.10 AK-objects — $AK_ING: 백엔드 ≠ Service authentik-server 포트 이름 'http'" "$AK_NO"   # 포트 번호 80
+ak_case ak-ing-tls "$AR/ak-ing-tls" g2 k "+[FAIL] 15.10 AK-objects — $AK_ING: spec 키 집합" "$AK_NO"   # + spec.tls
+ak_case ak-ing-host "$AR/ak-ing-host" g2 k "+[FAIL] 15.10 AK-objects — $AK_ING: host" "$AK_NO"   # login.joshuatech.dev
+ak_case ak-ing-paths "$AR/ak-ing-paths" g2 k "+[FAIL] 15.10 AK-objects — $AK_ING: 경로" "$AK_NO"   # + /api
+ak_case ak-ing-class "$AR/ak-ing-class" g2 k "+[FAIL] 15.10 AK-objects — $AK_ING: ingressClassName" "$AK_NO"   # nginx
+ak_case ak-ing-annot "$AR/ak-ing-annot" g2 k "+[FAIL] 15.10 AK-objects — $AK_ING: 어노테이션 키 집합" "$AK_NO"   # + router.middlewares
+ak_case ak-ing-tlsopt "$AR/ak-ing-tlsopt" g2 k "+[FAIL] 15.10 AK-objects — $AK_ING: 어노테이션 키 집합" "$AK_NO"   # + router.tls.options
+ak_case ak-ing-default "$AR/ak-ing-default" g2 k "+[FAIL] 15.10 AK-objects — $AK_ING: spec 키 집합" "$AK_NO"   # + spec.defaultBackend
+ak_case ak-ing-rules "$AR/ak-ing-rules" g2 k "+[FAIL] 15.10 AK-objects — $AK_ING: host 규칙 2개" "$AK_NO"   # (변이) 규칙 둘(같은 host)
+ak_case ak-ing-pathtype "$AR/ak-ing-pathtype" g2 k "+[FAIL] 15.10 AK-objects — $AK_ING: 경로 ≠" "$AK_NO"   # (변이) pathType Exact
+ak_case ak-ing-path "$AR/ak-ing-path" g2 k "+[FAIL] 15.10 AK-objects — $AK_ING: 경로 ≠" "$AK_NO"   # (하위 변이) 경로 하나 / → /api(pathType Prefix 그대로)
+# ⑪ 소비자 자리(저장소 렌더 전체 — 같은 트리의 다른 디렉터리)
+ak_case ak-consumer-other-dir "$AR/ak-consumer-other-dir" g1 k "+[FAIL] 15.11 AK-consumer — $AK_MON:" "$AK_NO"   # platform/authentik bootstrap_token
+ak_case ak-consumer-child "$AR/ak-consumer-child" g1 k "+[FAIL] 15.11 AK-consumer — $AK_MON:" "$AK_NO"   # platform/authentik/e2e password
+ak_case ak-consumer-owner "$AR/ak-consumer-owner" g1 k "+[FAIL] 15.11 AK-consumer — platform/kafka-topics (rendered) ExternalSecret/data/ak-owner-reader:" "$AK_NO"
+ak_case ak-consumer-extract "$AR/ak-consumer-extract" g1 k "+[FAIL] 15.11 AK-consumer — $AK_MON: dataFrom" "$AK_NO"   # extract platform/authentik
+ak_case ak-consumer-find "$AR/ak-consumer-find" g1 k "+[FAIL] 15.11 AK-consumer — $AK_MON: dataFrom" "$AK_NO"   # find path platform
+ak_case ak-consumer-dotdot "$AR/ak-consumer-dotdot" g1 k "+[FAIL] 15.11 AK-consumer — $AK_MON: 키 마디" "$AK_NO"   # platform/monitoring/../authentik
+ak_case ak-consumer-doubleslash "$AR/ak-consumer-doubleslash" g1 k "+[FAIL] 15.11 AK-consumer — $AK_MON: 키 마디" "$AK_NO"   # platform//authentik
+ak_case ak-consumer-extract-child "$AR/ak-consumer-extract-child" g1 k "+[FAIL] 15.11 AK-consumer — $AK_MON: dataFrom" "$AK_NO"   # extract platform/authentik/e2e
+ak_case ak-consumer-ok "$AR/ak-consumer-ok" g1 k "$AK_OK" "$AK_NOF"   # platform/cnpg-databases ES pg-main-authentik-owner(라이브 꼴)
+ak_case ak-consumer-other-store "$AR/ak-consumer-other-store" g1 k "$AK_OK" "$AK_NOF" \
+  "-[FAIL] 15.11 AK-consumer — platform/cnpg-databases (rendered): yq 추출 실패"   # (회귀) + 다른 store(vault-data) ES 둘 — data · dataFrom extract · find(라이브 꼴)
+ak_case ak-consumer-find-nopath "$AR/ak-consumer-find-nopath" g1 k "+[FAIL] 15.11 AK-consumer — $AK_MON: dataFrom find — path 없음" "$AK_NO"   # (변이) find path 없음(name.regexp만)
+ak_case ak-consumer-dot "$AR/ak-consumer-dot" g1 k "+[FAIL] 15.11 AK-consumer — $AK_MON: 키 마디" "$AK_NO"   # (하위 변이) platform/monitoring/./grafana — 정규화하면 authentik 밖(ⓐ만)
+# ⑫ replicas · resources · ⑬ 볼륨 · 마운트
+ak_case ak-replicas "$AR/ak-replicas" g1 k "+[FAIL] 15.12 AK-res — $AK_DS: replicas" "$AK_NO"   # vd
+ak_case ak-res-req "$AR/ak-res-req" g1 k "+[FAIL] 15.12 AK-res — $AK_DW: 컨테이너 'worker' resources.requests" "$AK_NO"   # memory 256Mi
+ak_case ak-res-cpulimit "$AR/ak-res-cpulimit" g1 k "+[FAIL] 15.12 AK-res — $AK_DS: 컨테이너 'server' CPU limit" "$AK_NO"   # vi — 500m
+ak_case ak-res-limit "$AR/ak-res-limit" g1 k "+[FAIL] 15.12 AK-res — $AK_DW: 컨테이너 'worker' resources.limits" "$AK_NO"   # memory 2Gi
+ak_case ak-res-req-extra "$AR/ak-res-req-extra" g1 k "+[FAIL] 15.12 AK-res — $AK_DW: 컨테이너 'worker' resources.requests" \
+  "$AK_NO"   # (하위 변이) requests + ephemeral-storage 1Gi(cpu · memory 그대로) — 키 = 정확히 {cpu, memory}
+ak_case ak-res-limit-extra "$AR/ak-res-limit-extra" g1 k "+[FAIL] 15.12 AK-res — $AK_DW: 컨테이너 'worker' resources.limits" \
+  "$AK_NO"   # (하위 변이) limits + ephemeral-storage 2Gi(memory 그대로) — 키 = 정확히 {memory}(cpu는 따로 FAIL)
+ak_case ak-vol-projected "$AR/ak-vol-projected" g1 k "+[FAIL] 15.13 AK-vol — $AK_DS: 볼륨" "$AK_NO"   # vf — projected serviceAccountToken
+ak_case ak-vol-other "$AR/ak-vol-other" g1 k "+[FAIL] 15.13 AK-vol — $AK_DW: 볼륨" "$AK_NO"   # emptyDir + /tmp
+ak_case ak-mount-extra "$AR/ak-mount-extra" g1 k "+[FAIL] 15.13 AK-vol — $AK_DW: 컨테이너 'worker' 마운트" "$AK_NO" \
+  "+[FAIL] 15.13 AK-vol — $AK_DW: 컨테이너 'worker' 마운트 '/etc/pg/ca.crt' subPath" \
+  "+[FAIL] 15.13 AK-vol — $AK_DW: 컨테이너 'worker' 마운트 ≠ AK_MOUNTS"   # blueprints-cm-ak-bp-core → /etc/pg/ca.crt subPath · (변이) subPath · 마운트 집합 자리 단언
+# 12.1 · 5.4b(기존 검사 쪽 — 같은 표식 사본으로 돈다). 12.1 · 5.4b 판정은 파일을 읽으므로 도구 없음과 무관하다 — 15 AK 줄만 도구에 따라 고른다
+AK_ALLOW_15=("$AK_OK" '+chart tgz = 기록값')
+if ! { command -v kustomize >/dev/null 2>&1 && command -v helm >/dev/null 2>&1; }; then AK_ALLOW_15=('+15 AK — 도구 없음'); fi
+ak_case helm-src-authentik-allow helm-src/authentik-allow g1 - \
+  '+[PASS] 12.1 HELM-repo — helmCharts 항목 1개 모두 허용 목록의 (이름, 저장소) 쌍 — kustomization 1개 판정(열거 밖 base 0개 포함) · 사용: platform/authentik → authentik' \
+  '-[FAIL] 12.1' "${AK_ALLOW_15[@]}"   # D4-1 · D4-2 · D4-3 그대로
+ak_case pol-port-authentik pol-port-authentik g1 - \
+  '+[FAIL] 5.4 POL-port-values — platform/authentik/kustomization.yaml helm values .server.containerPorts.http=8000'   # D4-1에서 server.containerPorts.http 8000
+
+# 15.0 차트 tgz 받기 — 함수 하네스(T080 빌드 2 리뷰 B1R2-2 · 설계 D5-2 15.0 (r3 — P-49) · §5-4 #2 · #10): helm · kustomize · 네트워크 없이 15.0의 URL · 응답 판정
+#   (https만 · 제어 문자 · 상대 URL 풀이 · 판 항목 정확히 하나 · urls[0] 꼴 · index · tgz 받기 종료 코드 · 받은 뒤 크기 · sha256 대조 · 고정 인자 · 임시 디렉터리 정리)과
+#   kustomization helmCharts authentik 항목 수(정확히 하나)를 본다.
+#   - 드라이버(tests/.tmp/ak-tgz-driver.sh — validate.sh와 같은 set -euo pipefail): validate.sh에서 함수(rel · need_tool · ak_row · crd_schema_cleanup · ak_tmp_cleanup ·
+#     ak_chart_tgz — 이름 줄부터 다음 맨 앞 `}`까지) · 한 줄 함수(report · fail) · 상수 줄(AK_CHART_NAME · AK_CURL_MAX_TIME · AK_INDEX_MAX_BYTES · AK_TGZ_MAX_BYTES ·
+#     YQ_SEP)을 글자 그대로 떼어 온다(고치지 않는다 — classify-*가 워크플로 run: 글자를 꺼내 돌리는 꼴). 떼어 낼 줄이 정확히 하나가 아니거나 bash -n이 실패하면
+#     준비 실패 = 모든 ak-tgz-* fail_case다(이 함수들의 이름 · 경계를 바꾸면 여기를 함께 고친다).
+#   - 가짜 curl(tests/.tmp/ak-tgz-bin/curl — PATH 맨 앞): 인자를 한 줄로 적고(CALL … — -o 다음 경로는 <out> · 제어 문자는 ?) 시나리오 표(<URL> TAB <응답 파일 | -> TAB
+#     <종료 코드>)대로 -o 자리에 파일을 놓는다(표에 없는 URL = 종료 코드 7 — 연결 실패 흉내). --max-filesize는 흉내 내지 않는다(받은 뒤 크기 판정을 본다).
+#   - repo · URL 호스트는 .invalid(RFC 2606)이고, 기록값은 시나리오 응답 파일의 sha256이다(실행 때 계산 — 고엔트로피 글자를 커밋하지 않는다).
+#   - 판정 근거 = 드라이버 출력의 FAIL 줄 · TXT=[AK_TGZ_TXT] · CALL 줄(고정 인자 · 받은 URL) · NCALL(curl 호출 수 — 받지 않는 판정은 index 한 번뿐) ·
+#     LEFT(임시 디렉터리 남은 수) · 종료 코드 0(set -e로 멈추지 않았다).
+AKT_DIR="$TMP/ak-tgz"; AKT_BIN="$TMP/ak-tgz-bin"; AKT_DRV="$TMP/ak-tgz-driver.sh"; AKT_SHA=''
+AKT_REPO='https://charts.example.invalid/sub'   # 경로가 있는 repo — 상대 경로 참조와 절대 경로 참조의 풀이가 갈린다
+AKT_IDX="$AKT_REPO/index.yaml"
+AKT_URL='https://dl.example.invalid/authentik-2026.8.7.tgz'
+AKT_ARGS='CALL -q -fsSL --proto =https --proto-redir =https --max-time 60 --max-filesize 1048576 -o <out>'   # 설계 P-49 고정 인자(index · tgz 같은 꼴 · 상한 1 MiB)
+AKT_S="[FAIL] 15.0 AK-render — kustomization.yaml helmCharts 'authentik' 2026.8.7:"
+akt_build() { # 드라이버 · 가짜 curl · 응답 파일 → AKT_SHA. if 조건 안에서 부르므로 set -e가 꺼진다 — 단계마다 실패를 확인한다
+  local c fn n
+  mkdir -p "$AKT_DIR/tmp" "$AKT_BIN" || return 1
+  {
+    printf '%s\n' '#!/usr/bin/env bash' 'set -euo pipefail' 'N_FAIL=0; FAIL_LINES=(); SKIP_TOOLS=0' 'declare -A TOOL_OK=([curl]=1) TOOL_HINT=()'
+    for c in AK_CHART_NAME AK_CURL_MAX_TIME AK_INDEX_MAX_BYTES AK_TGZ_MAX_BYTES YQ_SEP; do
+      n=$(grep -cE "^(export )?$c=" "$VALIDATE" || true)
+      [[ $n == 1 ]] || return 1
+      grep -E "^(export )?$c=" "$VALIDATE"
+    done
+    for fn in report fail; do
+      n=$(grep -cE "^$fn\(\) \{.*\}\$" "$VALIDATE" || true)
+      [[ $n == 1 ]] || return 1
+      grep -E "^$fn\(\) \{.*\}\$" "$VALIDATE"
+    done
+    for fn in rel need_tool ak_row crd_schema_cleanup ak_tmp_cleanup ak_chart_tgz; do
+      n=$(grep -c "^$fn() {" "$VALIDATE" || true)
+      [[ $n == 1 ]] || return 1
+      awk -v s="$fn() {" 'index($0, s) == 1 { p = 1 } p { print } p && /^}/ { exit }' "$VALIDATE"
+    done
+    printf '%s\n' 'ROOT=$1; AK_CHART_PINS=$AKT_PINS; CRD_SCHEMA_DIR=""; AK_TMP_DIR=""; AK_TGZ_TXT=""; AK_CHART_VER=""' \
+      'ak_chart_tgz "$ROOT/kustomization.yaml"' 'printf "TXT=[%s]\n" "$AK_TGZ_TXT"' \
+      'left=0; for x in "$TMPDIR"/validate-ak-chart.*; do if [[ -e $x ]]; then left=$((left + 1)); fi; done; printf "LEFT=%s\n" "$left"' \
+      'cat -- "$AKT_LOG"; printf "NCALL=%s\n" "$(grep -c "^CALL" "$AKT_LOG" || true)"'
+  } > "$AKT_DRV" || return 1
+  bash -n "$AKT_DRV" || return 1
+  printf '%s\n' '#!/usr/bin/env bash' '# 가짜 curl(validate.tests.sh 「15.0 차트 tgz 받기 — 함수 하네스」 · 네트워크 0)' 'out=""; prev=""; line=CALL' \
+    'for a in "$@"; do if [[ $prev == -o ]]; then out=$a; line+=" <out>"; else line+=" $a"; fi; prev=$a; done' \
+    '{ printf "%s" "$line" | LC_ALL=C tr "[:cntrl:]" "?"; printf "\n"; } >> "$AKT_LOG"' \
+    'tab=$(printf "\t"); url=${!#}' \
+    'while IFS=$tab read -r u f rc; do' \
+    '  if [[ -n $u && $u == "$url" ]]; then if [[ -n $out && $f != - ]]; then cp -- "$f" "$out" || exit 23; fi; exit "$rc"; fi' \
+    'done < "$AKT_MAP"' 'exit 7' > "$AKT_BIN/curl" || return 1
+  chmod +x "$AKT_BIN/curl" || return 1
+  printf 'ak-tgz good\n' > "$AKT_DIR/good.tgz" || return 1
+  printf 'ak-tgz other\n' > "$AKT_DIR/other.tgz" || return 1
+  head -c 1048577 /dev/zero > "$AKT_DIR/big.bin" || return 1   # 설계 P-49 상한 1 MiB(1048576) + 1바이트 — index · tgz 같은 상한
+  printf '{{{\n' > "$AKT_DIR/bad.yaml" || return 1
+  if command -v sha256sum >/dev/null 2>&1; then AKT_SHA=$(sha256sum "$AKT_DIR/good.tgz" | cut -c1-64); else AKT_SHA=$(shasum -a 256 "$AKT_DIR/good.tgz" | cut -c1-64); fi
+  [[ $AKT_SHA =~ ^[0-9a-f]{64}$ ]]
+}
+# akt_case <사례> <index 응답> <tgz URL> <tgz 응답 파일 | -> <tgz 종료 코드> [+있어야 | -없어야]... — 필터 밖이면 건너뜀으로 센다.
+#   index 응답 = <2026.8.7 항목 수>|<urls(YAML 흐름 목록 글자 그대로)>(다른 판 2026.8.6 항목 하나를 늘 더한다) · file|<응답 파일> · rc|<종료 코드>(파일 없음).
+#   앞에 two|를 붙이면 kustomization에 authentik 항목을 하나 더 둔다(releaseName authentik2).
+#   kustomization = helmCharts authentik · repo AKT_REPO · version 2026.8.7 · 기록값 2026.8.7 행 = good.tgz의 sha256
+akt_case() {
+  local name=$1 ix=$2 turl=$3 tf=$4 trc=$5 d idx irc i out rc=0 ok=1 a two=0
+  shift 5
+  selected "$name" || return 0
+  d="$AKT_DIR/$name"
+  if [[ $ix == two\|* ]]; then two=1; ix=${ix#two|}; fi
+  case $ix in
+    file\|*) idx=${ix#file|}; irc=0 ;;
+    rc\|*) idx=-; irc=${ix#rc|} ;;
+    *) idx="$d/index.yaml"; irc=0 ;;
+  esac
+  if ! { mkdir -p "$d" && printf 'helmCharts:\n- name: authentik\n  repo: %s\n  version: 2026.8.7\n' "$AKT_REPO" > "$d/kustomization.yaml" \
+      && { [[ $two == 0 ]] || printf -- '- name: authentik\n  repo: %s\n  version: 2026.8.7\n  releaseName: authentik2\n' "$AKT_REPO" >> "$d/kustomization.yaml"; } \
+      && printf '%s\t%s\t%s\n' "$AKT_IDX" "$idx" "$irc" "$turl" "$tf" "$trc" > "$d/map.tsv" && : > "$d/curl.log"; }; then
+    fail_case "$name" "시나리오 파일을 만들 수 없음($d)"; return 0
+  fi
+  if [[ $idx == "$d/index.yaml" ]]; then
+    if ! { printf 'apiVersion: v1\nentries:\n  authentik:\n'
+        for ((i = 0; i < ${ix%%|*}; i++)); do printf '  - name: authentik\n    version: 2026.8.7\n    urls: %s\n' "${ix#*|}"; done
+        printf '  - name: authentik\n    version: 2026.8.6\n    urls: ["https://dl.example.invalid/authentik-2026.8.6.tgz"]\n'
+      } > "$idx"; then
+      fail_case "$name" "index.yaml을 만들 수 없음($idx)"; return 0
+    fi
+  fi
+  out=$(env PATH="$AKT_BIN:$PATH" TMPDIR="$AKT_DIR/tmp" AKT_PINS="2026.8.7=$AKT_SHA" AKT_MAP="$d/map.tsv" AKT_LOG="$d/curl.log" \
+        bash "$AKT_DRV" "$d" 2>&1) || rc=$?
+  N=$((N + 1))
+  local problems=()
+  if [[ $rc != 0 ]]; then ok=0; problems+=("드라이버 exit $rc ≠ 0(set -e로 멈췄다)"); fi
+  for a in "$@"; do
+    case "$a" in
+      +*) [[ $out == *"${a:1}"* ]] || { ok=0; problems+=("없음: ${a:1}"); } ;;
+      -*) [[ $out != *"${a:1}"* ]] || { ok=0; problems+=("있으면 안 됨: ${a:1}"); } ;;
+    esac
+  done
+  if [[ $ok == 1 ]]; then
+    printf '[PASS] %s\n' "$name"
+  else
+    NF=$((NF + 1)); FAILED+=("$name")
+    printf '[FAIL] %s\n' "$name"
+    local p; for p in "${problems[@]}"; do printf '       - %s\n' "$p"; done
+    printf '       --- 드라이버 출력 ---\n'
+    printf '%s\n' "$out" | LC_ALL=C tr '\000-\011\013-\037' '?' | sed 's/^/       | /' || true
+  fi
+}
+AKT_CASES=(ak-tgz-ok ak-tgz-rel ak-tgz-abspath ak-tgz-netpath ak-tgz-http ak-tgz-ctl ak-tgz-trailing-nl ak-tgz-nul ak-tgz-dup ak-tgz-none
+  ak-tgz-notstr ak-tgz-index-rc ak-tgz-index-big ak-tgz-index-bad ak-tgz-rc ak-tgz-big ak-tgz-sha ak-tgz-kust-two)
+if any_selected "${AKT_CASES[@]}"; then
+  mkdir -p "$TMP"
+  if akt_build 2>"$TMP/ak-tgz.log"; then
+    # 받는 꼴(PASS) — 절대 URL · 상대 경로 참조(repo 끝에 / 하나) · 절대 경로 참조(repo의 스킴 · 호스트) · 네트워크 경로 참조(repo의 스킴) — 고정 인자 · 임시 디렉터리 0
+    akt_case ak-tgz-ok "1|[\"$AKT_URL\"]" "$AKT_URL" "$AKT_DIR/good.tgz" 0 "+TXT=[chart tgz = 기록값(2026.8.7 · sha256 ${AKT_SHA:0:12}…)]" '-[FAIL]' \
+      "+$AKT_ARGS $AKT_IDX" "+$AKT_ARGS $AKT_URL" '+NCALL=2' '+LEFT=0'
+    akt_case ak-tgz-rel '1|["authentik-2026.8.7.tgz"]' "$AKT_REPO/authentik-2026.8.7.tgz" "$AKT_DIR/good.tgz" 0 '+TXT=[chart tgz = 기록값' '-[FAIL]' \
+      "+$AKT_ARGS $AKT_REPO/authentik-2026.8.7.tgz" '+NCALL=2' '+LEFT=0'
+    akt_case ak-tgz-abspath '1|["/dl/authentik-2026.8.7.tgz"]' 'https://charts.example.invalid/dl/authentik-2026.8.7.tgz' "$AKT_DIR/good.tgz" 0 \
+      '+TXT=[chart tgz = 기록값' '-[FAIL]' "+$AKT_ARGS https://charts.example.invalid/dl/authentik-2026.8.7.tgz" '+NCALL=2' '+LEFT=0'
+    akt_case ak-tgz-netpath '1|["//mirror.example.invalid/authentik-2026.8.7.tgz"]' 'https://mirror.example.invalid/authentik-2026.8.7.tgz' "$AKT_DIR/good.tgz" 0 \
+      '+TXT=[chart tgz = 기록값' '-[FAIL]' "+$AKT_ARGS https://mirror.example.invalid/authentik-2026.8.7.tgz" '+NCALL=2' '+LEFT=0'
+    # 받지 않는 URL(FAIL · curl은 index 한 번) — https 아님 · 제어 문자(가운데 \x01 · 끝 줄바꿈 · NUL — 뒤 둘은 B1R2-3: 명령 치환 · bash 변수가 떼던 글자).
+    #   시나리오 표는 그 URL(또는 뗀 글자)을 받으면 PASS가 나게 good.tgz를 준다 — 판정이 빠지면 빨강이다
+    akt_case ak-tgz-http '1|["http://dl.example.invalid/authentik-2026.8.7.tgz"]' 'http://dl.example.invalid/authentik-2026.8.7.tgz' "$AKT_DIR/good.tgz" 0 \
+      "+$AKT_S tgz 받기 실패 — URL http://dl.example.invalid/authentik-2026.8.7.tgz 이 https://로 시작하지 않는다" '+TXT=[]' '+NCALL=1' '+LEFT=0'
+    akt_case ak-tgz-ctl '1|["https://dl.example.invalid/authentik-2026.8.7\x01.tgz"]' "$AKT_URL" "$AKT_DIR/good.tgz" 0 \
+      "+$AKT_S tgz 받기 실패 — URL https://dl.example.invalid/authentik-2026.8.7?.tgz 에 제어 문자" '+TXT=[]' '+NCALL=1' '+LEFT=0'
+    akt_case ak-tgz-trailing-nl '1|["https://dl.example.invalid/authentik-2026.8.7.tgz\n"]' "$AKT_URL" "$AKT_DIR/good.tgz" 0 \
+      "+$AKT_S tgz 받기 실패 — URL $AKT_URL? 에 제어 문자" '+TXT=[]' '+NCALL=1' '+LEFT=0'
+    akt_case ak-tgz-nul '1|["https://dl.example.invalid/authentik-2026.8.7\0.tgz"]' "$AKT_URL" "$AKT_DIR/good.tgz" 0 \
+      "+$AKT_S tgz 받기 실패 — URL https://dl.example.invalid/authentik-2026.8.7?.tgz 에 제어 문자" '+TXT=[]' '+NCALL=1' '+LEFT=0' '-null byte'
+    # index 응답 — 판 항목 둘 · 없음 · urls[0] 문자열 아님 · 받기 실패 · 상한 초과(받은 뒤) · 판독 불가
+    akt_case ak-tgz-dup "2|[\"$AKT_URL\"]" "$AKT_URL" "$AKT_DIR/good.tgz" 0 \
+      "+$AKT_S tgz 받기 실패 — index.yaml($AKT_IDX)에 'authentik' 2026.8.7 항목 둘 이상" '+TXT=[]' '+NCALL=1' '+LEFT=0'
+    akt_case ak-tgz-none "0|[\"$AKT_URL\"]" "$AKT_URL" "$AKT_DIR/good.tgz" 0 \
+      "+$AKT_S tgz 받기 실패 — index.yaml($AKT_IDX)에 'authentik' 2026.8.7 항목 없음" '+TXT=[]' '+NCALL=1' '+LEFT=0'
+    akt_case ak-tgz-notstr '1|[12345]' "$AKT_URL" "$AKT_DIR/good.tgz" 0 \
+      "+$AKT_S tgz 받기 실패 — index.yaml 'authentik' 2026.8.7 항목의 urls[0]이 문자열이 아니다" '+TXT=[]' '+NCALL=1' '+LEFT=0'
+    akt_case ak-tgz-index-rc 'rc|22' "$AKT_URL" "$AKT_DIR/good.tgz" 0 \
+      "+$AKT_S tgz 받기 실패 — index.yaml $AKT_IDX(curl 종료 코드 22" '+TXT=[]' '+NCALL=1' '+LEFT=0'
+    akt_case ak-tgz-index-big "file|$AKT_DIR/big.bin" "$AKT_URL" "$AKT_DIR/good.tgz" 0 \
+      "+$AKT_S tgz 받기 실패 — index.yaml 1048577바이트 > 상한 1048576" '+TXT=[]' '+NCALL=1' '+LEFT=0'
+    akt_case ak-tgz-index-bad "file|$AKT_DIR/bad.yaml" "$AKT_URL" "$AKT_DIR/good.tgz" 0 \
+      "+$AKT_S tgz 받기 실패 — index.yaml 판독 실패($AKT_IDX" '+TXT=[]' '+NCALL=1' '+LEFT=0'
+    # tgz 응답 — 받기 실패 · 상한 초과(받은 뒤) · sha256 다름
+    akt_case ak-tgz-rc "1|[\"$AKT_URL\"]" "$AKT_URL" - 63 "+$AKT_S tgz 받기 실패 — $AKT_URL(curl 종료 코드 63" '+TXT=[]' '+NCALL=2' '+LEFT=0'
+    akt_case ak-tgz-big "1|[\"$AKT_URL\"]" "$AKT_URL" "$AKT_DIR/big.bin" 0 \
+      "+$AKT_S tgz 받기 실패 — $AKT_URL 1048577바이트 > 상한 1048576" '+TXT=[]' '+NCALL=2' '+LEFT=0'
+    akt_case ak-tgz-sha "1|[\"$AKT_URL\"]" "$AKT_URL" "$AKT_DIR/other.tgz" 0 "+$AKT_S 차트 tgz sha256 " \
+      "+≠ 기록값 $AKT_SHA(AK_CHART_PINS '2026.8.7' 행) — $AKT_URL(⓪)" '+TXT=[]' '+NCALL=2' '+LEFT=0'
+    # kustomization 꼴 — helmCharts authentik 항목 둘(판을 정할 수 없다 — 받기 전에 FAIL · curl 0)
+    akt_case ak-tgz-kust-two "two|1|[\"$AKT_URL\"]" "$AKT_URL" "$AKT_DIR/good.tgz" 0 \
+      "+[FAIL] 15.0 AK-render — kustomization.yaml helmCharts 'authentik': 항목 2개 — 정확히 하나" '+TXT=[]' '+NCALL=0' '+LEFT=0'
+  else
+    akt_why=$(tr -d '\r' < "$TMP/ak-tgz.log" | tail -n 3 | tr '\n' ' ')
+    for c in "${AKT_CASES[@]}"; do fail_case "$c" "15.0 함수 하네스 준비 실패(validate.sh에서 떼어 낼 줄 · 드라이버 bash -n · 응답 파일) — $akt_why"; done
+  fi
+else
+  skip_cases "${AKT_CASES[@]}"
 fi
 
 # --- 작성자(봇) 경로 lint: positive 트리 + diff 입력 ---------------------------------
