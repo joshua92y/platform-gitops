@@ -9517,7 +9517,7 @@ check_13_appproject  # 13.7(T075) — AppProject의 자리와 dev/prod 꼴(전 �
 check_14_app         # 14.0–14.8(T075) — 앱 렌더 검사(pod 표)
 check_15_authentik   # 15.0–15.13(T080) — platform/authentik 렌더 검사 · 15.11은 저장소 렌더 전체
 check_16_openfga     # 16.0–16.15(T082)
-check_17_monitoring  # 17.0–17.13(T098) — platform/monitoring 렌더 검사 · ② 뒤쪽 · ⑬은 저장소 렌더 전체
+check_17_monitoring  # 17.0–17.14(T098) — platform/monitoring 렌더 검사 · ② 뒤쪽 · ⑬은 저장소 렌더 전체
 
 printf '\n== 요약 ==\n'
 printf 'PASS %d · FAIL %d · WARN %d · SKIP %d\n' "$N_PASS" "$N_FAIL" "$N_WARN" "$N_SKIP"

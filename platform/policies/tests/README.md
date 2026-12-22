@@ -310,7 +310,7 @@ ESO가 Job별 Secret(`assert-data-env` · `assert-kafka-env` — T085부터 `ass
 ## 검증 기록 (T041, 저장소 로컬)
 
 - `kustomize build platform/policies/tests` exit 0 — 객체 5개(ConfigMap 1 · ExternalSecret 1 · Job 3).
-- `kustomize build platform/policies` 여전히 **123객체**(T041 당시 값 — 2026-12-22 T098 G-PR2 재기반 트리의 렌더는 127객체 · NetworkPolicy 97), 렌더에 `assert` 문자열 0건(정책과 섞이지 않음).
+- `kustomize build platform/policies` 여전히 **123객체**(T041 당시 값 — T098 G-PR2 시점(2026-12-22) 렌더 = 127객체 · NetworkPolicy 97), 렌더에 `assert` 문자열 0건(정책과 섞이지 않음).
 - `kubeconform -strict -ignore-missing-schemas`: Valid 4 · Invalid 0 · Skipped 1(ExternalSecret = CRD 스키마).
 - `bash tests/validate.sh`: **PASS 18 · FAIL 0 · WARN 4**(WARN 4는 기존 `platform/system-upgrade` k3s-upgrade 이미지
   4줄 그대로 — 이 디렉터리의 image 4줄은 전부 digest 병기라 새 WARN 없음). 검사 3(ExternalSecret ①②③④⑦)·
