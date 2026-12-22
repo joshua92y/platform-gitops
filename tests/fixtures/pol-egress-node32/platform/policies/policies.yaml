@@ -1,0 +1,39 @@
+# 픽스처 5.3 POL-egress — 노드 IP `/32` 목적지 규칙의 꼴(T098 G-PR1 · 계약 network-policy.md §외부 매트릭스 `monitoring` → 노드 A·B
+#   private IP 9100 행 「노드마다 ipBlock <노드 IP>/32 + ports TCP 9100 — /32 단일 주소라 except를 두지 않는다 · validate 5.3도 prefix 32에는
+#   요구하지 않는다」). 노드 주소는 실제 트리 상수(platform/policies/README.md §9)와 같은 값이지만 5.3은 주소 값을 대조하지 않으므로, 노드
+#   주소가 바뀌어도 이 픽스처는 고칠 필요가 없다(tests/README.md 「규칙」의 노드 주소 복제본 목록 밖).
+#   (1) allow-egress-node-exporter: 실제 트리와 같은 꼴(/32 둘 + TCP 9100 · except 없음) → 5.3 줄이 없어야 한다(통과 갈래 — positive의
+#       allow-kube-api /32도 같은 갈래를 지나지만, 여기서는 출발 ns monitoring · 목적지 둘의 꼴 그대로 고정한다)
+#   (2) allow-egress-node-exporter-noports: 같은 /32 둘인데 ports 없음 → 주소마다 5.3 POL-egress-ports FAIL(/32도 전 포트 개방은 금지) ·
+#       except 줄은 없어야 한다. 이 케이스 전에는 ports 없음을 0.0.0.0/0 규칙(pol-egress-ipblock)으로만 고정했다 — /32에서 ports 검사를 건너뛰는
+#       변이는 어느 케이스에도 걸리지 않았다
+#   (3) allow-egress-node-range: /32가 아니라 노드 대역(가짜 값 10.0.0.0/24 — pol-webhook-src/set과 같은 값)으로 넓힌 규칙 → except 예외는
+#       prefix 32에만 있으므로 5.3 POL-egress-except FAIL(예외를 /24까지 넓히는 변이를 잡는다 — pol-egress-ipblock은 0.0.0.0/0만 본다)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-egress-node-exporter, namespace: monitoring }
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to: [{ ipBlock: { cidr: 10.0.7.78/32 } }, { ipBlock: { cidr: 10.0.10.193/32 } }]
+      ports: [{ protocol: TCP, port: 9100 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-egress-node-exporter-noports, namespace: monitoring }
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to: [{ ipBlock: { cidr: 10.0.7.78/32 } }, { ipBlock: { cidr: 10.0.10.193/32 } }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-egress-node-range, namespace: monitoring }
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to: [{ ipBlock: { cidr: 10.0.0.0/24 } }]
+      ports: [{ protocol: TCP, port: 9100 }]
