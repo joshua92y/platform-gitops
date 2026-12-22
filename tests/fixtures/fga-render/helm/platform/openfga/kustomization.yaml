@@ -1,0 +1,194 @@
+# platform/openfga/ — OpenFGA v1.23.0(차트 openfga 0.4.3) · 외부 PG(CNPG `openfga` · verify-full) · preshared 인증 · 마이그레이션 = openfga-operator 0.1.0(하위 차트) (T082)
+#
+# 정본 계약(모노레포 specs/003-platform-foundation/):
+#   - contracts/gitops-repo.md §sync-wave 단일 표(wave 번호는 그 표에만) · §Application 규약(플랫폼 표준 syncPolicy · 워크로드 강화: helm 컴포넌트는
+#     values에 securityContext 4항목 명시) · §이미지(태그에 @sha256 병기) · §ExternalSecret 규약(store vault-platform · platform/ 접두 — validate 3.3) ·
+#     §validate.yml 4 「(T047) 차트 저장소 허용 목록」 openfga 행 · 「(T082) platform/openfga 렌더」(검사 16 FGA)
+#   - network-policy.md(ns identity = PSA restricted · ingress 8080 ← jt-dev · jt-prod / egress data 5432 /
+#     kube API 6443 = operator 파드만(allow-kube-api — T082 보정))
+#   - identity-admin-api.md(OPENFGA_API_URL 기본 http://openfga.identity.svc:8080 = Service `openfga` 포트 이름 http)
+#   - data-model.md §8(kv platform/db/openfga/owner `url` · kv platform/openfga/preshared `key`)
+#   설계: 모노레포 specs/003-platform-foundation/design/t082-design.md(D2 · D4 · D5).
+#
+# ⚠ 머지 = 배포다(automated). 머지 전에 운영자가 kv platform/openfga/preshared를 시드한다(README §0 — 모노레포 블록 R′ · W′1).
+#   시드 전에 머지하면 wave "0" ES가 SecretSyncedError → 그 sync가 Failed → 같은 리비전으로는 다시 시작하지 않는다.
+# ⚠ 마이그레이션(설계 D4 · 사용자 결정 Q2 = operator): 차트 기본(post-* 훅 Job + k8s-wait-for)은 Argo CD에서 교착한다. operator 모드에서는
+#   차트가 훅 Job · wait-for initContainer · 옛 RBAC를 렌더하지 않고(templates/job.yaml:1 · deployment.yaml:87–131 · rbac.yaml:1),
+#   operator가 Deployment `openfga`를 보고 Job `openfga-migrate`를 만든다(이미지 · env · securityContext · 볼륨 · 마운트 · nodeSelector를
+#   Deployment에서 그대로 복사 — operator internal/controller/helpers.go buildMigrationJob). 새 DB에서는 서버 readiness(grpc health —
+#   스키마 리비전 < 4면 NOT_SERVING)가 마이그레이션 끝까지 파드를 NotReady로 둔다(operator README 「How It Works」).
+#   Job은 Argo가 추적하지 않는 런타임 객체다(ownerReference = Deployment) — 렌더에는 없다.
+# ⚠ 차트 함정(렌더 실측 — 설계 D4-6):
+#   - helmCharts[].namespace는 operator 하위 차트에 필수다 — 그 템플릿만 metadata.namespace · RoleBinding 주체 ns를 .Release.Namespace로 쓴다
+#     (빠지면 `default`). 본 차트 객체는 ns를 쓰지 않는다(Argo destination이 채운다).
+#   - 차트에 automountServiceAccountToken 값이 없다(이슈 #117) — 아래 serviceaccount.yaml(SA `openfga` automount false) + patches로 막는다.
+#     Job은 파드 수준 automount를 복사하지 않으므로 SA 수준 false가 Job의 유일한 통제다.
+#   - playground 기본 true(preshared와 같이 켜면 서버가 기동 거부) · replicaCount 3 · pullPolicy Always · metrics on — 모두 아래에서 명시해 끈다/고친다.
+#   - prometheus.io/* 파드 어노테이션은 metrics off여도 렌더된다(templates/deployment.yaml:67–69 — 수집 행은 T098).
+#   - 컨테이너 포트 playground 3000 · profiler 3001은 꺼도 선언된다(리슨 0 · Service 포트 0 — 검사 16이 정확 집합으로 본다).
+#   - 최상위 values.schema.json이 additionalProperties: false라 최상위 키 오타는 렌더가 막는다. 하위 키 일부는 열려 있다 — 방어는 검사 16.
+#   - operator Role(opchart templates/role.yaml)의 쓰기 동사는 이름 제한이 없다(configmaps update · jobs delete/patch · deployments/status patch ·
+#     leases update — 같은 ns의 Authentik 블루프린트 ConfigMap도 고칠 수 있다). 아래 patches 둘째가 upstream 규칙 여섯을 `test`로 확인한 뒤
+#     operator가 쓰는 이름 넷(openfga-migration-status · openfga-migrate · openfga · openfga-operator-leader — operator helpers.go ·
+#     cmd/main.go)으로 좁힌다. 차트 판 올림으로 upstream 규칙이 바뀌면 `test`가 렌더를 실패시킨다(검사 16.0 — 다시 검토). create · list · watch는
+#     이름으로 좁힐 수 없어 남는다(설계 R-1 · U-1).
+#
+# 이 디렉터리가 만들지 "않는" 것: Namespace · PSA 라벨 · NetworkPolicy(→ platform/policies/) · CNPG Database · DatabaseRole · 그 비밀번호 ES
+#   (→ platform/cnpg-databases/) · CA 미러 pg-main-ca(→ platform/kafka-topics/) · store · model(→ 모노레포 infra/bootstrap/openfga-stores.sh) · Vault 값(운영자).
+#
+# 되돌리기(README §5): Application prune:false — revert 머지는 객체를 지우지 않는다. Deployment `openfga` → operator Deployment → ES 둘(Secret GC) →
+#   Role · RoleBinding · SA 둘 · Service 순으로 운영자가 지운다. DB `openfga`는 retain(platform/cnpg-databases) — store · 튜플이 남는다.
+#
+# ⚠ 전역 `namespace:` 변환기 · `commonLabels`를 두지 않는다(authentik · vault · reloader 선례) — 순수 매니페스트는 각자 metadata.namespace를 적는다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - serviceaccount.yaml           # SA `openfga`(automount false) — 서버 Deployment와 operator가 만드는 마이그레이션 Job이 쓴다
+  - externalsecrets.yaml          # 리소스 wave "0" — ExternalSecret 2(openfga-datastore · openfga-preshared) — 시드 전 머지 금지(README §0)
+
+helmCharts:
+  - name: openfga
+    repo: https://openfga.github.io/helm-charts   # HTTPS helm repo — `oci://` 접두 금지(허용 목록 행)
+    version: 0.4.3                                # appVersion v1.23.0. 대조용 실측(값 고정 아님 — 기록값은 tests/validate.sh): tgz sha256
+    releaseName: openfga                          # 필수 — fullname `openfga` → Service/Deployment `openfga`(identity-admin 기본 URL)
+    namespace: identity                           # 필수 — operator 하위 차트 객체 ns · RoleBinding 주체 ns(위 ⚠)
+    includeCRDs: false                            # 이 차트에는 CRD가 없다(명시만)
+    skipTests: true                               # helm test Pod(securityContext 없음 — PSA restricted 거부) 0
+    valuesInline:
+      replicaCount: 1                             # 차트 기본 3 — 과제 문면 1
+      image:
+        repository: openfga/openfga
+        tag: "v1.23.0@sha256:2a1b4ef95f2f27e6d420f11cf14390b4f537e699de8d18b6a07d8b355e11cf02"   # 멀티아치 인덱스 digest — 렌더 = repo:tag@digest
+        pullPolicy: IfNotPresent                  # 차트 기본 Always
+      serviceAccount:
+        create: false                             # 차트 SA 0 — 이름만 쓴다(아래 serviceaccount.yaml)
+        name: openfga
+      annotations:                                # Deployment `openfga` metadata.annotations(operator 어노테이션과 합쳐진다)
+        argocd.argoproj.io/sync-wave: "1"         # 리소스 수준 wave — ES(wave "0")가 SecretSynced여야 Deployment를 적용한다
+        reloader.stakater.com/auto: "true"        # T046 — ES Secret · pg-main-ca 변경 → 롤아웃(preshared 키는 기동 때 한 번 읽는다)
+      podSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 65532                          # 이미지 USER 65532(config 실측)
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      securityContext:                            # 서버 컨테이너 — operator가 마이그레이션 Job 컨테이너에 그대로 복사한다
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+        runAsNonRoot: true
+        readOnlyRootFilesystem: true
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 256Mi                           # CPU limit 없음(저장소 관례) — Job도 이 값을 쓴다(datastore.migrations.resources 비움)
+      nodeSelector:
+        role: platform
+      extraVolumes:
+        - name: pg-ca
+          secret:
+            secretName: pg-main-ca                # T056 미러(ca.crt만 — 소유 platform/kafka-topics)
+      extraVolumeMounts:
+        - name: pg-ca
+          mountPath: /etc/pg                      # kv url의 sslrootcert=/etc/pg/ca.crt(verify-full) — Job도 이 마운트를 복사한다
+          readOnly: true
+      datastore:
+        engine: postgres
+        uriSecret: openfga-datastore              # 차트가 키 `uri`로 읽는다(ES가 kv `url`을 `uri`로 옮긴다)
+        applyMigrations: true                     # operator 모드의 조건(false면 operator 어노테이션이 빠지고 마이그레이션 0)
+        maxOpenConns: 10                          # 서버 기본 30 — pg-main max_connections 100 공유(T097)
+        maxIdleConns: 5
+      authn:
+        method: preshared
+        preshared:
+          keysSecret: openfga-preshared           # 차트가 키 `keys`로 읽는다(쉼표 목록 — 지금 키 하나)
+      playground:
+        enabled: false                            # 차트 기본 true — preshared와 같이 켜면 서버가 기동을 거부한다
+      checkQueryCache:
+        enabled: true                             # 과제 문면 — GHSA-637h는 v1.23.0에서 고쳐졌다
+      log:
+        format: json
+        level: info
+      telemetry:
+        metrics:
+          enabled: false                          # 2112 수집 행 없음(T098)
+      openfga-operator:
+        enabled: true                             # 사용자 결정 Q2 — 마이그레이션을 operator가 맡는다
+        fullnameOverride: openfga-operator        # SA · Role · RoleBinding · Deployment 이름(기본 openfga-openfga-operator)
+        watchNamespace: identity                  # Role · RoleBinding · --watch-namespace(비우면 파드 ns — 명시)
+        image:
+          repository: ghcr.io/openfga/openfga-operator
+          tag: "0.1.0@sha256:bb0c5c12c9c70e1c030d7830a492f5dc13d44f6042340b397c7ea589c5b4fd78"   # 차트 appVersion 0.1.0 태그의 멀티아치 인덱스 digest
+          pullPolicy: IfNotPresent
+        podSecurityContext:                       # 차트 기본과 같다 — 명시(검사 16이 렌더 값을 본다)
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 65532
+          seccompProfile:
+            type: RuntimeDefault
+        leaderElection:
+          enabled: true                           # 차트 기본 — 롤아웃 중 두 파드가 겹쳐도 하나만 조정한다(Lease openfga-operator-leader)
+        metrics:
+          enabled: false                          # 차트 기본 — 인증 없는 HTTP(수집 행 없음)
+        migrationJob:
+          backoffLimit: 3                         # 차트 기본
+          activeDeadlineSeconds: 0                # 차트 기본 — 006 CONCURRENTLY 색인을 끊지 않는다(멈추면 운영자가 Job을 지운다 — README §3)
+          ttlSecondsAfterFinished: 300            # 차트 기본 — 성공 기록은 ConfigMap openfga-migration-status · Deployment 이벤트
+        resources:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            memory: 128Mi
+        nodeSelector:
+          role: platform
+
+patches:
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: openfga
+    patch: |-
+      - op: add
+        path: /spec/template/spec/automountServiceAccountToken
+        value: false
+  - target:
+      group: rbac.authorization.k8s.io
+      version: v1
+      kind: Role
+      name: openfga-operator
+    patch: |-
+      - op: test
+        path: /rules
+        value:
+          - { apiGroups: [apps], resources: [deployments], verbs: [get, list, watch] }
+          - { apiGroups: [apps], resources: [deployments/status], verbs: [patch] }
+          - { apiGroups: [batch], resources: [jobs], verbs: [get, list, watch, create, delete, patch] }
+          - { apiGroups: [""], resources: [configmaps], verbs: [get, list, watch, create, update] }
+          - { apiGroups: [coordination.k8s.io], resources: [leases], verbs: [get, list, watch, create, update] }
+          - { apiGroups: [""], resources: [events], verbs: [create, patch] }
+      - op: replace
+        path: /rules
+        value:
+          - { apiGroups: [apps], resources: [deployments], verbs: [get, list, watch] }
+          - { apiGroups: [apps], resources: [deployments/status], verbs: [patch], resourceNames: [openfga] }
+          - { apiGroups: [batch], resources: [jobs], verbs: [get, list, watch, create] }
+          - { apiGroups: [batch], resources: [jobs], verbs: [delete, patch], resourceNames: [openfga-migrate] }
+          - { apiGroups: [""], resources: [configmaps], verbs: [get, list, watch, create] }
+          - { apiGroups: [""], resources: [configmaps], verbs: [update], resourceNames: [openfga-migration-status] }
+          - { apiGroups: [coordination.k8s.io], resources: [leases], verbs: [create] }
+          - { apiGroups: [coordination.k8s.io], resources: [leases], verbs: [get, update], resourceNames: [openfga-operator-leader] }
+          - { apiGroups: [""], resources: [events], verbs: [create, patch] }

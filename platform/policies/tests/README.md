@@ -18,7 +18,7 @@ Job은 **dev scope 자격만** 받는다. prod 자격은 없다 — dev 자격�
 | `configmap-assert-config.yaml` | 비밀이 아닌 값(엔드포인트·DB/토픽/role 이름·합성 식별자) · 리소스 wave `"0"` |
 | `job-data-assert.yaml` | pg-main 6검사(T054가 `role-attrs` · `app-session-timeouts`를 더했다) + initContainer가 Dragonfly 7검사(T057이 `noauth` · `writer-set` · `reader-get` · `reader-set-denied` · `reader-cross-denied`를 더했다) · 리소스 wave `"1"` |
 | `job-kafka-assert.yaml` | Kafka 2검사 · 리소스 wave `"1"` |
-| `job-authz-assert.yaml` | OpenFGA 2검사 · **kustomization 밖**(T085까지 — 결정 D4) |
+| `job-authz-assert.yaml` | OpenFGA 6검사(직접 member · owner 상속 · 테넌트 경계) · **kustomization 밖**(T085까지 — 결정 D4) |
 
 리소스 wave(`argocd.argoproj.io/sync-wave` `"0"` · `"1"`)는 Application `platform-tests` **안의** 적용 순서다(ConfigMap · ES가 Healthy가 된 뒤 Job) — Application 표의 숫자가 아니다.
 ES를 Job별로 나눈 이유는 §자격 매핑.
@@ -40,7 +40,7 @@ SUMMARY: pass=<n> fail=<n>
 - 보조 줄은 `EVIDENCE:`(원문 증거)와 `NOTE:`(정리 작업 기록)뿐이다. 파서는 `^RESULT:`·`^SUMMARY:`만 본다.
 - **출력은 짧게 유지한다.** `cluster.tests.ps1`의 `np-2-*`와 모노레포 `data.tests.ps1`의 `job-2`는 `kubectl logs job/<이름> --tail=50`을 읽으므로,
   모든 `RESULT:`와 `SUMMARY:`는 마지막 50줄 안에 들어와야 한다(현재 최대 **15줄** = data-assert: pg `RESULT` 6 + initContainer 줄 8
-  (`RESULT` 7 + `NOTE:` 정리 1) + `SUMMARY` 1 · kafka-assert ≤ 5 · authz-assert ≤ 5 — **T075 GP-A 재계산**(`acl-list`가 `ACL LIST` 행을 더는 싣지 않는다 — `EVIDENCE:` 머리 1 + 행 ≤ 6이 빠졌다 · 검증 기록 T075 GP-A) ·
+  (`RESULT` 7 + `NOTE:` 정리 1) + `SUMMARY` 1 · kafka-assert ≤ 5 · authz-assert ≤ 8(T082) — **T075 GP-A 재계산**(`acl-list`가 `ACL LIST` 행을 더는 싣지 않는다 — `EVIDENCE:` 머리 1 + 행 ≤ 6이 빠졌다 · 검증 기록 T075 GP-A) ·
   kafka-assert는 T056 재계산. 이전 표기: T057 "22줄"(initContainer ≤ 15 = `RESULT` 7 + `EVIDENCE:` 머리 1 + ACL LIST ≤ 6(`head -n 6`) + `NOTE:` 정리 1 — dev aclfile 4사용자면 20줄) ·
   T054 "16줄"(initContainer ≤ 9 = `RESULT` 2) · 그 전 "11줄"은 ACL LIST 6줄 상한을 덜 센 값이었다(T054 전 data-assert 최대 = 14줄)).
   **kafka-assert ≤ 5 — T056 재계산(리뷰 r1 O5 · r2 K5 · O11)**(컨슈머 선기동 · `latency=` 토큰 · 프로듀서 오류 증거 · 비밀번호 형식 검사): `RESULT` 2 + `SUMMARY` 1 + `EVIDENCE:` ≤ 2. `EVIDENCE:`를 내는 경로는 roundtrip의
@@ -55,6 +55,9 @@ SUMMARY: pass=<n> fail=<n>
   EVIDENCE가 없으면 원인이 "마커 미수신"에 가려진다). 레코드 값은 찍지 않는다.
   미할당 · 컨슈머 조기 종료 · 지연 측정 불가는 사유를 `RESULT: FAIL` 줄 안에 싣는다. 컨슈머 · describe · 프로듀서의 출력은 전부 `/tmp` 파일로 가고 Job stdout에 섞이지 않는다
   (검증 기록 T056 — 모의 11경로 3–5줄).
+- **authz-assert ≤ 8줄(T082)**. 합성 튜플 2개를 A에 원자적으로 쓰고(`on_duplicate: ignore`), `HIGHER_CONSISTENCY`로 확인한 뒤 두 튜플을 지운다(`on_missing: ignore`).
+  파서는 기존 두 id와 새 네 id의 `RESULT:` 6줄, 마지막 `SUMMARY:` 1줄을 받는다. 정상 · HTTP/전송 오류 · 응답 형식 오류 · 정리 실패는 정리 `NOTE:` 1줄을 더해 8줄이다.
+  필수 값 결손 · 합성 입력 오류는 호출과 보조 줄 0, 여섯 id 모두 FAIL로 7줄이다. 입력값과 HTTP 응답 본문은 로그에 싣지 않는다. 정리 실패도 Job을 실패시킨다.
 - **data-assert 결과 파일 부재 fallback(T057 수정 라운드 r1)** = Dragonfly 7 id 전부 FAIL(`RESULT: FAIL <id> initContainer 결과 파일(/work/dragonfly.result)이 없다` · id 수 불변 · 출력 순서 그대로 · 줄 수 pg 6 + 7 + `SUMMARY` 1 = **14** · exit 1 — 이전에는 `acl-list` · `noperm` 2줄뿐이었다).
 - **data-assert 기동 유예(T057 수정 라운드 r2)**: initContainer는 필수 값 확인 직후 비인증 `PING`으로 Dragonfly 연결을 최대 15회(1초 간격) 기다린다 — **줄을 내지 않고** `noauth` 근거 끝 ` wait=<n>s` 토큰 하나만 더한다
   (줄 수 · 최대 줄 수(위 항목) 불변 · 지연 상한 = REJECT면 ≈ 15 s · 패킷이 버려져 `-t 2` 시간 초과가 나면 ≈ 15 × (2 + 1) = 45 s — Job `activeDeadlineSeconds` 300 안 · 검사 id 표 `noauth` 행).
@@ -93,7 +96,11 @@ kubectl -n jt-dev logs job/data-assert | grep 'NOPERM'          # 읽기 전용 
 | `kafka-assert` | `roundtrip` | dev 토픽에 produce → 같은 토픽에서 마커 consume 성공(경과 시간 함께 출력). **T056**: 컨슈머를 먼저 띄워 파티션 할당(describe의 CONSUMER-ID 행)을 확인한 뒤 produce하고, PASS 근거에 `latency=<n>ms`를 **정확히 1개** 찍는다 — **latency = 마커 수신 시각 − 레코드 CreateTime(ms · 둘 다 이 파드의 시계)** · spec US3 AC3의 **5 s 기준은 이 값**이다(모노레포 `kafka.tests.ps1` job-k-3 ≤ 5000). 같은 줄의 벽시계 `produce→consume <n>s`(produce 시작 ~ 마커 수신 · 프로듀서 JVM 기동 포함)는 Job 자체 상한 `KAFKA_ROUNDTRIP_DEADLINE_S` 판정용이다. 실패 줄에는 토큰이 없다. **리뷰 r1 O5**: 할당 확인은 **자기 멤버**(실행마다 고유 `client.id` = `kafka-assert-<pid>-<epoch>`)의 행만 본다(직전 실행의 옛 멤버 행을 준비로 오인하지 않는다) · 마커 미수신 · produce 실패 경로는 `EVIDENCE: producer 마지막 오류:`를 함께 낸다(§로그 계약). **리뷰 r2 K5 · O11**: `KAFKA_PASSWORD`가 base64url 형식이 아니면 JVM을 띄우기 전에 이 id와 `cross-env-denied`를 함께 FAIL로 닫는다(값 미출력) · 진단 줄은 전부 `safe_tail` 규칙(§로그 계약) — produce rc≠0의 RESULT 줄은 스택 꼬리(`\t... N more`)가 아니라 원인 줄을 싣는다 | quickstart §US3 · T051 인계(모노레포 build-notes 「T050 · T051」 토큰 형식) |
 | | `cross-env-denied` | 같은 dev 자격으로 **prod 토픽** write 시도 → 인가 거부(`TopicAuthorizationException`). 비밀번호 형식이 base64url이 아니면 roundtrip과 같은 사유로 FAIL(리뷰 r2 K5) · 인가 거부가 아닌 실패의 꼬리는 `safe_tail`(리뷰 r2 K5) | quickstart §US3 · T056 ACL |
 | `authz-assert` | `check-allowed` | 튜플이 있는 테넌트에 대한 `check` → `allowed=true` | quickstart §US4 5 |
-| | `cross-tenant-false` | 튜플이 없는 다른 테넌트 object → `allowed=true`가 아님 | quickstart §US3·§US4 |
+| | `cross-tenant-false` | 직접 member 주체가 튜플 없는 B에서 `member=false` | quickstart §US3·§US4 |
+| | `check-member-allowed` | A의 직접 `member` 튜플 → `member=true` | T082 · T078 fga-1 |
+| | `check-owner-allowed` | A의 별도 합성 주체에는 `owner`만 쓴다. `owner=true`와 상속된 `member=true`를 모두 확인한다 | T082 · T078 fga-2 |
+| | `cross-tenant-member-false` | A의 직접 member 주체가 B에서 `member=false` | T082 · T078 fga-3 |
+| | `cross-tenant-owner-false` | A의 owner 주체가 B에서 `owner=false` | T082 · T078 fga-4 |
 
 **판정은 fail-closed다.** 필요한 환경변수·CA 파일이 없거나 호출이 실패하면 해당 검사는 조용히 넘어가지 않고
 `RESULT: FAIL`이 되고 종료 코드가 1이 된다.
@@ -131,7 +138,7 @@ kubectl -n jt-dev logs job/data-assert | grep 'NOPERM'          # 읽기 전용 
 | data-assert(init) | `redis:8.8.2-alpine` | `redis-cli`(Dragonfly는 Redis 프로토콜 호환) |
 | data-assert | `postgres:18.6-alpine` | `psql`(서버는 CNPG major 18) |
 | kafka-assert | `apache/kafka:4.3.1` | 브로커와 같은 버전의 콘솔 도구. `edenhill/kcat:1.7.1`은 Docker Hub 매니페스트가 **amd64 단일**이라 arm64 노드에서 못 쓴다(registry v2 API 실측 2026-09-08) |
-| authz-assert | `curlimages/curl:8.22.0` | OpenFGA HTTP API 호출 2건뿐 |
+| authz-assert | `curlimages/curl:8.22.0` | OpenFGA HTTP API 호출 7건(write 1 · check 5 · delete 1) |
 
 - digest는 2026-09-08에 Docker Hub registry v2 API로 조회한 **manifest index** sha256이며 네 개 모두
   `linux/arm64` 항목을 포함한다(노드 2대 = Ampere A1).
@@ -279,7 +286,7 @@ Job의 `spec.template`은 immutable이라 Argo CD가 같은 이름의 Job을 갱
 | Kafka 컨슈머 그룹 이름 | `dev-identity-admin-assert` — **해소(T056)**: KafkaUser `dev-identity-admin`의 ACL ⓑ group **prefix** `dev-identity-admin-` · `Read`(data-model §6 ACL 행(2026-10-16 정정 — 모노레포 `9442b14`) — gitops `platform/kafka-topics/kafkausers.yaml`) 안에 든다. ConfigMap 값은 그대로다(prod 그룹 접두 `identity-admin-`과 교차하지 않는다) · ConfigMap 머리 주석의 「T056에서 확인」 문구도 확정 문구로 바꿨다(리뷰 r2 S9 — 주석은 렌더에서 빠진다) | T056 확정 |
 | kafka-assert 동시 JVM 메모리(T056) | roundtrip이 컨슈머(`-Xmx256m`)를 띄운 채 describe(`-Xmx128m` — 이 호출만 낮춘다) · 프로듀서(`-Xmx256m`)를 띄워 **JVM 2개가 동시에** 돈다(힙 상한 합 ≤ 512Mi) — limit 640Mi 안이라고 보지만 실측 전이다(`resources` 주석도 이 내용으로 정정 — 리뷰 r1 S6 · O4a) | T059 첫 실행(OOMKilled 0 · `kubectl top`) — **완료(2026-11-02 · PR #57 → main edf28559…)**: Job Complete 37초(`backoffLimit 0` — OOMKilled 0) · `kubectl top` 수치는 미실측 |
 | roundtrip 준비 확인 · 지연 실측(T056) | 할당 확인 상한 60 s(2 s 간격 describe · 자기 멤버 = CLIENT-ID가 이 실행의 `client.id`인 행만) · 선기동 컨슈머 유휴 상한 = `(60 + KAFKA_ROUNDTRIP_DEADLINE_S) × 1000 + KAFKA_CONSUME_TIMEOUT_MS` ms(= 110000 — `KAFKA_CONSUME_TIMEOUT_MS`의 뜻이 "소비 대기"에서 "유휴 여유분"으로 바뀌었다 · ConfigMap의 그 키 위에 같은 뜻의 주석을 달았다 — 리뷰 r2 S9) · `latency=<n>ms`는 모의로만 확인(모의 185–440 ms — r1 · r2 실행 · 가짜 컨슈머의 폴링 잡음 · 고정 시계 123 ms — 검증 기록 T056) | T059 첫 실행(할당 소요 · latency 값 · job-k-3) — **완료(2026-11-02 · PR #57 → main edf28559…)**: latency=304ms · 벽시계 3s · job-k-3 PASS(≤ 5000ms) · 할당 소요는 로그에 따로 찍히지 않는다(Job 전체 37초 — 이미지 pull 9초 포함) |
-| OpenFGA Service DNS | `openfga.identity.svc:8080` — helm 릴리스 이름에 따라 달라진다 | T082 |
+| OpenFGA Service DNS | `openfga.identity.svc:8080` — 릴리스 `openfga`, Service `openfga`의 `http` 포트 8080 | T082 확정 |
 | `roundtrip` 상한 | `KAFKA_ROUNDTRIP_DEADLINE_S=30`(JVM 기동 포함 벽시계). quickstart의 "≤ 5초"는 메시지 경로 기준이라 값이 다르다 | 첫 실행 시 실측 후 조정 — **실측(2026-11-02 · PR #57 → main edf28559…)**: 벽시계 3s · latency=304ms — 상한 안(값은 그대로) |
 | authz 검사 데이터 | 합성 식별자(`ASSERT_*`)를 Job이 직접 쓰고 지운다 | 아래 §후속 결정 |
 

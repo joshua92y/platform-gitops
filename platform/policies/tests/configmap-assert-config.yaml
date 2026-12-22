@@ -13,7 +13,7 @@
 #   - Kafka 토픽·사용자         tasks.md T056(`dev.identity-admin.session.revoked` · KafkaUser `dev-identity-admin`)
 #   - Kafka bootstrap 호스트    Strimzi 관례 `<cluster>-kafka-bootstrap`(T055 클러스터 이름 `jt-kafka`, listener `tls` 9093) — **계약 미기재, T055에서 확인**
 #   - Kafka 컨슈머 그룹 — T056 확정: KafkaUser `dev-identity-admin` ACL group prefix `dev-identity-admin-` Read(data-model §6 2026-10-16 정정 · platform/kafka-topics/kafkausers.yaml)
-#   - OpenFGA 주소              ns `identity`, 매트릭스 `jt-dev → identity 8080`(network-policy.md :83). Service 이름은 T082 helm 릴리스 이름 — **T082에서 확인**
+#   - OpenFGA 주소              ns `identity`, 매트릭스 `jt-dev → identity 8080`(network-policy.md :83). T082 확인: 릴리스 `openfga` → Service `openfga` · http 8080
 #
 # 값을 바꿀 때: 정책(NetworkPolicy)의 포트를 벗어나는 주소·포트를 넣지 않는다. 이 Job이 쓰는 경로는
 # 매트릭스에 이미 있는 행(`jt-dev → data 5432·9093·6379`, `jt-dev → identity 9000·8080`)뿐이며,

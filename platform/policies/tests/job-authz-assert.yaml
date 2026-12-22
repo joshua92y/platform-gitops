@@ -3,17 +3,14 @@
 # 계약 hostnames-and-access.md §자격이 필요한 검사: OpenFGA `check` 결과(다른 테넌트는 false)는 이 Job이
 # 확인하고 tester는 `kubectl -n jt-dev logs job/authz-assert`만 읽는다.
 #
-# 검사 id(quickstart §US3·§US4 5): check-allowed · cross-tenant-false — 로그 계약은 README.md §로그 계약.
+# 검사 id와 순서는 README.md §로그 계약을 따른다. 기존 둘과 T078이 읽는 네 RESULT를 출력한다.
 #
-# 클라이언트: `fga` CLI 대신 OpenFGA HTTP API를 curl로 호출한다. 이유는 (1) 검사가 write·check 두 호출뿐이고,
-#   (2) 이미지가 작아 arm64 digest 핀이 단순하며, (3) 응답 판정을 문자열 매칭 한 줄로 fail-closed 하게
-#   할 수 있어서다. 도달 경로는 매트릭스의 `jt-dev → identity 8080` 행(network-policy.md :83)뿐이다.
+# 클라이언트는 OpenFGA HTTP API(write · check)를 호출한다. 매트릭스의 `jt-dev → identity 8080`을 사용한다.
+# ConfigMap `assert-config`의 합성 식별자(ASSERT_*)로 A에 직접 member와 별도 owner를 만들고 끝에 둘 다 지운다.
+# 직접 member 튜플이 없는 owner의 member 권한은 모델 `member: [user] or owner`의 상속 결과다.
 #
-# 검사 데이터: **합성 식별자**(ConfigMap `assert-config`의 `ASSERT_*`)를 쓰고, Job이 자기가 쓴 튜플을
-#   마지막에 지운다. seed_tenant가 만든 실제 테넌트를 단언 대상으로 삼는 안은 README §후속 결정에 남겼다.
-#
-# 실행 시점: **지금은 렌더 밖이다**(T059 결정 D4) — `kustomization.yaml` resources에 이 파일과 ES `assert-authz-env`가 없다(kv `dev/openfga/*` 미시드 ·
-#   OpenFGA 뼈대 T082). T085(US4 E2E)가 두 줄을 다시 넣으면 Application `platform-tests`(T059)가 적용한다 — 리소스 wave "1" · 재실행 모델 B(README §재실행 모델).
+# T085에서 이 Job과 ExternalSecret `assert-authz-env`를 resources에 넣으면 Application `platform-tests`가 적용한다.
+# 리소스 wave "1" · 재실행 모델 B(README §재실행 모델).
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -61,77 +58,89 @@ spec:
               fail=0
               ok() { pass=$((pass + 1)); printf 'RESULT: PASS %s\n' "$*"; }
               ng() { fail=$((fail + 1)); printf 'RESULT: FAIL %s\n' "$*"; }
+              summary() { printf 'SUMMARY: pass=%d fail=%d\n' "$pass" "$fail"; }
+              fail_all() {
+                for id in check-allowed cross-tenant-false check-member-allowed check-owner-allowed cross-tenant-member-false cross-tenant-owner-false; do
+                  ng "$id $1"
+                done
+                summary
+                exit 1
+              }
 
               miss=''
               for v in OPENFGA_URL OPENFGA_STORE_ID OPENFGA_TOKEN ASSERT_USER ASSERT_RELATION ASSERT_OBJECT_TYPE ASSERT_TENANT_A ASSERT_TENANT_B; do
                 eval "val=\${$v:-}"
                 [ -n "$val" ] || miss="$miss $v"
               done
-              if [ -n "$miss" ]; then
-                ng "check-allowed 필수 값 없음:$miss"
-                ng "cross-tenant-false 필수 값 없음:$miss"
-                printf 'SUMMARY: pass=%d fail=%d\n' "$pass" "$fail"
-                exit 1
-              fi
+              [ -z "$miss" ] || fail_all "필수 값 없음:$miss"
+              [ "$ASSERT_RELATION" = member ] || fail_all '검사용 직접 관계는 member여야 한다'
+              [ "$ASSERT_TENANT_A" != "$ASSERT_TENANT_B" ] || fail_all '합성 테넌트 A와 B가 같음'
 
               API="$OPENFGA_URL/stores/$OPENFGA_STORE_ID"
-              # $1 = 경로, $2 = JSON 본문. 응답 본문은 /tmp/resp.json, 표준출력은 HTTP 상태 코드.
-              # 토큰은 헤더로만 쓰고 어디에도 출력하지 않는다.
+              # 본문은 파드 안에서만 판독한다. curl 전송 실패는 HTTP 상태와 별도로 확인한다.
               call() {
-                curl -sS -o /tmp/resp.json -w '%{http_code}' --max-time 15 -X POST \
-                  -H "Authorization: Bearer $OPENFGA_TOKEN" \
-                  -H 'Content-Type: application/json' \
-                  --data "$2" "$API$1" 2>/tmp/curl.err
+                curl -q -sS -o /tmp/resp.json -w '%{http_code}' --max-time 15 -X POST \
+                  -H "Authorization: Bearer $OPENFGA_TOKEN" -H 'Content-Type: application/json' \
+                  --data "$2" "$API$1" 2>/dev/null
               }
               tuple() {
-                printf '{"user":"%s","relation":"%s","object":"%s:%s"}' \
-                  "$ASSERT_USER" "$ASSERT_RELATION" "$ASSERT_OBJECT_TYPE" "$1"
+                printf '{"user":"%s","relation":"%s","object":"%s:%s"}' "$1" "$2" "$ASSERT_OBJECT_TYPE" "$3"
+              }
+              check_answer() {
+                # CheckResponse의 allowed 불리언 필수. trace를 요청하지 않아 resolution은 생략되거나 빈 문자열이다.
+                dto=$(tr '\000\r\n' '?  ' | sed -E 's/[[:space:]]*([{},:])[[:space:]]*/\1/g')
+                for value in true false; do
+                  case "$dto" in
+                    "{\"allowed\":$value}"|"{\"allowed\":$value,\"resolution\":\"\"}"|"{\"resolution\":\"\",\"allowed\":$value}")
+                      printf '%s' "$value"; return ;;
+                  esac
+                done
+                printf 'CheckResponse 형식 오류'
+              }
+              check() {
+                if ! http=$(call /check "{\"tuple_key\":$1,\"consistency\":\"HIGHER_CONSISTENCY\"}"); then
+                  printf '전송 실패'; return
+                fi
+                if [ "$http" != 200 ]; then printf 'HTTP %s' "$http"; return; fi
+                check_answer </tmp/resp.json
+              }
+              result() {
+                if [ "$2" = "$3" ]; then ok "$1 allowed=$3"; else ng "$1 기대 allowed=$3, 관측 $2"; fi
               }
 
-              # 중첩 따옴표를 피하려고 튜플 JSON을 먼저 변수에 만든다.
-              ta=$(tuple "$ASSERT_TENANT_A")
-              tb=$(tuple "$ASSERT_TENANT_B")
+              # A에만 두 튜플을 쓴다. owner 주체는 직접 member 튜플을 받지 않아 상속을 독립적으로 확인할 수 있다.
+              owner_user="${ASSERT_USER}-owner"
+              member_a=$(tuple "$ASSERT_USER" "$ASSERT_RELATION" "$ASSERT_TENANT_A")
+              owner_a=$(tuple "$owner_user" owner "$ASSERT_TENANT_A")
+              keys="[$member_a,$owner_a]"
+              w=$(call /write "{\"writes\":{\"tuple_keys\":$keys,\"on_duplicate\":\"ignore\"}}") || w='전송 실패'
+              case "$w" in
+                200|201)
+                  member=$(check "$member_a")
+                  other_member=$(check "$(tuple "$ASSERT_USER" member "$ASSERT_TENANT_B")")
+                  owner=$(check "$owner_a")
+                  inherited=$(check "$(tuple "$owner_user" member "$ASSERT_TENANT_A")")
+                  other_owner=$(check "$(tuple "$owner_user" owner "$ASSERT_TENANT_B")")
+                  ;;
+              esac
 
-              # 0) 검사용 튜플을 dev store에 쓴다(이전 실행이 남긴 같은 튜플이면 그대로 진행).
-              w=$(call /write "{\"writes\":{\"tuple_keys\":[$ta]}}")
-              if [ "$w" = "200" ] || [ "$w" = "201" ]; then
-                wrote=1
-              elif [ "$w" = "400" ] && grep -q 'already exists' /tmp/resp.json; then
-                wrote=1
+              # write 응답이 유실됐어도 합성 튜플을 정리한다. 삭제 결과까지 확인한 뒤 여섯 결과를 확정한다.
+              d=$(call /write "{\"deletes\":{\"tuple_keys\":$keys,\"on_missing\":\"ignore\"}}") || d='전송 실패'
+              printf 'NOTE: 합성 튜플 2개 정리 HTTP %s\n' "$d"
+              case "$w" in 200|201) ;; *) fail_all "검사 튜플 write 실패($w)" ;; esac
+              case "$d" in 200|201) ;; *) fail_all "검사 튜플 정리 실패($d)" ;; esac
+
+              result check-allowed "$member" true
+              result cross-tenant-false "$other_member" false
+              result check-member-allowed "$member" true
+              if [ "$owner" = true ] && [ "$inherited" = true ]; then
+                ok 'check-owner-allowed owner=true member=true'
               else
-                wrote=0
-                printf 'EVIDENCE: write HTTP %s %s\n' "$w" "$(head -c 160 /tmp/resp.json | tr '\n' ' ')"
+                ng "check-owner-allowed owner 기대 true, 관측 $owner / member 기대 true, 관측 $inherited"
               fi
-
-              # ① check-allowed — 튜플이 있는 테넌트는 allowed=true
-              if [ "$wrote" -ne 1 ]; then
-                ng "check-allowed 검사 튜플 write 실패(HTTP $w) — 인증·모델·store id를 확인한다"
-              else
-                c=$(call /check "{\"tuple_key\":$ta}")
-                if [ "$c" = "200" ] && grep -qE '"allowed"[[:space:]]*:[[:space:]]*true' /tmp/resp.json; then
-                  ok "check-allowed ${ASSERT_USER} ${ASSERT_RELATION} ${ASSERT_OBJECT_TYPE}:${ASSERT_TENANT_A} -> allowed=true"
-                else
-                  ng "check-allowed HTTP $c 응답: $(head -c 160 /tmp/resp.json | tr '\n' ' ')"
-                fi
-              fi
-
-              # ② cross-tenant-false — 튜플이 없는 다른 테넌트는 allowed=true 가 아니어야 한다.
-              c=$(call /check "{\"tuple_key\":$tb}")
-              if [ "$c" != "200" ]; then
-                ng "cross-tenant-false check 호출 실패(HTTP $c): $(head -c 160 /tmp/resp.json | tr '\n' ' ')"
-              elif grep -qE '"allowed"[[:space:]]*:[[:space:]]*true' /tmp/resp.json; then
-                ng "cross-tenant-false 튜플이 없는 ${ASSERT_OBJECT_TYPE}:${ASSERT_TENANT_B} 에 allowed=true (테넌트 경계 회귀)"
-              else
-                ok "cross-tenant-false ${ASSERT_OBJECT_TYPE}:${ASSERT_TENANT_B} -> allowed 아님 ($(head -c 60 /tmp/resp.json | tr '\n' ' '))"
-              fi
-
-              # 정리 — 이 Job이 쓴 튜플을 지운다(판정에는 넣지 않고 기록만 남긴다).
-              if [ "$wrote" -eq 1 ]; then
-                d=$(call /write "{\"deletes\":{\"tuple_keys\":[$ta]}}")
-                printf 'NOTE: 검사 튜플 삭제 HTTP %s\n' "$d"
-              fi
-
-              printf 'SUMMARY: pass=%d fail=%d\n' "$pass" "$fail"
+              result cross-tenant-member-false "$other_member" false
+              result cross-tenant-owner-false "$other_owner" false
+              summary
               [ "$fail" -eq 0 ] || exit 1
           envFrom:
             - secretRef:
