@@ -69,7 +69,7 @@ spec:
     #   source 는 gitops 저장소뿐이다. T046·T052 와 같이 컴포넌트와 **같은 PR** 에서 지운다 — 이 줄을 `source.repoURL` 로 쓰는 Application 이 처음부터 0 이다.
     #   차트 출처 통제는 `tests/validate.sh` 검사 12.1 허용 목록의 `strimzi-kafka-operator` · `oci://quay.io/strimzi-helm` 행(계약 §validate.yml 4 표 2026-10-16)이 맡는다.
     #   아래 "OCI 레지스트리 표기" 질문에도 jetstack 과 같이 답하지 않고 사라진다. 확인 절차는 위와 같다.
-    # openfga 두 줄(`oci://ghcr.io/openfga/helm-charts` · `ghcr.io/openfga/helm-charts`)은 **지웠다(T082 PR-2)** — D7 규칙(인플레이트 컴포넌트는 sourceRepos 밖) 그대로.
+    # openfga 두 줄(`oci://ghcr.io/openfga/helm-charts` · `ghcr.io/openfga/helm-charts`)은 **지웠다(T082 PR-2)** — D7 규칙의 일곱 번째 실행.
     #   `platform-openfga` 도 kustomize `helmCharts` 인플레이트(`platform/openfga/kustomization.yaml`, `repo: https://openfga.github.io/helm-charts` —
     #   HTTPS helm repo 라 `oci://` 접두 없음 · 하위 차트 `openfga-operator` 는 같은 tgz 안)라 Application source 는 gitops 저장소뿐이고, 두 줄은
     #   아무것도 통제하지 않았다(이 저장소가 차트를 받는 곳도 그 ghcr.io 경로가 아니다). 컴포넌트(T082 PR-1 #67)보다 **뒤에** 지운다 — PR-1 을 관문 `skip`
