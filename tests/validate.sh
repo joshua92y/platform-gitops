@@ -296,6 +296,52 @@
 #                           이미지 · env · 배치 · 어노테이션 · 훅 · 객체 집합 · 리소스 · 볼륨(16.1–12). 모든 렌더의 ExternalSecret ·
 #                           ClusterExternalSecret 소비자와 operator 전용 객체(16.13 · 16.15), identity의 kube API 정책(16.14 — null은
 #                           키 없음과 같고 판독할 수 없는 꼴은 닿는다고 본다)은 부분 트리에서도 확인한다.
+#   17   MON                (T098 · 계약 §validate.yml 4 「(T098 보정 2026-12-14 · 2026-12-15 리뷰 r1 · r2 · r3) platform/monitoring 렌더(검사 17 MON)」 ⓪–⑭ — 검사 번호 · 이름 ·
+#                           FAIL 조건의 정본은 그 계약 줄이고 아래는 요약이다). 렌더 = platform/monitoring의 kustomize 렌더(검사 1의 것). 상수 MON_*는 계약 줄의 사본이고
+#                           판 올림 기록값 넷(MON_CHART_PINS · MON_ALLOY_TAGS · MON_IMAGE_PINS · MON_CR_SPECS)과 (r2) Alloy 설정 기록(MON_CFG_SHA · MON_CFG_COMPONENTS ·
+#                           MON_CFG_RULES · MON_CFG_TOKEN_SRC · MON_CFG_FILES · MON_CFG_PATH_RULES · r3 MON_CFG_TOKEN_TLS · MON_CFG_RESDET)만 계약 밖이다. values 문장은 kustomization에 차트 항목이 있을
+#                           때만 대조한다(저장소 루트에서는 항목이 필수 — 17.0). 부분 트리에서 디렉터리 · Alloy CR이 없으면 대상 없음(② 뒤쪽 · 17.13은 돈다).
+#   17.0 MON-render         fail-closed: 렌더 없음 · Alloy CR k8s-monitoring-alloy-metrics · -logs가 이름마다 정확히 하나가 아님 · yq 추출 실패 · release-info 판 판독 실패 ·
+#                           Alloy 설정 판독 실패(MON_AWK_SCAN — POSIX awk · r1: 줄마다 블록 머리 · 속성 · 닫는 괄호 셋 가운데 하나 — 한 줄 블록 · 그 밖의 줄 = 실패 ·
+#                           r2 ⑭ ⓒ: 문자열 · 주석 밖 점 옆 공백 · 점으로 시작하거나 끝나는 줄 = 실패) ·
+#                           저장소 루트에서 디렉터리 · CR · helmCharts 항목(r1) 없음 / charts/ 캐시(chart_cache_ok — 16.0과 공용) / helmCharts 항목이 있으면 그 판의 차트
+#                           tgz sha256 = MON_CHART_PINS(15.0과 같은 받는 꼴 — 상한만 다르다) · release-info build_info version = 그 판
+#   17.1 MON-image          렌더 파드 컨테이너 image @sha256 · = MON_IMAGE_PINS '<판>/<컨테이너>'(글자 그대로) · helm-chart-toolbox-kubectl 0 / Alloy CR spec.image = 정확히
+#                           {tag: MON_ALLOY_TAGS, digest: 기록값} · spec.configReloader.image = 정확히 {digest: 기록값}(4b가 못 보는 자리)
+#   17.2 MON-dest           Secret · ExternalSecret 0 · values destinations 셋 · Alloy 설정 remote.kubernetes.secret = grafana-cloud-credentials/monitoring(설정마다 ≥ 1) /
+#                           (r1) ConfigMap data 키 = MON_CM_KEYS · binaryData 0 · 내보내기 · 원격 컴포넌트 = MON_CFG_SENDERS · 그 안 url · endpoint = MON_CFG_URLS · headers =
+#                           MON_CFG_HEADERS · remote.kubernetes.secret 참조 = MON_CFG_SECREF 컴포넌트 안에서만 / (r2 ⑭ ⓒ) url · endpoint 대조 · 자격 참조는 모든 컴포넌트
+#                           (내보내기 밖 = 수신기 endpoint 둘) · 자격 참조 꼴 = .<목적지>뿐(색인 꼴 0) / (저장소 렌더 전체) target grafana-cloud-credentials인 ES =
+#                           secrets/monitoring · 배달자 렌더에만 · 꼴(store · Owner · data 키 7 · dataFrom 0) · 저장소 루트에서 배달자 렌더에 정확히 하나
+#   17.3 MON-token          values bearerToken false · namespaces · 비지 않은 bearer_token_file = MON_BTF_SCRAPES(kubelet 계열) · bearer_token 속성 · authorization 블록 0 /
+#                           (r1) 비지 않은 bearer_token_file은 그 셋 직속 · MON_KUBELET_TOKEN뿐 · _file 속성 = MON_CFG_FILE_ATTRS · ca_file = 그 셋 tls_config 안 MON_KUBELET_CA ·
+#                           SA 토큰 경로(run/secrets · serviceaccount) 그 두 자리 밖 0 · MON_CFG_FORBID_ATTRS · 글자 bearer_token(라벨 · 값) · MON_CFG_FORBID_BLOCKS 0 · prometheus.scrape "platform"
+#                           honor_labels = true 정확히 한 번
+#   17.4 MON-rbac           values operator 자기 ns · ClusterRole 0 · 차트 RBAC 끔(r1) · ClusterRole 집합 = MON_CLUSTERROLES · 규칙 = MON_RBAC_RULES(r1: 모든 역할 기록 —
+#                           KSM 열둘 · operator 다섯) · ClusterRole의 secrets 0 · 모든 역할의 MON_RBAC_FORBID_VERBS · _RES · apiGroup * 0(r1) · KSM --resources =
+#                           MON_KSM_RESOURCES · operator WATCH_NAMESPACE · 바인딩 = MON_BINDINGS · 파드 serviceAccountName = MON_POD_SAS(r1) · CR rbac.create false ·
+#                           networkPolicy · ingress 끔
+#   17.5 MON-host           node-exporter hostNetwork true · hostPID · hostIPC 아님 · hostPath = MON_NE_HOSTPATHS 읽기 전용 · mountPropagation = MON_NE_PROPAGATION / 그 밖
+#                           파드 host* · hostPath · hostPort 0 / CR alloy.mounts · controller.volumes.extra 정확히 · hostPath 0 · controller host 키 0
+#   17.6 MON-sc             모든 컨테이너 ape false · drop = [ALL] · add 0 · privileged 0 · runAsNonRoot · 실효 seccomp RuntimeDefault(r1) · node-exporter runAsUser ·
+#                           readOnlyRootFilesystem · automount false / CR alloy.securityContext = MON_ALLOY_SC · configReloader.securityContext 0 · enableReporting false
+#   17.7 MON-place          values presets · CR controller.type · replicas · nodeSelector · Deployment replicas 1 · nodeSelector · DaemonSet nodeSelector
+#   17.8 MON-port           CR extraPorts = MON_PORTS_METRICS(r1: appProtocol 포함) · 항목 키 = MON_PORT_KEYS(r1) · alloy-logs 0 · 렌더 Service 노출 필드(type ClusterIP ·
+#                           externalIPs · LB · nodePort 0) · Service spec = MON_SVC_SPECS(r1 — 글자 그대로)
+#   17.9 MON-hook           values waitForAlloyRemoval false · 어노테이션 helm.sh/hook* · argocd.argoproj.io/hook* 0(객체 · 파드 템플릿) · Job · CronJob · Pod 0
+#   17.10 MON-crd           CRD = 정확히 MON_CRD 하나 · argocd.argoproj.io/sync-options = MON_CRD_SYNC
+#   17.11 MON-feature       release-info feature 집합 = MON_FEATURES · collector = MON_COLLECTORS · values applicationObservability(r1: metrics 끔) · Alloy 설정
+#                           prometheus.operator.* 0 · otelcol.receiver.otlp › output 속성 = MON_OTLP_OUTPUT(r1)
+#   17.12 MON-objects       객체 (group, kind, 이름) = MON_OBJECTS(23) · namespaced = monitoring · 클러스터 범위 ns 키 0 · 한 번씩 · 그 밖 0 / (r1) CR spec = MON_CR_SPECS
+#                           '<판>/<CR>'(글자) · 키 = MON_CR_KEYS · 고정 값 = MON_CR_FIXED
+#   17.13 MON-scope         (저장소 렌더 전체) Alloy CR · CRD · 정적 RBAC 이름(MON_SCOPE_RBAC) · MON_SCOPE_SAS를 주체로 가진 바인딩은 platform/monitoring 렌더에만
+#   17.14 MON-cfg           (r2 · 계약 ⑭ — Alloy 설정 겹 방어 · 층마다 따로) ⓐ 두 config.alloy sha256 = MON_CFG_SHA '<판>/<ConfigMap>'(판독 실패에서도) · ⓑ 컴포넌트 자리
+#                           블록 경로 = MON_CFG_COMPONENTS · 이름 ∈ MON_CFG_KINDS · ⓓ 대상 재작성 rule = MON_CFG_RULES · kubelet 계열 셋 대상 출처 = MON_CFG_TOKEN_SRC ·
+#                           속성 경로 = MON_CFG_TOKEN_ATTRS · bearer_token_file은 MON_CFG_TOKEN_CHAIN 스크레이프에만 · MON_CFG_FORBID_TRANSPORT 0 · ⓔ 파일 읽기 종류
+#                           (MON_CFG_FILE_KINDS_RE) 컴포넌트 · 속성 = MON_CFG_FILES · 경로 rule = MON_CFG_PATH_RULES · 글자 __path는 rule target_label 밖 0 · SA 토큰
+#                           경로(MON_AWK_SAPATH — 해독 · 이어 붙임 · 정규화 · 글롭) kubelet 계열 두 자리 밖 0 / ⓒ는 17.0(스캐너) · 17.2(주소 · 자격 참조) /
+#                           (r3 — 재리뷰 rr2) ⓓ kubelet 계열 셋 scheme · tls_config 값 = MON_CFG_TOKEN_TLS · resourcedetection 내용 전부 = MON_CFG_RESDET /
+#                           17.2 주소 속성 이름 꼴 = MON_CFG_ADDR_RE(url · endpoint · address · addr · host · server)
 #
 # 입력(환경변수 또는 인자):
 #   --root <dir>            | VALIDATE_ROOT        검사 대상 트리(기본: 저장소 루트). 저장소 밖은 거부
@@ -333,12 +379,12 @@
 #   VALIDATE_KUBECONFORM_CACHE kubeconform 스키마 캐시 디렉터리(기본 ${TMPDIR:-/tmp}/kubeconform-cache — 저장소 밖 임시 경로)
 #   GITHUB_EVENT_NAME=pull_request|pull_request_target | VALIDATE_REQUIRE_AUTHOR=1   PR_AUTHOR 또는 PR_SENDER가 비어 있으면 검사 6 FAIL
 #
-# 원칙: --root 트리(와 명시적으로 넘긴 입력 파일) 밖의 임시 경로는 다음 네 가지다 — kubeconform 스키마 캐시 ·
+# 원칙: --root 트리(와 명시적으로 넘긴 입력 파일) 밖의 임시 경로는 다음 다섯 가지다 — kubeconform 스키마 캐시 ·
 #       검사 1의 CRD 파생 스키마 디렉터리 ${TMPDIR:-/tmp}/validate-crd-schemas.*(mktemp · EXIT trap으로 삭제 · T053 — 바꾸는 환경변수 없음) ·
-#       검사 15.0 · 16.0의 차트 tgz 대조 디렉터리 ${TMPDIR:-/tmp}/validate-ak-chart.* · validate-fga-chart.*(mktemp · 대조 직후 및 EXIT 정리).
+#       검사 15.0 · 16.0 · 17.0의 차트 tgz 대조 디렉터리 ${TMPDIR:-/tmp}/validate-ak-chart.* · validate-fga-chart.* · validate-mon-chart.*(mktemp · 대조 직후 및 EXIT 정리).
 #       CRD 파생 스키마와 차트 대조용 index.yaml · tgz는 각 임시 디렉터리에만 쓴다. 검사 1의
 #       kustomize --enable-helm 인플레이트가 <kustomization>/charts/ 아래에 차트를 풀어 둔다(빌드 산출물 · .gitignore 대상). 자격·비밀을 요구하지 않는다.
-#       네트워크: 검사 1의 helm 차트 pull · kubeconform 스키마 · 검사 15.0과 16.0의 authentik · openfga 차트 index.yaml · tgz(curl · HTTPS 전용).
+#       네트워크: 검사 1의 helm 차트 pull · kubeconform 스키마 · 검사 15.0 · 16.0 · 17.0의 authentik · openfga · k8s-monitoring 차트 index.yaml · tgz(curl · HTTPS 전용).
 #       결과는 [PASS]/[FAIL]/[WARN]/[SKIP] 한 줄씩이며 FAIL이 하나라도 있으면 exit 1(SKIP은 exit에 영향 없음 —
 #       단, 요약에 "불완전"으로 표시).
 # =============================================================================
@@ -491,6 +537,8 @@ jt-dev 9464 relay-outbox-metrics
 jt-prod 8000 pod-web
 jt-prod 9100 pod-web-metrics
 jt-prod 9464 relay-outbox-metrics
+monitoring 4317 alloy-otlp-grpc
+monitoring 4318 alloy-otlp-http
 '
 
 # `allow-apiserver-webhook` 4장: <ns> <위 PORT_TABLE의 출처 키> <허용 출발 집합>.
@@ -516,6 +564,8 @@ cnpg .webhook.port 9443
 vault .server.service.port 8200
 vault .server.service.targetPort 8200
 authentik .server.containerPorts.http 9000
+monitoring .applicationObservability.receivers.otlp.grpc.port 4317
+monitoring .applicationObservability.receivers.otlp.http.port 4318
 '
 
 # gitops-repo.md §ClusterSecretStore 5개 표 + §이름·인증 규약(검사 9).
@@ -613,6 +663,7 @@ plugin-barman-cloud https://cloudnative-pg.github.io/charts
 strimzi-kafka-operator oci://quay.io/strimzi-helm
 authentik https://charts.goauthentik.io
 openfga https://openfga.github.io/helm-charts
+k8s-monitoring https://grafana.github.io/helm-charts
 '
 # 12.4 — Argo CD 설정이 사는 kustomization 디렉터리, 그 렌더의 ConfigMap(ns/이름)과 data 키, 그 값에 있어야 할 낱말.
 #   yq 식(YQ_ARGOCD_CM)이 strenv로 읽으므로 export한다.
@@ -942,6 +993,376 @@ FGA_CHART_PINS='0.4.3=8399df1a6d1b2df3f41bfc9d6938b50a39a3798fec892a8bb93278f05d
 FGA_IMAGE_PINS='v1.23.0=sha256:2a1b4ef95f2f27e6d420f11cf14390b4f537e699de8d18b6a07d8b355e11cf02'
 FGA_OP_IMAGE_PINS='0.1.0=sha256:bb0c5c12c9c70e1c030d7830a492f5dc13d44f6042340b397c7ea589c5b4fd78'
 
+# 검사 17 MON(T098) — 계약 §validate.yml 4 「(T098 보정 2026-12-14) platform/monitoring 렌더(검사 17 MON)」 ⓪–⑬의 코드 사본(값은 계약 줄 · 렌더 실측 2026-12-14 그대로 —
+#   k8s-monitoring 4.5.0). 계약이 정본이고 이 블록이 유일한 코드 사본이다(README · 주석의 목록은 설명이지 대조 기준이 아니다). 값을 바꿀 때는 계약 줄을 먼저 고친다.
+#   판 올림 기록값 셋(아래 MON_CHART_PINS · MON_ALLOY_TAGS · MON_IMAGE_PINS — 계약 밖 · 「차트 올림은 계약 변경이 아니다」)만 계약 변경 없이 바꾼다: 판 올림 PR은 같은 대입
+#   문자열 안에 공백으로 새 판 행을 더하고 옛 판 행은 남긴다(둘째 대입 줄 · `+=` 금지 — 자기검사의 사본 장치가 `^<이름>=` 줄 하나를 찾아 바꾼다). 이미지 기록값의 판 =
+#   렌더 ConfigMap k8s-monitoring-release-info의 grafana_kubernetes_monitoring_build_info{version}(차트 판)이다 — 행 키 <차트 판>/<컨테이너 이름 | alloy | config-reloader>.
+#   (T098 보정 2026-12-15 — 리뷰 r1) 넷째 기록값 MON_CR_SPECS(⑫ — CR spec 판별 기록값)는 줄마다 행 하나인 여러 줄 문자열이다(값에 공백이 들 수 있다 — 자기검사
+#   mon-crspec-norow의 사본 장치는 `^<판>/<CR 이름>=` 줄을 찾는다). 판 올림 · values 변경 PR이 행을 고치거나 더한다.
+MON_DIR='platform/monitoring'
+MON_NS='monitoring'                                              # ⑫ — namespaced 객체의 metadata.namespace
+export MON_CHART_NAME='k8s-monitoring'                           # ⓪ helmCharts[].name(17.0 tgz · values — yq strenv로 읽는다)
+MON_ALLOY_METRICS='k8s-monitoring-alloy-metrics'                 # ⓪ — kind Alloy(group MON_ALLOY_GROUP) · 렌더에 이름마다 정확히 하나 · ConfigMap(Alloy 설정)도 같은 이름
+MON_ALLOY_LOGS='k8s-monitoring-alloy-logs'
+MON_ALLOY_GROUP='collectors.grafana.com'
+export MON_RELEASE_INFO='k8s-monitoring-release-info'           # ⓪ ⑪ — ConfigMap(키 MON_RI_KEY)
+export MON_RI_KEY='self-reporting-metric.prom'
+MON_SECRET='grafana-cloud-credentials'                           # ② — 목적지 셋의 Secret(ns MON_NS) · ES target 이름
+MON_DESTS='prometheus|prometheus|metrics_username|metrics_url loki|loki|logs_username|logs_url otlp|otlp|traces_username|traces_url'   # ② — <목적지>|<type>|<usernameKey>|<urlFrom 키>
+MON_PASSWORD_KEY='token'                                         # ② — auth.passwordKey(셋 공통)
+MON_SECRET_KEYS='logs_url logs_username metrics_url metrics_username token traces_url traces_username'   # ② — data-model §8 kv platform/grafana-cloud 키 7(정렬)
+MON_KV_KEY='platform/grafana-cloud'                              # ② — ES remoteRef.key
+MON_ES_STORE='vault-platform'                                    # ② — ES secretStoreRef(ClusterSecretStore)
+MON_ES_DIRS='secrets/monitoring platform/secrets'               # ② 뒤쪽 — target이 MON_SECRET인 ExternalSecret이 나와도 되는 렌더(원본 · 배달자)
+MON_ES_OWNER_DIR='platform/secrets'                             # ② 뒤쪽 — 저장소 루트에서 이 렌더에 정확히 하나(배달자 — 검사 7.3)
+MON_AA_NS='["jt-dev","jt-prod"]'                                 # ③ — values annotationAutodiscovery.namespaces(정렬 · to_json)
+MON_BTF_SCRAPES='cadvisor kubelet kubelet_resources'             # ③ — 비지 않은 bearer_token_file을 가진 prometheus.scrape 라벨(alloy-metrics 설정 — 정확히 이 셋)
+MON_CLUSTERROLES='k8s-monitoring-alloy k8s-monitoring-kube-state-metrics'   # ④ — 렌더 ClusterRole 정확히
+MON_KSM='k8s-monitoring-kube-state-metrics'                     # ④ ⑦ — Deployment · 컨테이너 kube-state-metrics의 --resources
+MON_KSM_RESOURCES='cronjobs,daemonsets,deployments,jobs,namespaces,nodes,persistentvolumeclaims,persistentvolumes,pods,replicasets,resourcequotas,statefulsets'   # ④ (정렬)
+MON_OPERATOR='k8s-monitoring-alloy-operator'                    # ④ ⑦ — Deployment(env WATCH_NAMESPACE = MON_NS) · SA
+# ④ — 규칙을 정확히 맞추는 역할(<kind>/<이름>=<apiGroups>|<resources>|<verbs>|<resourceNames> — 목록은 LC_ALL=C 정렬 · 쉼표 · core group "" = core).
+#   역할마다 규칙 다중 집합이 정확히 이 행들이다(그 밖의 키 — nonResourceURLs 등 — 0). (T098 보정 2026-12-15 — 리뷰 r1) 렌더의 모든 Role · ClusterRole이 여기
+#   행을 가진다(기록 없는 역할 = FAIL) — KSM ClusterRole 열둘(차트 kube-state-metrics 8.4.0 · --resources 열둘 렌더 실측) · operator Role 다섯(rbac-operator.yaml).
+MON_RBAC_RULES='
+ClusterRole/k8s-monitoring-alloy=core,discovery.k8s.io|endpoints,endpointslices,namespaces,nodes,pods,services|get,list,watch|
+ClusterRole/k8s-monitoring-alloy=apps|replicasets|get,list,watch|
+ClusterRole/k8s-monitoring-alloy=core|nodes/metrics|get|
+ClusterRole/k8s-monitoring-kube-state-metrics=batch|cronjobs|list,watch|
+ClusterRole/k8s-monitoring-kube-state-metrics=apps|daemonsets|list,watch|
+ClusterRole/k8s-monitoring-kube-state-metrics=apps|deployments|list,watch|
+ClusterRole/k8s-monitoring-kube-state-metrics=batch|jobs|list,watch|
+ClusterRole/k8s-monitoring-kube-state-metrics=core|namespaces|list,watch|
+ClusterRole/k8s-monitoring-kube-state-metrics=core|nodes|list,watch|
+ClusterRole/k8s-monitoring-kube-state-metrics=core|persistentvolumeclaims|list,watch|
+ClusterRole/k8s-monitoring-kube-state-metrics=core|persistentvolumes|list,watch|
+ClusterRole/k8s-monitoring-kube-state-metrics=core|pods|list,watch|
+ClusterRole/k8s-monitoring-kube-state-metrics=apps|replicasets|list,watch|
+ClusterRole/k8s-monitoring-kube-state-metrics=core|resourcequotas|list,watch|
+ClusterRole/k8s-monitoring-kube-state-metrics=apps|statefulsets|list,watch|
+Role/k8s-monitoring-alloy-operator=collectors.grafana.com|alloys,alloys/finalizers,alloys/status|create,delete,get,list,patch,update,watch|
+Role/k8s-monitoring-alloy-operator=core|secrets,serviceaccounts,services|create,delete,get,list,patch,update,watch|
+Role/k8s-monitoring-alloy-operator=apps|daemonsets,statefulsets|create,delete,get,list,patch,update,watch|
+Role/k8s-monitoring-alloy-operator=coordination.k8s.io|leases|create,delete,get,list,patch,update,watch|
+Role/k8s-monitoring-alloy-operator=core|events|create,patch|
+Role/k8s-monitoring-alloy-credentials=core|secrets|get|grafana-cloud-credentials
+'
+# ④ (r1) — 렌더의 어느 Role · ClusterRole도 갖지 않는 동사 · 리소스 · apiGroup(규칙마다 · 기록과 별도로 본다 — 기록 행이 틀려도 막는다)
+MON_RBAC_FORBID_VERBS='impersonate bind escalate *'
+MON_RBAC_FORBID_RES='nodes/proxy pods/exec pods/attach pods/portforward serviceaccounts/token *'
+# ④ — 렌더의 바인딩 전부(정확히 이 넷): <kind>/<이름> <roleRef kind>/<roleRef 이름> <주체 — <kind>:<ns>/<이름>을 정렬해 쉼표>
+MON_BINDINGS='
+ClusterRoleBinding/k8s-monitoring-kube-state-metrics ClusterRole/k8s-monitoring-kube-state-metrics ServiceAccount:monitoring/k8s-monitoring-kube-state-metrics
+ClusterRoleBinding/k8s-monitoring-alloy ClusterRole/k8s-monitoring-alloy ServiceAccount:monitoring/k8s-monitoring-alloy-logs,ServiceAccount:monitoring/k8s-monitoring-alloy-metrics
+RoleBinding/k8s-monitoring-alloy-operator Role/k8s-monitoring-alloy-operator ServiceAccount:monitoring/k8s-monitoring-alloy-operator
+RoleBinding/k8s-monitoring-alloy-credentials Role/k8s-monitoring-alloy-credentials ServiceAccount:monitoring/k8s-monitoring-alloy-logs,ServiceAccount:monitoring/k8s-monitoring-alloy-metrics
+'
+# ④ (r1) — 렌더 파드 템플릿의 serviceAccountName(<kind>/<이름>=<SA> — 정확히 이 셋 · serviceAccount 키 없음)
+MON_POD_SAS='Deployment/k8s-monitoring-alloy-operator=k8s-monitoring-alloy-operator Deployment/k8s-monitoring-kube-state-metrics=k8s-monitoring-kube-state-metrics DaemonSet/k8s-monitoring-node-exporter=k8s-monitoring-node-exporter'
+MON_ALLOY_SAS='k8s-monitoring-alloy-logs k8s-monitoring-alloy-metrics'   # ④ ⑬ — 두 Alloy SA(ns MON_NS)
+MON_SCOPE_SAS='k8s-monitoring-alloy-logs k8s-monitoring-alloy-metrics k8s-monitoring-alloy-operator'   # ⑬ (r1) — 주체로 가진 바인딩이 이 렌더에만 있어야 하는 SA(ns MON_NS)
+MON_SCOPE_RBAC='Role/k8s-monitoring-alloy-credentials RoleBinding/k8s-monitoring-alloy-credentials ClusterRole/k8s-monitoring-alloy ClusterRoleBinding/k8s-monitoring-alloy Role/k8s-monitoring-alloy-operator RoleBinding/k8s-monitoring-alloy-operator'   # ⑬ — 정적 RBAC 이름
+MON_NE='k8s-monitoring-node-exporter'                           # ⑤ ⑥ ⑦ — DaemonSet · 컨테이너 node-exporter
+MON_NE_HOSTPATHS='/>/host/root /proc>/host/proc /sys>/host/sys /var/lib/node_exporter/textfile_collector>/var/lib/node_exporter/textfile_collector'   # ⑤ — <hostPath>><mountPath>(모두 readOnly true)
+MON_NE_PROPAGATION='/host/root=HostToContainer'                  # ⑤ — mountPropagation을 가진 마운트는 정확히 이것(Bidirectional 0)
+MON_NE_RUNASUSER='65534'                                         # ⑥
+MON_LOGS_MOUNTS='{"dockercontainers":false,"varlog":true}'      # ⑤ — alloy-logs spec.alloy.mounts(yq sort_keys(..) | to_json(0))
+MON_METRICS_MOUNTS='{"extra":[{"mountPath":"/etc/release-info","name":"release-info","readOnly":true}]}'   # ⑤ — alloy-metrics spec.alloy.mounts
+MON_METRICS_VOLUMES='[{"configMap":{"name":"k8s-monitoring-release-info"},"name":"release-info"}]'   # ⑤ — alloy-metrics spec.controller.volumes.extra
+MON_ALLOY_SC='{"allowPrivilegeEscalation":false,"capabilities":{"add":["NET_BIND_SERVICE"],"drop":["ALL"]},"seccompProfile":{"type":"RuntimeDefault"}}'   # ⑥ — 두 CR spec.alloy.securityContext
+MON_PRESETS_METRICS='["small","statefulset","singleton"]'       # ⑦ values(순서 그대로 — preset 병합은 앞이 이긴다)
+MON_PRESETS_LOGS='["small","filesystem-log-reader","daemonset"]'
+MON_NSEL_METRICS='kubernetes.io/os=linux role=platform'         # ⑦ — 정확히 이 키 · 값(alloy-metrics CR spec.controller.nodeSelector)
+MON_NSEL_LINUX='kubernetes.io/os=linux'                          # ⑦ — alloy-logs CR · DaemonSet node-exporter
+MON_NSEL_DATA='kubernetes.io/os=linux role=data'                 # ⑦ — Deployment operator · KSM
+MON_DEPLOYS='k8s-monitoring-alloy-operator k8s-monitoring-kube-state-metrics'   # ⑦ — replicas 1 · nodeSelector MON_NSEL_DATA
+MON_PORTS_METRICS='otlp-grpc:4317:4317:TCP:grpc otlp-http:4318:4318:TCP:http'   # ⑧ — alloy-metrics CR spec.alloy.extraPorts <이름>:<port>:<targetPort>:<protocol>:<appProtocol>(정렬)
+MON_PORT_KEYS='appProtocol,name,port,protocol,targetPort'          # ⑧ (r1) — extraPorts 항목 키(정렬 · 정확히 — hostPort · nodePort 없음)
+# ⑧ (r1) — 렌더 Service spec 정확히(<이름>=<spec | sort_keys(..) | to_json(0)> · 한 줄 하나 — 계약 ⑧ 문장의 글자 사본)
+MON_SVC_SPECS='
+k8s-monitoring-alloy-operator={"ports":[{"name":"http","port":8081,"protocol":"TCP","targetPort":"http"},{"name":"metrics","port":8082,"protocol":"TCP","targetPort":"metrics"}],"selector":{"app.kubernetes.io/instance":"k8s-monitoring","app.kubernetes.io/name":"alloy-operator"},"type":"ClusterIP"}
+k8s-monitoring-kube-state-metrics={"ports":[{"name":"http","port":8080,"protocol":"TCP","targetPort":"http"}],"selector":{"app.kubernetes.io/instance":"k8s-monitoring","app.kubernetes.io/name":"kube-state-metrics"},"type":"ClusterIP"}
+k8s-monitoring-node-exporter={"ports":[{"name":"metrics","port":9100,"protocol":"TCP","targetPort":9100}],"selector":{"app.kubernetes.io/instance":"k8s-monitoring","app.kubernetes.io/name":"node-exporter"},"type":"ClusterIP"}
+'
+# ② (r1) — 렌더 ConfigMap data 키(<이름>=<키,…> 정렬 · 정확히 — binaryData 없음)
+MON_CM_KEYS='k8s-monitoring-alloy-metrics=config.alloy k8s-monitoring-alloy-logs=config.alloy k8s-monitoring-release-info=cluster,self-reporting-metric.prom'
+# ⑫ (r1) — CR spec 키 집합(계약 — 판별 기록값 MON_CR_SPECS와 별도로 본다: <CR 이름> <자리>=<키,…> 정렬)과 고정 값(<CR 이름> <자리>=<to_json(0) 글자>)
+MON_CR_KEYS='
+k8s-monitoring-alloy-metrics spec=alloy,configReloader,controller,crds,image,nameOverride,rbac
+k8s-monitoring-alloy-metrics spec.alloy=configMap,enableReporting,extraPorts,mounts,resources,securityContext
+k8s-monitoring-alloy-metrics spec.controller=nodeSelector,podAnnotations,replicas,type,volumes
+k8s-monitoring-alloy-metrics spec.configReloader=image
+k8s-monitoring-alloy-logs spec=alloy,configReloader,controller,crds,image,nameOverride,rbac
+k8s-monitoring-alloy-logs spec.alloy=configMap,enableReporting,mounts,resources,securityContext
+k8s-monitoring-alloy-logs spec.controller=nodeSelector,podAnnotations,tolerations,type
+k8s-monitoring-alloy-logs spec.configReloader=image
+'
+MON_CR_FIXED='
+k8s-monitoring-alloy-metrics spec.alloy.configMap={"create":false}
+k8s-monitoring-alloy-metrics spec.crds={"create":false}
+k8s-monitoring-alloy-metrics spec.nameOverride="alloy-metrics"
+k8s-monitoring-alloy-logs spec.alloy.configMap={"create":false}
+k8s-monitoring-alloy-logs spec.crds={"create":false}
+k8s-monitoring-alloy-logs spec.nameOverride="alloy-logs"
+'
+# ② ③ ⑪ (r1) — Alloy 설정(River) 판정 표(계약 ② ③ ⑪ 문장의 사본 · 행 = <ConfigMap 이름> <값> — 값의 <블록 이름> "<라벨>"은 스캐너 B 행 글자 그대로)
+#   내보내기 · 원격 컴포넌트 = 이름이 MON_CFG_SENDER_RE에 맞는 블록(어느 깊이든) — 설정마다 다중 집합이 정확히 이 행들
+MON_CFG_SENDER_RE='^(prometheus\.remote_write|loki\.write|pyroscope\.write|otelcol\.exporter\..+|otelcol\.auth\..+|remote\..+|import\..+)$'
+MON_CFG_SENDERS='
+k8s-monitoring-alloy-metrics otelcol.exporter.otlphttp "otlp"
+k8s-monitoring-alloy-metrics otelcol.auth.basic "otlp"
+k8s-monitoring-alloy-metrics remote.kubernetes.secret "otlp"
+k8s-monitoring-alloy-metrics otelcol.exporter.prometheus "prometheus"
+k8s-monitoring-alloy-metrics prometheus.remote_write "prometheus"
+k8s-monitoring-alloy-metrics remote.kubernetes.secret "prometheus"
+k8s-monitoring-alloy-logs otelcol.exporter.loki "loki"
+k8s-monitoring-alloy-logs loki.write "loki"
+k8s-monitoring-alloy-logs remote.kubernetes.secret "loki"
+'
+#   그 컴포넌트 안에서 이름이 url · endpoint로 끝나는 속성(<컴포넌트>><그 아래 블록 경로>><속성>=<값> — 다중 집합 정확히)
+#   (T098 보정 2026-12-15 — 리뷰 r2 · 계약 ② 「r2」 · ⑭ ⓒ) 내보내기 밖(어느 컴포넌트든)의 그런 속성도 이 표에 있다 — 행 = <뿌리부터 경로(mon_bpath)>><속성>=<값>
+#   (수신기 두 endpoint뿐 — discovery.http › url · proxy_url 같은 그 밖의 주소 속성은 「더 있음」)
+#   (T098 보정 2026-12-15 — 리뷰 r3 · 계약 ② 「r3」) 이름 꼴은 MON_CFG_ADDR_RE(url · endpoint · address · addr · host · server — 복수형 포함)다 — 이 렌더에는 url ·
+#   endpoint뿐이라 행은 그대로 다섯(2026-12-15 렌더 실측) · 디텍터 › address · api_server 같은 새 주소 꼴 속성은 「더 있음」
+MON_CFG_URLS='
+k8s-monitoring-alloy-metrics prometheus.remote_write "prometheus">endpoint>url=convert.nonsensitive(remote.kubernetes.secret.prometheus.data["metrics_url"])
+k8s-monitoring-alloy-metrics otelcol.exporter.otlphttp "otlp">client>endpoint=convert.nonsensitive(remote.kubernetes.secret.otlp.data["traces_url"])
+k8s-monitoring-alloy-metrics declare "application_observability">otelcol.receiver.otlp "receiver">grpc>endpoint="0.0.0.0:4317"
+k8s-monitoring-alloy-metrics declare "application_observability">otelcol.receiver.otlp "receiver">http>endpoint="0.0.0.0:4318"
+k8s-monitoring-alloy-logs loki.write "loki">endpoint>url=convert.nonsensitive(remote.kubernetes.secret.loki.data["logs_url"])
+'
+#   속성 headers(어느 블록이든 — 컴포넌트 밖이면 <컴포넌트> = -) — 다중 집합 정확히(여러 줄 값 = 줄마다 앞뒤 공백을 걷어 공백 하나로 이은 글자)
+MON_CFG_HEADERS='
+k8s-monitoring-alloy-metrics prometheus.remote_write "prometheus">endpoint>headers={ "X-Scope-OrgID" = convert.nonsensitive(remote.kubernetes.secret.prometheus.data["tenantId"]), }
+k8s-monitoring-alloy-metrics otelcol.exporter.otlphttp "otlp">client>headers={ "X-Scope-OrgID" = convert.nonsensitive(remote.kubernetes.secret.otlp.data["tenantId"]), }
+'
+#   속성 값의 remote.kubernetes.secret.<목적지> 참조가 있어도 되는 컴포넌트(<컴포넌트>=<목적지>) — 그 밖(컴포넌트 밖 포함) 0
+MON_CFG_SECREF='
+prometheus.remote_write "prometheus"=prometheus
+loki.write "loki"=loki
+otelcol.exporter.otlphttp "otlp"=otlp
+otelcol.auth.basic "otlp"=otlp
+'
+MON_CFG_FORBID_ATTRS='bearer_token http_headers proxy_connect_header'   # ③ — 어느 블록이든 0
+MON_CFG_FORBID_BLOCKS='authorization oauth2 local.file'                 # ③ — 어느 깊이든 0
+MON_CFG_FILE_ATTRS='bearer_token_file ca_file'                          # ③ — 이름이 _file로 끝나는 속성은 이것뿐
+MON_KUBELET_TOKEN='"/var/run/secrets/kubernetes.io/serviceaccount/token"'   # ③ — kubelet 계열 셋의 bearer_token_file 값(글자)
+MON_KUBELET_CA='"/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"'     # ③ — 그 셋의 tls_config ca_file 값(글자)
+MON_PLATFORM_SCRAPE='"platform"'                                        # ③ — honor_labels = true를 정확히 한 번 가진 prometheus.scrape(alloy-metrics · 뿌리 블록)
+MON_OTLP_OUTPUT='traces'                                                # ⑪ — otelcol.receiver.otlp › output의 속성(정확히)
+# ⑭ (T098 보정 2026-12-15 — 리뷰 r2 · 계약 ⑭ 「r2」 Alloy 설정 겹 방어 · 검사 17.14 MON-cfg) — 층마다 따로 판정한다(한 층이 빠져도 나머지가 제 몫을 잡는다).
+#   ⓐ 고정 = MON_CFG_SHA(아래 판 올림 기록값 절) · ⓑ 컴포넌트 = MON_CFG_KINDS(계약 사본 — 이름) + MON_CFG_COMPONENTS(기록 — 경로 · 라벨) · ⓒ 참조 정규화 = 스캐너
+#   (MON_AWK_SCAN — 점 옆 공백 판독 실패) + ②의 자격 참조 · 주소 대조를 모든 컴포넌트에(mon_c17_2_cfg) · ⓓ 대상 재작성 = MON_CFG_RULES + 토큰 대상 출처
+#   (MON_CFG_TOKEN_CHAIN · MON_CFG_TOKEN_SRC · MON_CFG_TOKEN_ATTRS) + MON_CFG_FORBID_TRANSPORT · ⓔ 파일 읽기 = MON_CFG_FILE_KINDS_RE(계약 사본) + MON_CFG_FILES ·
+#   MON_CFG_PATH_RULES(기록) + SA 토큰 경로 해독 · 글롭 판정(MON_AWK_SAPATH · MON_SA_TOKEN_PATHS).
+#   (r3) + ⓓ kubelet 계열 셋 scheme · tls_config 값(MON_CFG_TOKEN_TLS) · resourcedetection 내용 전부(MON_CFG_RESDET_KINDS_RE · MON_CFG_RESDET) · ② 주소 이름 꼴(MON_CFG_ADDR_RE).
+#   기록 행(MON_CFG_COMPONENTS · _RULES · _TOKEN_SRC · _FILES · _PATH_RULES · r3 _TOKEN_TLS · _RESDET)은 계약 밖 코드 기록이다 — 설정을 바꾸는 PR이 같은 PR에서 고친다(FAIL 줄의 「더 있음 · 빠짐」이
+#   행 글자다 · 고치는 절차 = platform/monitoring/README.md). 행 = <ConfigMap 이름> <값>(한 줄 하나 · 값에 작은따옴표를 둘 수 없다 — 그런 값은 ⓐ 고정만 받는다).
+#   경로 = 뿌리부터 <블록 이름>[ "<라벨>"]을 >로(mon_bpath) · rule 행 = <부모 경로>>rule#<그 부모 안 rule 순번>{<속성 이름=값 — LC_ALL=C 정렬 · 「 · 」로>}(값 = 스캐너 A 행 글자).
+#   ⓑ 이름(종류) — 설정마다 쉼표 목록(정렬 · 계약 ⑭ ⓑ의 사본). 컴포넌트 자리 = 부모가 뿌리 · declare인 블록 + 라벨을 가진 블록(어느 깊이든)
+MON_CFG_KINDS='
+k8s-monitoring-alloy-metrics annotation_autodiscovery,application_observability,argument,cluster_metrics,declare,discovery.kubernetes,discovery.relabel,linux_host_metrics,otelcol.auth.basic,otelcol.exporter.otlphttp,otelcol.exporter.prometheus,otelcol.processor.attributes,otelcol.processor.batch,otelcol.processor.k8sattributes,otelcol.processor.resourcedetection,otelcol.processor.transform,otelcol.receiver.otlp,prometheus.exporter.unix,prometheus.relabel,prometheus.remote_write,prometheus.scrape,remote.kubernetes.secret
+k8s-monitoring-alloy-logs argument,declare,discovery.kubernetes,discovery.relabel,local.file_match,loki.process,loki.source.file,loki.write,otelcol.exporter.loki,pod_logs_via_loki,remote.kubernetes.secret
+'
+#   ⓑ 기록 — 컴포넌트 자리 블록의 경로(다중 집합 정확히)
+MON_CFG_COMPONENTS='
+k8s-monitoring-alloy-metrics declare "annotation_autodiscovery"
+k8s-monitoring-alloy-metrics declare "annotation_autodiscovery">argument "metrics_destinations"
+k8s-monitoring-alloy-metrics declare "annotation_autodiscovery">discovery.kubernetes "pods"
+k8s-monitoring-alloy-metrics declare "annotation_autodiscovery">discovery.relabel "annotation_autodiscovery_pods"
+k8s-monitoring-alloy-metrics declare "annotation_autodiscovery">discovery.relabel "annotation_autodiscovery_http"
+k8s-monitoring-alloy-metrics declare "annotation_autodiscovery">discovery.relabel "annotation_autodiscovery_https"
+k8s-monitoring-alloy-metrics declare "annotation_autodiscovery">prometheus.scrape "annotation_autodiscovery_http"
+k8s-monitoring-alloy-metrics declare "annotation_autodiscovery">prometheus.scrape "annotation_autodiscovery_https"
+k8s-monitoring-alloy-metrics declare "annotation_autodiscovery">prometheus.relabel "annotation_autodiscovery"
+k8s-monitoring-alloy-metrics annotation_autodiscovery "feature"
+k8s-monitoring-alloy-metrics declare "application_observability"
+k8s-monitoring-alloy-metrics declare "application_observability">argument "metrics_destinations"
+k8s-monitoring-alloy-metrics declare "application_observability">argument "logs_destinations"
+k8s-monitoring-alloy-metrics declare "application_observability">argument "traces_destinations"
+k8s-monitoring-alloy-metrics declare "application_observability">otelcol.receiver.otlp "receiver"
+k8s-monitoring-alloy-metrics declare "application_observability">otelcol.processor.resourcedetection "default"
+k8s-monitoring-alloy-metrics declare "application_observability">otelcol.processor.k8sattributes "default"
+k8s-monitoring-alloy-metrics declare "application_observability">otelcol.processor.transform "default"
+k8s-monitoring-alloy-metrics declare "application_observability">otelcol.processor.batch "default"
+k8s-monitoring-alloy-metrics application_observability "feature"
+k8s-monitoring-alloy-metrics declare "cluster_metrics"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">argument "metrics_destinations"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">discovery.kubernetes "nodes"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">discovery.relabel "nodes"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">discovery.relabel "kubelet"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "kubelet"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.relabel "kubelet"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">discovery.relabel "kubelet_resources"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "kubelet_resources"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.relabel "kubelet_resources"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">discovery.relabel "cadvisor"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "cadvisor"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.relabel "cadvisor"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">discovery.kubernetes "kube_state_metrics"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">discovery.relabel "kube_state_metrics"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "kube_state_metrics"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.relabel "kube_state_metrics"
+k8s-monitoring-alloy-metrics cluster_metrics "feature"
+k8s-monitoring-alloy-metrics declare "linux_host_metrics"
+k8s-monitoring-alloy-metrics declare "linux_host_metrics">argument "metrics_destinations"
+k8s-monitoring-alloy-metrics declare "linux_host_metrics">discovery.kubernetes "node_exporter"
+k8s-monitoring-alloy-metrics declare "linux_host_metrics">discovery.relabel "node_exporter"
+k8s-monitoring-alloy-metrics declare "linux_host_metrics">prometheus.scrape "node_exporter"
+k8s-monitoring-alloy-metrics declare "linux_host_metrics">prometheus.relabel "node_exporter"
+k8s-monitoring-alloy-metrics linux_host_metrics "feature"
+k8s-monitoring-alloy-metrics prometheus.exporter.unix "kubernetes_monitoring_telemetry"
+k8s-monitoring-alloy-metrics discovery.relabel "kubernetes_monitoring_telemetry"
+k8s-monitoring-alloy-metrics prometheus.scrape "kubernetes_monitoring_telemetry"
+k8s-monitoring-alloy-metrics prometheus.relabel "kubernetes_monitoring_telemetry"
+k8s-monitoring-alloy-metrics discovery.kubernetes "platform_pods"
+k8s-monitoring-alloy-metrics discovery.relabel "platform_targets"
+k8s-monitoring-alloy-metrics prometheus.scrape "platform"
+k8s-monitoring-alloy-metrics prometheus.relabel "platform"
+k8s-monitoring-alloy-metrics otelcol.processor.attributes "otlp"
+k8s-monitoring-alloy-metrics otelcol.processor.transform "otlp"
+k8s-monitoring-alloy-metrics otelcol.processor.batch "otlp"
+k8s-monitoring-alloy-metrics otelcol.exporter.otlphttp "otlp"
+k8s-monitoring-alloy-metrics otelcol.auth.basic "otlp"
+k8s-monitoring-alloy-metrics remote.kubernetes.secret "otlp"
+k8s-monitoring-alloy-metrics otelcol.exporter.prometheus "prometheus"
+k8s-monitoring-alloy-metrics prometheus.remote_write "prometheus"
+k8s-monitoring-alloy-metrics remote.kubernetes.secret "prometheus"
+k8s-monitoring-alloy-logs declare "pod_logs_via_loki"
+k8s-monitoring-alloy-logs declare "pod_logs_via_loki">argument "logs_destinations"
+k8s-monitoring-alloy-logs declare "pod_logs_via_loki">discovery.kubernetes "pods"
+k8s-monitoring-alloy-logs declare "pod_logs_via_loki">discovery.relabel "filtered_pods"
+k8s-monitoring-alloy-logs declare "pod_logs_via_loki">local.file_match "pod_logs"
+k8s-monitoring-alloy-logs declare "pod_logs_via_loki">loki.source.file "pod_logs"
+k8s-monitoring-alloy-logs declare "pod_logs_via_loki">loki.process "pod_logs"
+k8s-monitoring-alloy-logs pod_logs_via_loki "feature"
+k8s-monitoring-alloy-logs otelcol.exporter.loki "loki"
+k8s-monitoring-alloy-logs loki.write "loki"
+k8s-monitoring-alloy-logs remote.kubernetes.secret "loki"
+'
+#   ⓓ 대상 재작성 rule — target_label이 __address__ · __scheme__ · __metrics_path__ · __param_* · __scrape_*이거나 글자 그대로의 이름 문자열("[A-Za-z0-9_]*")이 아니거나
+#   action이 labelmap이거나 글자 그대로가 아닌 rule(어느 컴포넌트든 — 다중 집합 정확히)
+MON_CFG_RULES='
+k8s-monitoring-alloy-metrics declare "annotation_autodiscovery">discovery.relabel "annotation_autodiscovery_pods">rule#15{regex="(.+)" · source_labels=["__meta_kubernetes_pod_annotation_k8s_grafana_com_metrics_path"] · target_label="__metrics_path__"}
+k8s-monitoring-alloy-metrics declare "annotation_autodiscovery">discovery.relabel "annotation_autodiscovery_pods">rule#16{action="labelmap" · regex="__meta_kubernetes_pod_annotation_k8s_grafana_com_metrics_param_(.+)" · replacement="__param_$1"}
+k8s-monitoring-alloy-metrics declare "annotation_autodiscovery">discovery.relabel "annotation_autodiscovery_pods">rule#21{regex="(\\d+);(([A-Fa-f0-9]{1,4}::?){1,7}[A-Fa-f0-9]{1,4})" · replacement="[$2]:$1" · source_labels=["__meta_kubernetes_pod_annotation_k8s_grafana_com_metrics_portNumber", "__meta_kubernetes_pod_ip"] · target_label="__address__"}
+k8s-monitoring-alloy-metrics declare "annotation_autodiscovery">discovery.relabel "annotation_autodiscovery_pods">rule#22{regex="(\\d+);((([0-9]+?)(\\.|$)){4})" · replacement="$2:$1" · source_labels=["__meta_kubernetes_pod_annotation_k8s_grafana_com_metrics_portNumber", "__meta_kubernetes_pod_ip"] · target_label="__address__"}
+k8s-monitoring-alloy-metrics declare "annotation_autodiscovery">discovery.relabel "annotation_autodiscovery_pods">rule#23{regex="(.+)" · source_labels=["__meta_kubernetes_pod_annotation_k8s_grafana_com_metrics_scheme"] · target_label="__scheme__"}
+k8s-monitoring-alloy-metrics declare "annotation_autodiscovery">discovery.relabel "annotation_autodiscovery_pods">rule#24{regex="(.+)" · source_labels=["__meta_kubernetes_pod_annotation_k8s_grafana_com_metrics_scrapeInterval"] · target_label="__scrape_interval__"}
+k8s-monitoring-alloy-metrics declare "annotation_autodiscovery">discovery.relabel "annotation_autodiscovery_pods">rule#25{regex="" · replacement="60s" · source_labels=["__scrape_interval__"] · target_label="__scrape_interval__"}
+k8s-monitoring-alloy-metrics declare "annotation_autodiscovery">discovery.relabel "annotation_autodiscovery_pods">rule#26{regex="(.+)" · source_labels=["__meta_kubernetes_pod_annotation_k8s_grafana_com_metrics_scrapeTimeout"] · target_label="__scrape_timeout__"}
+k8s-monitoring-alloy-metrics declare "annotation_autodiscovery">discovery.relabel "annotation_autodiscovery_pods">rule#27{regex="" · replacement="10s" · source_labels=["__scrape_timeout__"] · target_label="__scrape_timeout__"}
+k8s-monitoring-alloy-metrics declare "cluster_metrics">discovery.relabel "kubelet_resources">rule#1{replacement="/metrics/resource" · target_label="__metrics_path__"}
+k8s-monitoring-alloy-metrics declare "cluster_metrics">discovery.relabel "cadvisor">rule#1{replacement="/metrics/cadvisor" · target_label="__metrics_path__"}
+k8s-monitoring-alloy-metrics discovery.relabel "platform_targets">rule#7{regex="vault" · replacement="/v1/sys/metrics" · source_labels=["__meta_kubernetes_namespace"] · target_label="__metrics_path__"}
+k8s-monitoring-alloy-metrics discovery.relabel "platform_targets">rule#8{regex="vault" · replacement="prometheus" · source_labels=["__meta_kubernetes_namespace"] · target_label="__param_format"}
+k8s-monitoring-alloy-logs declare "pod_logs_via_loki">discovery.relabel "filtered_pods">rule#11{action="labelmap" · regex="__meta_kubernetes_pod_annotation_resource_opentelemetry_io_(.+)"}
+'
+#   ⓓ SA 토큰을 싣는 kubelet 계열 셋(③ MON_BTF_SCRAPES)과 그 대상 출처 — 컴포넌트 경로(정확히 하나씩) · 그 rule 밖 속성(스크레이프는 targets만 값으로 · 나머지 경로는
+#   MON_CFG_TOKEN_ATTRS 집합으로 · discovery.*는 모든 속성 값) · 비지 않은 bearer_token_file은 이 셋 경로의 스크레이프에만
+MON_CFG_TOKEN_CHAIN='
+k8s-monitoring-alloy-metrics declare "cluster_metrics">discovery.kubernetes "nodes"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">discovery.relabel "nodes"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">discovery.relabel "kubelet"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "kubelet"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">discovery.relabel "kubelet_resources"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "kubelet_resources"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">discovery.relabel "cadvisor"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "cadvisor"
+'
+MON_CFG_TOKEN_SRC='
+k8s-monitoring-alloy-metrics declare "cluster_metrics">discovery.kubernetes "nodes">role="node"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">discovery.relabel "nodes">targets=discovery.kubernetes.nodes.targets
+k8s-monitoring-alloy-metrics declare "cluster_metrics">discovery.relabel "kubelet">targets=discovery.relabel.nodes.output
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "kubelet">targets=discovery.relabel.kubelet.output
+k8s-monitoring-alloy-metrics declare "cluster_metrics">discovery.relabel "kubelet_resources">targets=discovery.relabel.nodes.output
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "kubelet_resources">targets=discovery.relabel.kubelet_resources.output
+k8s-monitoring-alloy-metrics declare "cluster_metrics">discovery.relabel "cadvisor">targets=discovery.relabel.nodes.output
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "cadvisor">targets=discovery.relabel.cadvisor.output
+'
+MON_CFG_TOKEN_ATTRS='bearer_token_file clustering>enabled convert_classic_histograms_to_nhcb forward_to job_name scheme scrape_classic_histograms scrape_interval scrape_native_histograms scrape_protocols scrape_timeout targets tls_config>ca_file tls_config>insecure_skip_verify tls_config>server_name'   # ⓓ 셋 공통 속성 경로(rule 밖 · 정확히)
+MON_CFG_FORBID_TRANSPORT='api_server proxy_url proxy_from_environment no_proxy'   # ⓓ — 어느 블록이든 0(대상 · 전송 경로를 바꾸는 속성)
+#   ⓔ 파일 읽기 종류(계약 ⑭ ⓔ의 사본 — 이 렌더의 셋 + 알려진 파일 읽기 종류) · 그 컴포넌트(어느 깊이든)와 그 모든 속성 = 기록 · 경로 rule = 기록
+MON_CFG_FILE_KINDS_RE='^(local\..+|loki\.source\.(file|journal|docker)|discovery\.(file|process)|import\.file|otelcol\.receiver\.filelog|otelcol\.storage\.file|prometheus\.exporter\.(unix|process|cadvisor)|pyroscope\..+|beyla\..+)$'
+MON_CFG_FILES='
+k8s-monitoring-alloy-metrics prometheus.exporter.unix "kubernetes_monitoring_telemetry"
+k8s-monitoring-alloy-metrics prometheus.exporter.unix "kubernetes_monitoring_telemetry">set_collectors=["textfile"]
+k8s-monitoring-alloy-metrics prometheus.exporter.unix "kubernetes_monitoring_telemetry">textfile>directory="/etc/release-info"
+k8s-monitoring-alloy-logs declare "pod_logs_via_loki">local.file_match "pod_logs"
+k8s-monitoring-alloy-logs declare "pod_logs_via_loki">loki.source.file "pod_logs"
+k8s-monitoring-alloy-logs declare "pod_logs_via_loki">local.file_match "pod_logs">path_targets=discovery.relabel.filtered_pods.output
+k8s-monitoring-alloy-logs declare "pod_logs_via_loki">loki.source.file "pod_logs">targets=local.file_match.pod_logs.targets
+k8s-monitoring-alloy-logs declare "pod_logs_via_loki">loki.source.file "pod_logs">tail_from_end=true
+k8s-monitoring-alloy-logs declare "pod_logs_via_loki">loki.source.file "pod_logs">forward_to=[loki.process.pod_logs.receiver]
+'
+#   ⓔ 경로 rule — target_label이 __path__ · __path_exclude__이거나 글자 그대로의 이름 문자열이 아니거나 action이 labelmap이거나 글자 그대로가 아닌 rule(다중 집합 정확히)
+MON_CFG_PATH_RULES='
+k8s-monitoring-alloy-metrics declare "annotation_autodiscovery">discovery.relabel "annotation_autodiscovery_pods">rule#16{action="labelmap" · regex="__meta_kubernetes_pod_annotation_k8s_grafana_com_metrics_param_(.+)" · replacement="__param_$1"}
+k8s-monitoring-alloy-logs declare "pod_logs_via_loki">discovery.relabel "filtered_pods">rule#11{action="labelmap" · regex="__meta_kubernetes_pod_annotation_resource_opentelemetry_io_(.+)"}
+k8s-monitoring-alloy-logs declare "pod_logs_via_loki">discovery.relabel "filtered_pods">rule#15{replacement="/var/log/pods/*$1/*.log" · separator="/" · source_labels=["__meta_kubernetes_pod_uid", "__meta_kubernetes_pod_container_name"] · target_label="__path__"}
+k8s-monitoring-alloy-logs declare "pod_logs_via_loki">discovery.relabel "filtered_pods">rule#16{regex="(.+/.+)" · replacement="/var/log/pods/*$1/*.log" · separator="/" · source_labels=["__meta_kubernetes_pod_annotation_kubernetes_io_config_mirror", "__meta_kubernetes_pod_container_name"] · target_label="__path__"}
+'
+#   ⓔ SA 토큰 경로(해독 · 이어 붙임 · 정규화 · 글롭 판정의 대상 — 상대 경로는 / 뒤 조각) · kubelet 계열 셋의 bearer_token_file · ca_file 두 자리 밖 0
+MON_SA_TOKEN_PATHS='/var/run/secrets/kubernetes.io/serviceaccount/token /run/secrets/kubernetes.io/serviceaccount/token'
+# (T098 보정 2026-12-15 — 리뷰 r3 · 계약 ② ⑭ 「r3」 · 재리뷰 rr2 R2-1 · R2-2)
+#   ② 주소 속성의 이름 꼴(대소문자 무시 · 어느 컴포넌트 · 어느 깊이든 — 계약 ② 「r3」 문장의 사본). 이 렌더에는 url · endpoint뿐이라 MON_CFG_URLS는 그대로 다섯 행이다
+MON_CFG_ADDR_RE='(urls?|endpoints?|address(es)?|addrs?|hosts?|servers?)$'
+#   ⓓ kubelet 계열 셋(MON_CFG_TOKEN_CHAIN의 prometheus.scrape)의 scheme · tls_config 속성 값(rule 밖 · 다중 집합 정확히 — 값이 바뀌거나 빠지면 FAIL · bearer_token_file 값은 ③)
+MON_CFG_TOKEN_TLS='
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "kubelet">scheme="https"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "kubelet">tls_config>ca_file="/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "kubelet">tls_config>insecure_skip_verify=true
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "kubelet">tls_config>server_name="kubernetes"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "kubelet_resources">scheme="https"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "kubelet_resources">tls_config>ca_file="/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "kubelet_resources">tls_config>insecure_skip_verify=true
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "kubelet_resources">tls_config>server_name="kubernetes"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "cadvisor">scheme="https"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "cadvisor">tls_config>ca_file="/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "cadvisor">tls_config>insecure_skip_verify=true
+k8s-monitoring-alloy-metrics declare "cluster_metrics">prometheus.scrape "cadvisor">tls_config>server_name="kubernetes"
+'
+#   ⓓ 자격을 설정 글자 없이 묵시적으로 읽어 보내는 종류(계약 ⑭ ⓓ 「r3」의 사본 — 디텍터 openshift · consul은 하위 블록 address로 SA 토큰 · 자기 토큰을 보낸다)와
+#   그 컴포넌트 내용 전부(어느 깊이든: 컴포넌트 자리 · 하위 블록 경로 · <경로>><속성>=<값> — 다중 집합 정확히 · 기록 밖 FAIL)
+MON_CFG_RESDET_KINDS_RE='^otelcol\.processor\.resourcedetection$'
+MON_CFG_RESDET='
+k8s-monitoring-alloy-metrics declare "application_observability">otelcol.processor.resourcedetection "default"
+k8s-monitoring-alloy-metrics declare "application_observability">otelcol.processor.resourcedetection "default">system
+k8s-monitoring-alloy-metrics declare "application_observability">otelcol.processor.resourcedetection "default">output
+k8s-monitoring-alloy-metrics declare "application_observability">otelcol.processor.resourcedetection "default">detectors=["env","system"]
+k8s-monitoring-alloy-metrics declare "application_observability">otelcol.processor.resourcedetection "default">override=true
+k8s-monitoring-alloy-metrics declare "application_observability">otelcol.processor.resourcedetection "default">system>hostname_sources=["os"]
+k8s-monitoring-alloy-metrics declare "application_observability">otelcol.processor.resourcedetection "default">output>traces=[otelcol.processor.k8sattributes.default.input]
+'
+MON_CRD='alloys.collectors.grafana.com'                          # ⑩ — 렌더 CRD 정확히 이것 하나
+MON_CRD_SYNC='Delete=false,Prune=false'                          # ⑩ — argocd.argoproj.io/sync-options(글자 그대로)
+MON_FEATURES='annotationAutodiscovery applicationObservability clusterMetrics linuxHosts podLogsViaLoki'   # ⑪ — feature_info feature 집합(정렬)
+MON_COLLECTORS='alloy-logs:daemonset alloy-metrics:statefulset'  # ⑪ — collector_info <name>:<kind>(정렬)
+MON_APPOBS_DESTS='["prometheus","otlp"]'                         # ⑪ values applicationObservability.destinations(순서 그대로)
+MON_OBJECTS='apiextensions.k8s.io/CustomResourceDefinition/alloys.collectors.grafana.com /ServiceAccount/k8s-monitoring-alloy-operator /ServiceAccount/k8s-monitoring-kube-state-metrics /ServiceAccount/k8s-monitoring-node-exporter /ConfigMap/k8s-monitoring-alloy-logs /ConfigMap/k8s-monitoring-alloy-metrics /ConfigMap/k8s-monitoring-release-info rbac.authorization.k8s.io/ClusterRole/k8s-monitoring-kube-state-metrics rbac.authorization.k8s.io/ClusterRole/k8s-monitoring-alloy rbac.authorization.k8s.io/ClusterRoleBinding/k8s-monitoring-kube-state-metrics rbac.authorization.k8s.io/ClusterRoleBinding/k8s-monitoring-alloy rbac.authorization.k8s.io/Role/k8s-monitoring-alloy-operator rbac.authorization.k8s.io/Role/k8s-monitoring-alloy-credentials rbac.authorization.k8s.io/RoleBinding/k8s-monitoring-alloy-operator rbac.authorization.k8s.io/RoleBinding/k8s-monitoring-alloy-credentials /Service/k8s-monitoring-alloy-operator /Service/k8s-monitoring-kube-state-metrics /Service/k8s-monitoring-node-exporter apps/DaemonSet/k8s-monitoring-node-exporter apps/Deployment/k8s-monitoring-alloy-operator apps/Deployment/k8s-monitoring-kube-state-metrics collectors.grafana.com/Alloy/k8s-monitoring-alloy-metrics collectors.grafana.com/Alloy/k8s-monitoring-alloy-logs'   # ⑫ — <group>/<kind>/<이름>(core = 빈 값) · 23(r1 — 차트 17 + 정적 RBAC 6)
+MON_CLUSTER_KINDS='apiextensions.k8s.io/CustomResourceDefinition rbac.authorization.k8s.io/ClusterRole rbac.authorization.k8s.io/ClusterRoleBinding'   # ⑫ — metadata.namespace 키가 없어야 하는 kind
+# 17.0 차트 tgz 받기(15.0 · 16.0과 같은 꼴): curl 고정 인자 · 상한(바이트 — grafana 저장소 index.yaml은 차트가 많아 크다: 2026-12-14 실측 ≈ 4.1 MB · 4.5.0 tgz 425 KB)
+MON_CURL_MAX_TIME=60
+MON_INDEX_MAX_BYTES=16777216
+MON_TGZ_MAX_BYTES=2097152
+# 기록값(계약 밖): MON_CHART_PINS = <판>=<차트 tgz sha256>(⓪) · MON_ALLOY_TAGS = <판>=<그 판이 고정한 Alloy 태그>(① — 4.5.0 templates/collectors/_collector_version.tpl) ·
+#   MON_IMAGE_PINS = <판>/<자리>=<값>(① — 컨테이너 자리 = 렌더 image 글자 그대로(태그 · digest) · alloy · config-reloader = Alloy CR spec의 digest — 모두 멀티아치 인덱스 digest)
+#   (T098 보정 2026-12-15 — 리뷰 r1) MON_CR_SPECS = <판>/<CR 이름>=<spec | sort_keys(..) | to_json(0)>(⑫ — 판별 기록값 · 한 줄 하나 · 글자 그대로). values(resources 등)나
+#   판을 바꾸는 PR이 그 행을 고치거나 새 판 행을 더한다 — 그래도 계약 ⑫의 키 집합(MON_CR_KEYS) · 고정 값(MON_CR_FIXED)과 ①–⑧ 문장은 따로 지켜야 한다.
+MON_CR_SPECS='
+4.5.0/k8s-monitoring-alloy-metrics={"alloy":{"configMap":{"create":false},"enableReporting":false,"extraPorts":[{"appProtocol":"grpc","name":"otlp-grpc","port":4317,"protocol":"TCP","targetPort":4317},{"appProtocol":"http","name":"otlp-http","port":4318,"protocol":"TCP","targetPort":4318}],"mounts":{"extra":[{"mountPath":"/etc/release-info","name":"release-info","readOnly":true}]},"resources":{"limits":{"cpu":"500m","memory":"768Mi"},"requests":{"cpu":"100m","memory":"256Mi"}},"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"add":["NET_BIND_SERVICE"],"drop":["ALL"]},"seccompProfile":{"type":"RuntimeDefault"}}},"configReloader":{"image":{"digest":"sha256:7d9e4eea5f1139e602508871f422b0116c60e87c662f3dcd234d5ab60cd0d8c1"}},"controller":{"nodeSelector":{"kubernetes.io/os":"linux","role":"platform"},"podAnnotations":{"k8s.grafana.com/logs.job":"integrations/alloy"},"replicas":1,"type":"statefulset","volumes":{"extra":[{"configMap":{"name":"k8s-monitoring-release-info"},"name":"release-info"}]}},"crds":{"create":false},"image":{"digest":"sha256:0f4434c92b3e6cdac38bb129b344e1790c246f7b6e2eaffcc16a5fa363240e33","tag":"v1.18.1"},"nameOverride":"alloy-metrics","rbac":{"create":false}}
+4.5.0/k8s-monitoring-alloy-logs={"alloy":{"configMap":{"create":false},"enableReporting":false,"mounts":{"dockercontainers":false,"varlog":true},"resources":{"limits":{"cpu":"500m","memory":"256Mi"},"requests":{"cpu":"50m","memory":"96Mi"}},"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"add":["NET_BIND_SERVICE"],"drop":["ALL"]},"seccompProfile":{"type":"RuntimeDefault"}}},"configReloader":{"image":{"digest":"sha256:7d9e4eea5f1139e602508871f422b0116c60e87c662f3dcd234d5ab60cd0d8c1"}},"controller":{"nodeSelector":{"kubernetes.io/os":"linux"},"podAnnotations":{"k8s.grafana.com/logs.job":"integrations/alloy"},"tolerations":[{"effect":"NoSchedule","operator":"Exists"}],"type":"daemonset"},"crds":{"create":false},"image":{"digest":"sha256:0f4434c92b3e6cdac38bb129b344e1790c246f7b6e2eaffcc16a5fa363240e33","tag":"v1.18.1"},"nameOverride":"alloy-logs","rbac":{"create":false}}
+'
+#   (T098 보정 2026-12-15 — 리뷰 r2 · 계약 ⑭ ⓐ) MON_CFG_SHA = <판>/<ConfigMap 이름>=<config.alloy 글자의 sha256>(판별 기록값 — 렌더 ConfigMap data["config.alloy"]를 yq가
+#   해독한 문자열 그대로: yq `@base64` → base64 -d → sha256 · 끝 줄바꿈 · 빈 줄 · CR까지 바이트 그대로). values · extraConfig · 판을 바꾸는 PR이 설정 diff를 보인 채 같은
+#   PR에서 그 행을 고치거나 새 판 행을 더한다(FAIL 줄이 렌더 sha256을 찍는다 · 자기검사 mon-cfg-legit · 절차 = platform/monitoring/README.md). 한 줄 대입(공백 구분) —
+#   자기검사의 사본 장치가 `^MON_CFG_SHA=` 줄 하나를 찾아 바꾼다.
+MON_CFG_SHA='4.5.0/k8s-monitoring-alloy-metrics=88a52eb6beddeb8f2385834e051af83970abc6f8b96181c7791e6d64e0ec99f4 4.5.0/k8s-monitoring-alloy-logs=f77028dfb1a3a82f741602a63353dacf6e76674f7e8dccf1f820ad6a474a3535'
+MON_CHART_PINS='4.5.0=82cacb812c260f8ac2384322c89e82bedf3d5f00ce3133564965c0ad7a83b670'
+MON_ALLOY_TAGS='4.5.0=v1.18.1'
+MON_IMAGE_PINS='4.5.0/alloy-operator=ghcr.io/grafana/alloy-operator@sha256:c944f394d77955d67d847f00229920dac46fa3a9762bcc4103c1d90188e0af86 4.5.0/kube-state-metrics=registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0@sha256:42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b 4.5.0/node-exporter=quay.io/prometheus/node-exporter:v1.12.1@sha256:1b4e4438faca4dd7e001dd445d161a4a2091b0fededa84093b3a8dfeae1f1be0 4.5.0/alloy=sha256:0f4434c92b3e6cdac38bb129b344e1790c246f7b6e2eaffcc16a5fa363240e33 4.5.0/config-reloader=sha256:7d9e4eea5f1139e602508871f422b0116c60e87c662f3dcd234d5ab60cd0d8c1'
+
 # ExternalSecret 규약 정규식(계약 §validate.yml ExternalSecret 검사)
 RE_KEY='^(platform|dev|prod)/[a-z0-9_./-]+$'
 RE_WORKERS='^(dev|prod)/(access|web)/'
@@ -1047,7 +1468,7 @@ declare -A TOOL_HINT=(
   [kubeconform]='kubeconform — https://github.com/yannh/kubeconform/releases (brew install kubeconform)'
   [gitleaks]='gitleaks v8 — https://github.com/gitleaks/gitleaks/releases (brew install gitleaks)'
   [helm]='helm v3 — https://github.com/helm/helm/releases (kustomization helmCharts 렌더링에만 필요)'
-  [curl]='curl — 검사 15.0(T080)의 차트 index.yaml · tgz 받기에만 필요(--proto-redir · --max-filesize를 아는 판 — 러너 기본 설치). 머리의 도구 줄에는 싣지 않고 15.0이 그때 찾는다'
+  [curl]='curl — 검사 15.0(T080) · 17.0(T098)의 차트 index.yaml · tgz 받기에만 필요(--proto-redir · --max-filesize를 아는 판 — 러너 기본 설치). 머리의 도구 줄에는 싣지 않고 15.0이 그때 찾는다'
 )
 detect_tool() {
   local t=$1
@@ -6276,10 +6697,10 @@ ak_consumer() { # → AK_CONS_TXT(PASS 줄 조각)
   AK_CONS_TXT="소비자 자리(store $AK_STORE ExternalSecret ${nes}개 · 렌더 ${nr}개)"
 }
 
-# ⓪ 차트 캐시(검사 15.0 · 16.0 공용 — 계약 15 ⓪ 「검사 16 ⓪과 같은 규칙」 · T082 보정 2026-12-11): kustomize --enable-helm은
+# ⓪ 차트 캐시(검사 15.0 · 16.0 · 17.0 공용 — 계약 15 ⓪ 「검사 16 ⓪과 같은 규칙」 · T082 보정 2026-12-11 · 17.0은 T098): kustomize --enable-helm은
 #   <디렉터리>/charts/<차트>-<판>/<차트>가 있으면 받지 않고 그 사본을 렌더한다(Argo repo-server도 같은 체크아웃에서 같다). 그래서 커밋된 캐시는
-#   tgz 대조(ak_chart_tgz · fga_chart_tgz)를 비켜 간다. 렌더가 만든 추적되지 않는 캐시(.gitignore 대상)는 허용하고, Git 인덱스가 이 charts/ 아래
-#   파일을 하나라도 추적하면 실패한다. 진단 문구는 이 함수 하나에만 둔다(두 검사가 같은 글자를 찍는다 — 주어 · 번호는 부른 쪽이 붙인다).
+#   tgz 대조(ak_chart_tgz · fga_chart_tgz · mon_chart_tgz)를 비켜 간다. 렌더가 만든 추적되지 않는 캐시(.gitignore 대상)는 허용하고, Git 인덱스가 이 charts/ 아래
+#   파일을 하나라도 추적하면 실패한다. 진단 문구는 이 함수 하나에만 둔다(세 검사가 같은 글자를 찍는다 — 주어 · 번호는 부른 쪽이 붙인다).
 chart_cache_ok() { # <렌더 디렉터리(ROOT 기준)> → 0 = 통과 · 1 = 실패(CHART_CACHE_WHY = 진단)
   local dir=$1 tracked parent
   CHART_CACHE_WHY=''
@@ -6370,6 +6791,1598 @@ check_15_authentik() {
   esac
 }
 
+
+# -----------------------------------------------------------------------------
+# 검사 17 MON(T098 · 계약 §validate.yml 4 「(T098 보정 2026-12-14) platform/monitoring 렌더(검사 17 MON)」 ⓪–⑭ — 검사 번호 · 이름 · FAIL 조건의 정본은 그 계약
+#   줄이다. 상수 MON_*는 계약 줄의 사본이다(머리 상수 절 「검사 17 MON」). (r2) ⑭ = 17.14 MON-cfg(Alloy 설정 겹 방어 — mon_c17_14_* · 「대상 없음」은 ⓪–⑫와 같다).
+#   ⚠ 값 안의 URL · 경로 글자를 FAIL 줄에 싣는 것은 ② ⑭뿐이고 그 값은 렌더 Alloy 설정 글자다(비밀 0 — 자격은 remote.kubernetes.secret 참조로만 들어온다).
+#   대상 = platform/monitoring의 kustomize 렌더(검사 1이 만든 렌더 — 다시 빌드하지 않는다). ② 뒤쪽(ExternalSecret grafana-cloud-credentials)과 ⑬만 저장소의 모든
+#   렌더(부분 트리 포함)를 본다(mon_repo — 대상 없음에서도 돈다). values 문장(② ③ ④ ⑦ ⑨ ⑪)은 kustomization에 k8s-monitoring 차트 항목이 있을 때만 대조한다(렌더 사본
+#   픽스처에는 values가 없다 — PASS 줄이 「values 대조 0」을 적는다).
+#   판정 재료: 검사 15의 노드 행 표(ak_load · ak_get · ak_s · ak_keys · ak_cmp …)를 그대로 쓰고(그 함수들은 AK_T를 다시 채운다 — 검사 15가 끝난 뒤라 안전),
+#   Alloy CR의 spec 하위 맵은 yq `sort_keys(..) | to_json(0)` 글자로 통째 대조한다(YQ_MON_CR — CR마다 한 줄). Alloy 설정(ConfigMap config.alloy)은 mon_scan(POSIX awk —
+#   문자열 · 주석을 건너뛰는 블록 · 속성 스캐너)으로 읽는다.
+#   FAIL 줄: `17.n MON-<이름> — platform/monitoring (rendered) <kind>/<ns>/<name>: <주제> …`(클러스터 범위는 <kind>/<name> · values는 `<kustomization> values <키>` ·
+#   ② 뒤쪽 · ⑬은 `<디렉터리> (rendered) <kind>/…`). 「: 」 뒤 첫 낱말이 주제다(자기검사가 거기까지 고정한다 — 바꾸면 validate.tests.sh 「검사 17 MON」 절을 함께 고친다).
+#   값은 계약 값(이름 · 포트 · 경로 · 판 · digest)과 꼴만 싣는다 — Secret 데이터 · URL 값은 없다(이 렌더에는 비밀이 없다 — Secret 0이 ②).
+#   대상 없음: 부분 트리(픽스처)에서 platform/monitoring이 없거나 그 렌더에 Alloy CR이 0개면 ⓪–⑫는 대상 없음이다. 저장소 루트에서는 둘 다 FAIL(fail-closed).
+# -----------------------------------------------------------------------------
+declare -A MON_DI=() MON_DOC=() MON_SCAN=() MON_SCANERR=() MON_CRF=()
+MON_L=''; MON_S=''; MON_ST=''; MON_PTXT=''; MON_XTXT=''; MON_VTXT=''; MON_TGZ_TXT=''; MON_CHART_VER=''; MON_VER=''; MON_IDX=-1; MON_KFILE=''; MON_RK=''
+MON_HASVAL=0; MON_LS=''; MON_RI=''; MON_NOBJ=0; MON_NIMG=0; MON_NRKS=0; MON_NBIND=0
+RE_MON_IMG='@sha256:[0-9a-f]{64}$'
+# Alloy CR 한 줄(US 구분 — 필드 순서 = mon_crfacts의 MON_CRF 키 순서): 이름 · spec.image · configReloader.image · configReloader.securityContext · rbac.create ·
+#   networkPolicy · networkPolicy.enabled · ingress · ingress.enabled · alloy.mounts · controller.volumes.extra · hostPath 수(controller.volumes · alloy.mounts 아래 어디든) ·
+#   controller의 host 키 목록 · alloy.securityContext · alloy.enableReporting · controller.type · controller.replicas · alloy.extraPorts · extraPorts 꼴(<이름>:<port>:<targetPort>:<protocol>
+#   정렬). 맵 값은 sort_keys(..) | to_json(0)이라 키 순서와 무관하고 없는 경로는 null이다. 불리언이 든 자리는 `//`를 쓰지 않는다(false가 대체값으로 바뀐다 — [..] | .[0]).
+# shellcheck disable=SC2016
+YQ_MON_CR='select(kind == "map") | select(((.kind // "") | tostring) == "Alloy") | [ ((.metadata.name // "-") | tostring), (.spec.image | sort_keys(..) | to_json(0)), (.spec.configReloader.image | sort_keys(..) | to_json(0)), (.spec.configReloader.securityContext | sort_keys(..) | to_json(0)), (.spec.rbac.create | to_json(0)), (.spec.networkPolicy | sort_keys(..) | to_json(0)), ([.spec.networkPolicy | select(kind == "map") | .enabled] | .[0] | to_json(0)), (.spec.ingress | sort_keys(..) | to_json(0)), ([.spec.ingress | select(kind == "map") | .enabled] | .[0] | to_json(0)), (.spec.alloy.mounts | sort_keys(..) | to_json(0)), (.spec.controller.volumes.extra | sort_keys(..) | to_json(0)), ([(.spec.controller.volumes, .spec.alloy.mounts) | .. | select(kind == "map") | select(has("hostPath"))] | length | tostring), ([((.spec.controller | select(kind == "map")) // {}) | keys | .[] | select(. == "hostNetwork" or . == "hostPID" or . == "hostIPC")] | to_json(0)), (.spec.alloy.securityContext | sort_keys(..) | to_json(0)), (.spec.alloy.enableReporting | to_json(0)), (.spec.controller.type | to_json(0)), (.spec.controller.replicas | to_json(0)), (.spec.alloy.extraPorts | sort_keys(..) | to_json(0)), ([((.spec.alloy.extraPorts | select(kind == "seq")) // [])[] | select(kind == "map") | (((.name // "-") | tostring) + ":" + ((.port // "-") | tostring) + ":" + ((.targetPort // "-") | tostring) + ":" + ((.protocol // "-") | tostring) + ":" + ((.appProtocol // "-") | tostring))] | sort | join(" ")) ] | join(strenv(YQ_SEP))'
+MON_CRF_KEYS='img rimg rsc rbac np npe ing inge mounts vextra nhp hostk sc rep type repl eports ptup'
+# (T098 보정 2026-12-15 — 리뷰 r1) Alloy CR 둘째 줄(⑧ ⑫) — 따로 부른다: 위 식의 `<없는 경로> | sort_keys(..)`는 그 경로를 null로 문서에 만든다(yq 4.53.6 실측 — 같은 식
+#   뒤쪽의 spec 글자에 ingress · networkPolicy · configReloader.securityContext: null이 끼었다). 이 식은 없는 경로에 sort_keys를 걸지 않는다(select로 거른 뒤).
+#   자리: 이름 · spec 전체(맨 앞 — 뒤의 경로 읽기가 없는 키를 null로 만들기 전에 · sort_keys · to_json) · spec · spec.alloy · spec.controller · spec.configReloader 키(정렬 ·
+#   쉼표 — 맵이 아니면 -) · spec.nameOverride · spec.alloy.configMap · spec.crds(맵이면 sort_keys · to_json — 아니면 그 값 to_json) · extraPorts 항목마다 키(정렬 ·
+#   쉼표 — 항목은 공백 · 맵이 아니면 ?)
+# shellcheck disable=SC2016
+YQ_MON_CR2='select(kind == "map") | select(((.kind // "") | tostring) == "Alloy") | [ ((.metadata.name // "-") | tostring), ((.spec | select(kind == "map") | sort_keys(..) | to_json(0)) // (.spec | to_json(0))), (((.spec | select(kind == "map") | keys | sort | join(",")) // "-") | tostring), (((.spec.alloy | select(kind == "map") | keys | sort | join(",")) // "-") | tostring), (((.spec.controller | select(kind == "map") | keys | sort | join(",")) // "-") | tostring), (((.spec.configReloader | select(kind == "map") | keys | sort | join(",")) // "-") | tostring), (.spec.nameOverride | to_json(0)), ((.spec.alloy.configMap | select(kind == "map") | sort_keys(..) | to_json(0)) // (.spec.alloy.configMap | to_json(0))), ((.spec.crds | select(kind == "map") | sort_keys(..) | to_json(0)) // (.spec.crds | to_json(0))), ([((.spec.alloy.extraPorts | select(kind == "seq")) // [])[] | ((select(kind == "map") | keys | sort | join(",")) // "?")] | join(" ")) ] | join(strenv(YQ_SEP))'
+MON_CRF2_KEYS='spec skeys akeys ckeys rkeys nov cm crds pkeys'
+# values(kustomization helmCharts의 k8s-monitoring 항목 valuesInline — explode). V = 한 줄(③ ③ ④ ④ ⑦ ⑦ ⑨ ⑪ ⑪ ② ④ ⑪ 순서 — 끝 둘은 r1: alloy-operator.rbac.create · applicationObservability.metrics.enabled) · D = 목적지마다 한 줄(②)
+# shellcheck disable=SC2016
+YQ_MON_VALUES='explode(.) | ((.helmCharts | select(kind == "seq")) // []) | .[] | select(kind == "map") | select(((.name // "") | tostring) == strenv(MON_CHART_NAME)) | ((.valuesInline | select(kind == "map")) // {}) as $v | ( ( [ "V", ($v.annotationAutodiscovery.bearerToken.enabled | to_json(0)), ([$v.annotationAutodiscovery.namespaces | select(kind == "seq") | sort] | .[0] | to_json(0)), ($v["alloy-operator"].ownNamespaceOnly | to_json(0)), ($v["alloy-operator"].rbac.createClusterRoles | to_json(0)), ($v.collectors["alloy-metrics"].presets | to_json(0)), ($v.collectors["alloy-logs"].presets | to_json(0)), ($v["alloy-operator"].waitForAlloyRemoval.enabled | to_json(0)), ($v.applicationObservability.destinations | to_json(0)), ($v.applicationObservability.logs.enabled | to_json(0)), ([$v.destinations | select(kind == "map") | keys | sort] | .[0] | to_json(0)), ($v["alloy-operator"].rbac.create | to_json(0)), ($v.applicationObservability.metrics.enabled | to_json(0)) ] | join(strenv(YQ_SEP)) ), ( ((($v.destinations | select(kind == "map")) // {}) | to_entries | .[] | [ "D", (.key | tostring), (.value.type | to_json(0)), (.value.urlFrom | to_json(0)), (.value.auth.type | to_json(0)), (.value.auth.usernameKey | to_json(0)), (.value.auth.passwordKey | to_json(0)), (.value.secret.create | to_json(0)), (.value.secret.name | to_json(0)), (.value.secret.namespace | to_json(0)), (.value.protocol | to_json(0)), (.value.metrics.enabled | to_json(0)), (.value.logs.enabled | to_json(0)), (.value.traces.enabled | to_json(0)) ] | join(strenv(YQ_SEP))) ) )'
+# ② 뒤쪽 — 렌더의 ExternalSecret 한 줄: ns · 이름 · 실효 target 이름(spec.target.name — 없으면 metadata.name: ESO 기본) · store kind · store 이름 · creationPolicy ·
+#   dataFrom 키 유무 · data 수(목록이 아니면 -1) · data 항목 꼴(<항목 키>;<remoteRef 키>;<secretKey>;<key>;<property>를 |로 — 맵이 아니면 ?). 걸러 내는 select는 as 바인딩보다 앞(YQ_AK_ES 주석)
+# shellcheck disable=SC2016
+YQ_MON_ES='select(kind == "map") | select(((.kind // "") | tostring) == "ExternalSecret") | ((.spec | select(kind == "map")) // {}) as $sp | [ (((.metadata | select(kind == "map") | .namespace) // "-") | tostring), (((.metadata | select(kind == "map") | .name) // "-") | tostring), ((($sp.target | select(kind == "map") | .name) // (.metadata | select(kind == "map") | .name) // "-") | tostring), ((($sp.secretStoreRef | select(kind == "map") | .kind) // "-") | tostring), ((($sp.secretStoreRef | select(kind == "map") | .name) // "-") | tostring), ((($sp.target | select(kind == "map") | .creationPolicy) // "-") | tostring), ($sp | has("dataFrom") | tostring), ((($sp.data | select(kind == "seq") | length) // -1) | tostring), ([ (($sp.data | select(kind == "seq")) // [])[] | ((select(kind == "map") | ((keys | sort | join(",")) + ";" + ((.remoteRef | select(kind == "map") | keys | sort | join(",")) // "-") + ";" + ((.secretKey // "-") | tostring) + ";" + (((.remoteRef | select(kind == "map") | .key) // "-") | tostring) + ";" + (((.remoteRef | select(kind == "map") | .property) // "-") | tostring))) // "?") ] | join("|")) ] | join(strenv(YQ_SEP))'
+# ⑬ — 렌더 문서 한 줄: apiVersion · kind · ns(없으면 -) · 이름 · 주체(<kind>:<ns>/<이름>을 쉼표로)
+# shellcheck disable=SC2016
+YQ_MON_SCOPE='select(kind == "map") | [ ((.apiVersion // "") | tostring), ((.kind // "") | tostring), (((.metadata | select(kind == "map") | .namespace) // "-") | tostring), (((.metadata | select(kind == "map") | .name) // "-") | tostring), ([ ((.subjects | select(kind == "seq")) // [])[] | select(kind == "map") | (((.kind // "") | tostring) + ":" + ((.namespace // "") | tostring) + "/" + ((.name // "") | tostring)) ] | join(",")) ] | join(strenv(YQ_SEP))'
+# Alloy 설정(River) 스캐너 — POSIX awk(mawk · gawk 공통 — 정규식 간격 {n} · match 배열 · gensub를 쓰지 않는다). 출력(us 구분 · 한 줄 하나):
+#   B <블록 번호> <부모 블록 번호(0 = 뿌리)> <블록 이름> <라벨(따옴표 포함 · 없으면 빈 값)> <줄 번호> · A <블록 번호> <속성 이름> <값 글> <줄 번호> ·
+#   X <줄 번호> <사유>(판독 실패 — 그 설정은 fail-closed). 문자열("…" — 역슬래시 이스케이프 · `…` — 여러 줄) · 주석(// · /* */) 안의 괄호는 세지 않는다.
+#   skel = 문자열을 @(raw는 %)로 바꾼 줄 — 꼴 판정 · 괄호 셈은 skel로, 이름 · 값은 code(주석만 뺀 줄)로 읽는다.
+#   (T098 보정 2026-12-15 — 리뷰 r1 · 계약 ③ 스캐너 문장) 줄마다 정확히 셋 가운데 하나다 — 블록 머리(줄 머리의 <식별자(점 포함)> [<공백> <문자열 라벨>] { ·
+#   { 뒤는 비거나 } 하나 — `stage.docker {}`) · 속성(줄 머리의 <식별자> = … — 값의 ( [ {가 닫히지 않았거나 `…`가 열려 있으면 다음 줄들을 앞뒤 공백을 걷어
+#   공백 하나로 이어 한 값으로 읽고, 다 닫힌 줄에서 A 행 하나를 낸다 — 객체 · 목록 리터럴 안의 줄은 따로 행을 내지 않는다) · 닫는 괄호(} 와 공백뿐).
+#   블록 머리 줄 { 뒤의 본문(한 줄 블록 — Alloy v1.18.1은 받는다: 2026-12-15 alloy fmt 실측) · 블록 밖 속성 · 괄호 짝이 맞지 않는 값 · 그 밖의 줄은 판독 실패다
+#   — 판정 행에 드러나지 않는 속성을 두지 않으려고(리뷰 A가 지적한 「머리 줄의 속성」 우회) 받아들이지 않는다.
+#   (T098 보정 2026-12-15 — 리뷰 r2 · 계약 ③ 「r2」 · ⑭ ⓒ) skel(문자열 · 주석 밖)에서 점 옆 공백(줄 안)이 있거나 점으로 시작하거나 끝나는 줄(여러 줄 값의 줄 경계 —
+#   이은 글의 점 옆 공백과 같다)도 판독 실패다. Alloy는 `remote .kubernetes.secret…`(공백 · 줄바꿈 · 주석을 끼운 꼴)을 `remote.kubernetes.secret…`과 같은 참조로
+#   읽는다(alloy fmt v1.18.1이 공백을 지운다 — 리뷰 rr1 N2). 정규화해 받지 않는다 — 판정 정규식이 보지 못하는 글꼴을 남기지 않으려고 fail-closed. 주석(/* */)은 skel ·
+#   code에서 지운 뒤 보므로 `remote/* */.kubernetes`는 공백 없는 참조로 판정에 드러난다.
+MON_AWK_SCAN='BEGIN { nb = 0; sp = 0; inraw = 0; incom = 0; bad = ""; acc = 0 }
+function trim(x) { sub(/^[ \t]+/, "", x); sub(/[ \t]+$/, "", x); return x }
+function depth(x,   j, ch, d) { d = 0; for (j = 1; j <= length(x); j++) { ch = substr(x, j, 1); if (ch == "{" || ch == "[" || ch == "(") d++; else if (ch == "}" || ch == "]" || ch == ")") d-- } return d }
+{
+  line = $0; sub(/\r$/, "", line)
+  startraw = inraw; code = ""; skel = ""; lab = ""; s = ""; L = length(line); instr = 0; i = 1
+  while (i <= L) {
+    c = substr(line, i, 1)
+    if (incom) { if (c == "*" && substr(line, i + 1, 1) == "/") { incom = 0; i += 2 } else { i++ } continue }
+    if (inraw) { code = code c; if (c == "`") { inraw = 0; skel = skel "%" } i++; continue }
+    if (instr) {
+      code = code c; s = s c
+      if (c == "\\") { code = code substr(line, i + 1, 1); s = s substr(line, i + 1, 1); i += 2; continue }
+      if (c == "\"") { instr = 0; skel = skel "@"; if (lab == "") lab = s }
+      i++; continue
+    }
+    if (c == "/" && substr(line, i + 1, 1) == "/") break
+    if (c == "/" && substr(line, i + 1, 1) == "*") { incom = 1; i += 2; continue }
+    if (c == "\"") { instr = 1; s = c; code = code c; i++; continue }
+    if (c == "`") { inraw = 1; code = code c; i++; continue }
+    code = code c; skel = skel c; i++
+  }
+  if (instr) bad = "닫히지 않은 문자열"
+  if (bad == "") {
+    t = trim(code); k = trim(skel)
+    if (k ~ /[ \t]\.|\.[ \t]|^\.|\.$/) {
+      bad = "점 옆 공백 · 점으로 시작하거나 끝나는 줄(문자열 · 주석 밖 — Alloy는 같은 참조로 읽는다 · 정규화하지 않고 판독 실패 · ⑭ ⓒ)"
+    } else if (acc) {
+      if (t != "") av = av " " t
+      ad += depth(k)
+      if (ad < 0) bad = "괄호 짝이 맞지 않는 속성 값(" an ")"
+      else if (ad == 0 && !inraw) { print "A" us ab us an us av us anr; acc = 0 }
+    } else if (startraw) {
+      bad = "속성 밖의 여러 줄 문자열"
+    } else if (t == "") {
+    } else if (k ~ /^[A-Za-z_][A-Za-z0-9_.]*([ \t]+@)?[ \t]*\{/) {
+      nm = k; sub(/[^A-Za-z0-9_.].*$/, "", nm)
+      if (k !~ /^[A-Za-z_][A-Za-z0-9_.]*[ \t]+@/) lab = ""
+      rest = k; sub(/^[A-Za-z_][A-Za-z0-9_.]*([ \t]+@)?[ \t]*\{/, "", rest)
+      nb++; print "B" us nb us (sp > 0 ? st[sp] : 0) us nm us lab us NR
+      sp++; st[sp] = nb
+      if (inraw) bad = "블록 머리 줄의 여러 줄 문자열"
+      else if (rest ~ /^[ \t]*\}[ \t]*$/) sp--
+      else if (rest !~ /^[ \t]*$/) bad = "블록 머리 줄 { 뒤에 본문이 있다(한 줄 블록 — 판독하지 않는다)"
+    } else if (k ~ /^[A-Za-z_][A-Za-z0-9_]*[ \t]*=([^=]|$)/) {
+      an = t; sub(/[^A-Za-z0-9_].*$/, "", an)
+      av = t; sub(/^[A-Za-z0-9_]*[ \t]*=[ \t]*/, "", av)
+      rest = k; sub(/^[A-Za-z_][A-Za-z0-9_]*[ \t]*=/, "", rest)
+      ad = depth(rest); ab = (sp > 0 ? st[sp] : 0); anr = NR
+      if (ab == 0) bad = "블록 밖 속성(" an ")"
+      else if (ad < 0) bad = "괄호 짝이 맞지 않는 속성 값(" an ")"
+      else if (ad > 0 || inraw) acc = 1
+      else print "A" us ab us an us av us anr
+    } else if (k ~ /^\}[ \t}]*$/) {
+      n = gsub(/\}/, "", k)
+      while (n-- > 0) { if (sp < 1) { bad = "닫는 괄호의 짝이 없다"; break } sp-- }
+    } else {
+      bad = "판독할 수 없는 줄(블록 머리 · 속성 · 닫는 괄호가 아니다)"
+    }
+  }
+  if (bad != "") { print "X" us NR us bad; exit 1 }
+}
+END { if (bad == "" && (sp != 0 || incom || inraw || acc)) { print "X" us NR us "블록 · 주석 · 문자열 · 속성 값이 끝까지 닫히지 않았다"; exit 1 } }'
+MON_TMP_DIR=''
+mon_tmp_cleanup() { # 검사 17.0의 임시 디렉터리 — mktemp가 만든 것만 지운다(경로 모양을 한 번 더 확인)
+  if [[ -n ${MON_TMP_DIR:-} && -d $MON_TMP_DIR && $MON_TMP_DIR == */validate-mon-chart.* ]]; then
+    rm -f -- "$MON_TMP_DIR/index.yaml" "$MON_TMP_DIR/chart.tgz"
+    rmdir -- "$MON_TMP_DIR" 2>/dev/null || true
+  fi
+  MON_TMP_DIR=''
+}
+mon_subj() { # <문서> → MON_S = "<라벨> <kind>/<ns>/<name>"(metadata.namespace 키가 없으면 <kind>/<name>)
+  if [[ ${AK_DHASNS[$1]} == 1 ]]; then MON_S="$MON_L ${AK_DKIND[$1]}/${AK_DNS[$1]}/${AK_DNAME[$1]}"; else MON_S="$MON_L ${AK_DKIND[$1]}/${AK_DNAME[$1]}"; fi
+}
+mon_strlist() { # <문서> <세그먼트>... → MON_LS = 문자열 원소를 LC_ALL=C 정렬해 쉼표로 이은 글(빈 문자열 = core · 문자열 아님 = ?<값>) · 노드 없음 = 빈 글 · 목록 아님 = ?
+  local d=$1 n i
+  shift
+  local -a segs=("$@") el=()
+  MON_LS=''
+  if ! ak_get "$d" "${segs[@]}"; then return 0; fi
+  if [[ $AK_K != seq ]]; then MON_LS='?'; return 0; fi
+  n=$AK_V
+  for ((i = 0; i < n; i++)); do
+    if ak_s "$d" "${segs[@]}" "$i"; then el+=("${AK_SV:-core}"); else el+=("?${AK_V:-<$AK_K>}"); fi
+  done
+  if [[ ${#el[@]} -gt 0 ]]; then MON_LS=$(printf '%s\n' "${el[@]}" | LC_ALL=C sort | paste -sd, -); fi
+}
+mon_kv_exact() { # <기대 '<키>=<값> …'> <문서> <세그먼트>... — 그 맵의 키 집합 = 기대 키 · 값 = 기대 문자열이면 0
+  local want=$1 d=$2 e
+  shift 2
+  local -a segs=("$@")
+  if ! ak_get "$d" "${segs[@]}" || [[ $AK_K != map ]]; then return 1; fi
+  ak_keys "$d" "${segs[@]}"; ak_kplain
+  AK_E=(); for e in $want; do AK_E+=("${e%%=*}"); done
+  ak_cmp || return 1
+  for e in $want; do
+    if ! ak_get "$d" "${segs[@]}" "${e%%=*}" || [[ $AK_V != "\"${e#*=}\"" ]]; then return 1; fi
+  done
+  return 0
+}
+mon_crf() { # <CR 이름> <필드> → MON_J(그 필드 글 — mon_crfacts가 채운 MON_CRF)
+  MON_J=${MON_CRF["$1 $2"]:-}
+}
+mon_crfacts() { # → MON_CRF["<CR 이름> <필드>"](YQ_MON_CR · YQ_MON_CR2 한 줄씩을 MON_CRF_KEYS · MON_CRF2_KEYS 순서로). yq 실패 · 행 모양 이상이면 1
+  local out line nm k rest n pass expr klist
+  local -a keys=()
+  MON_CRF=()
+  for pass in 1 2; do
+    if [[ $pass == 1 ]]; then expr=$YQ_MON_CR; klist=$MON_CRF_KEYS; else expr=$YQ_MON_CR2; klist=$MON_CRF2_KEYS; fi
+    out=$(src_extract "$MON_IDX" "$expr" 2>/dev/null) || return 1
+    read -r -a keys <<< "$klist"
+    while IFS= read -r line; do
+      [[ -n $line ]] || continue
+      nm=${line%%"$YQ_SEP"*}; rest=${line#*"$YQ_SEP"}; n=0
+      for k in "${keys[@]}"; do
+        n=$((n + 1))
+        if [[ $n == "${#keys[@]}" ]]; then MON_CRF["$nm $k"]=$rest; [[ $rest != *"$YQ_SEP"* ]] || return 1; break; fi
+        [[ $rest == *"$YQ_SEP"* ]] || return 1
+        MON_CRF["$nm $k"]=${rest%%"$YQ_SEP"*}; rest=${rest#*"$YQ_SEP"}
+      done
+      [[ $n == "${#keys[@]}" ]] || return 1
+    done <<< "$out"
+  done
+  return 0
+}
+mon_scan() { # <ConfigMap 이름> → MON_SCAN[<이름>](B · A 행들) · 판독 실패면 1과 MON_SCANERR[<이름>](사유)
+  local cm=$1 txt out rc=0
+  MON_SCAN[$cm]=''; MON_SCANERR[$cm]=''
+  # shellcheck disable=SC2016
+  if ! txt=$(MON_CM=$cm src_extract "$MON_IDX" 'select(kind == "map") | select(((.kind // "") | tostring) == "ConfigMap") | select(((.metadata.name // "") | tostring) == strenv(MON_CM)) | ((.data | select(kind == "map") | .["config.alloy"] | select(tag == "!!str")) // "")' 2>/dev/null); then
+    MON_SCANERR[$cm]='yq 추출 실패'; return 1
+  fi
+  if [[ -z $txt ]]; then MON_SCANERR[$cm]='data config.alloy(문자열) 없음'; return 1; fi
+  out=$(printf '%s\n' "$txt" | awk -v us="$YQ_SEP" "$MON_AWK_SCAN" 2>/dev/null) || rc=$?
+  if [[ $rc != 0 || $'\n'$out == *$'\n'"X$YQ_SEP"* ]]; then
+    out=${out##*$'\n'}
+    if [[ $out == "X$YQ_SEP"* ]]; then out=${out#"X$YQ_SEP"}; MON_SCANERR[$cm]="줄 ${out%%"$YQ_SEP"*}: ${out#*"$YQ_SEP"}"; else MON_SCANERR[$cm]="awk 종료 코드 $rc"; fi
+    return 1
+  fi
+  MON_SCAN[$cm]=$out
+}
+mon_cmsubj() { # <ConfigMap 이름> → MON_S(렌더에 그 ConfigMap이 있으면 그 문서 · 없으면 MON_NS로 만든 주어)
+  if [[ -n ${MON_DOC["ConfigMap/$1"]:-} ]]; then mon_subj "${MON_DOC["ConfigMap/$1"]}"; else MON_S="$MON_L ConfigMap/$MON_NS/$1"; fi
+}
+# (T098 보정 2026-12-15 — 리뷰 r1) Alloy 설정 판정 재료 — mon_scan의 행을 표로 편다(② ③ ⑪)
+declare -A MON_BN=() MON_BP=() MON_BL=() MON_BR=() MON_BA=()
+MON_AR=(); MON_NB=0
+MON_SID=0; MON_SPATH=''; MON_BPATH=''; MON_TROWS=()
+mon_cfg_load() { # <ConfigMap 이름> → MON_BN[번호] = 블록 이름 · MON_BP = 부모 번호 · MON_BL = 라벨 · MON_BR = 줄 번호 · MON_AR = A 행(<블록>US<이름>US<값>US<줄>) ·
+  #   (r2) MON_BA[번호] = 그 블록 직속 속성(<이름>=<값>을 RS로 — 나온 순서) · MON_NB = 마지막 블록 번호(블록 번호는 1부터 나온 순서로 잇는다)
+  local t a b c x y
+  MON_BN=(); MON_BP=(); MON_BL=(); MON_BR=(); MON_AR=(); MON_BA=(); MON_NB=0
+  while IFS=$YQ_SEP read -r t a b c x y; do
+    case $t in
+      B) MON_BN[$a]=$c; MON_BP[$a]=$b; MON_BL[$a]=$x; MON_BR[$a]=$y; MON_NB=$a ;;
+      A) MON_AR+=("$a$YQ_SEP$b$YQ_SEP$c$YQ_SEP$x"); MON_BA[$a]+="$b=$c"$'\036' ;;
+    esac
+  done <<< "${MON_SCAN[$1]}"
+}
+mon_sender() { # <블록 번호> → MON_SID(자기 포함 가장 가까운 내보내기 · 원격 조상 — MON_CFG_SENDER_RE · 없으면 0) · MON_SPATH(그 조상 아래 블록 이름을 >로 · 조상이 없으면 뿌리부터)
+  local b=$1 p=''
+  MON_SID=0; MON_SPATH=''
+  while [[ $b != 0 && -n ${MON_BN[$b]:-} ]]; do
+    if [[ ${MON_BN[$b]} =~ $MON_CFG_SENDER_RE ]]; then MON_SID=$b; MON_SPATH=$p; return 0; fi
+    p="${MON_BN[$b]}${p:+>$p}"
+    b=${MON_BP[$b]}
+  done
+  MON_SPATH=$p
+}
+mon_bpath() { # <블록 번호> → MON_BPATH(뿌리부터 <이름>[ <라벨>]을 >로 — FAIL 줄의 자리)
+  local b=$1 p='' n
+  while [[ $b != 0 && -n ${MON_BN[$b]:-} ]]; do
+    n=${MON_BN[$b]}; if [[ -n ${MON_BL[$b]} ]]; then n+=" ${MON_BL[$b]}"; fi
+    p="$n${p:+>$p}"
+    b=${MON_BP[$b]}
+  done
+  MON_BPATH=${p:-(뿌리)}
+}
+mon_trows() { # <표(줄마다 <ConfigMap 이름> <값>)> <ConfigMap 이름> → MON_TROWS(그 ConfigMap 행의 값들)
+  local l
+  MON_TROWS=()
+  while IFS= read -r l; do
+    [[ -n $l && ${l%% *} == "$2" ]] || continue
+    MON_TROWS+=("${l#* }")
+  done <<< "$1"
+}
+
+# 17.0 차트 tgz — 15.0 · 16.0(ak_chart_tgz · fga_chart_tgz)과 같은 꼴: repo index.yaml 그 판 항목의 urls[0](상대 URL은 repo 기준 · https://만) · curl 고정 인자 ·
+#   상한(MON_INDEX_MAX_BYTES · MON_TGZ_MAX_BYTES) · 저장소 밖 임시 디렉터리(${TMPDIR:-/tmp}/validate-mon-chart.* — 대조 뒤 곧바로 · EXIT trap으로 삭제) · 줄에는 URL까지만.
+mon_chart_tgz() { # <kustomization 절대 경로> → MON_TGZ_TXT(PASS 줄 조각) · MON_CHART_VER(그 판 — 17.0이 release-info 판과 대조한다)
+  local kfile=$1 rk rows n repo ver subj want iurl url disp line nu b64 rc sz got org
+  local -a sha=()
+  rk=$(rel "$kfile"); MON_CHART_VER=''; MON_TGZ_TXT=''
+  # shellcheck disable=SC2016
+  if ! rows=$(yq -N 'explode(.) | ((.helmCharts | select(kind == "seq")) // []) | .[] | select(kind == "map") | select(((.name // "") | tostring) == strenv(MON_CHART_NAME)) | [ ((.repo // "") | tostring), ((.version // "") | tostring) ] | join(strenv(YQ_SEP))' "$kfile" 2>/dev/null | tr -d '\r' | sed '/^[[:space:]]*$/d'); then
+    fail "17.0 MON-render" "$rk: yq 추출 실패(helmCharts) — 차트 tgz를 대조할 수 없다(fail-closed · ⓪)"
+    return 0
+  fi
+  if [[ -z $rows ]]; then
+    # (T098 보정 2026-12-15 — 리뷰 r1 F8) 저장소 루트에서는 차트 항목이 필수다 — 렌더 사본만 싣는 꼴(픽스처)은 tgz · values 대조를 건너뛰므로 루트에서 받지 않는다
+    if [[ $ROOT == "$REPO_ROOT" ]]; then fail "17.0 MON-render" "$rk: helmCharts '$MON_CHART_NAME' 항목 0개 — 저장소 루트에서는 정확히 하나(차트 tgz · values 대조를 건너뛰지 않는다 · ⓪ r1)"; fi
+    MON_TGZ_TXT="chart tgz 대조 0(helmCharts '$MON_CHART_NAME' 없음 — 렌더 사본)"; return 0
+  fi
+  n=$(printf '%s\n' "$rows" | wc -l | tr -d '[:space:]')
+  if [[ $n != 1 ]]; then fail "17.0 MON-render" "$rk helmCharts '$MON_CHART_NAME': 항목 ${n}개 — 정확히 하나(판을 정할 수 없다 · fail-closed · ⓪)"; return 0; fi
+  repo=${rows%%"$YQ_SEP"*}; ver=${rows#*"$YQ_SEP"}
+  subj="$rk helmCharts '$MON_CHART_NAME' ${ver:-(version 없음)}"
+  if [[ -z $ver || $ver == *"$YQ_SEP"* ]]; then fail "17.0 MON-render" "$subj: version을 읽지 못했다 — 판을 정할 수 없다(fail-closed · 12.2와 같은 결함 · ⓪)"; return 0; fi
+  MON_CHART_VER=$ver
+  if ! ak_row "$MON_CHART_PINS" "$ver"; then
+    fail "17.0 MON-render" "$subj: 차트 tgz 기록값 없음 — tests/validate.sh MON_CHART_PINS에 판 '$ver' 행이 정확히 하나 있어야 한다(판 올림 PR이 같은 대입 문자열 안에 한 줄 더한다 · ⓪)"
+    return 0
+  fi
+  want=$AK_ROW
+  if [[ ! $want =~ ^[0-9a-f]{64}$ ]]; then fail "17.0 MON-render" "$subj: MON_CHART_PINS '$ver' 행의 값이 64자리 소문자 hex가 아니다(fail-closed · ⓪)"; return 0; fi
+  if [[ $repo != https://* ]]; then fail "17.0 MON-render" "$subj: tgz 받기 실패 — repo '$repo'가 https://로 시작하지 않는다(받지 않는다 · ⓪)"; return 0; fi
+  if [[ -z ${TOOL_OK[curl]:-} ]]; then detect_tool curl; fi
+  if ! need_tool "17.0 MON-render" curl; then fail '17.0 MON-render' "$subj: curl 없음 — 차트 tgz를 대조할 수 없다(⓪)"; return 0; fi
+  if command -v sha256sum >/dev/null 2>&1; then sha=(sha256sum); elif command -v shasum >/dev/null 2>&1; then sha=(shasum -a 256)
+  else fail "17.0 MON-render" "$subj: sha256 도구 없음(sha256sum · shasum) — 차트 tgz를 대조할 수 없다(fail-closed · ⓪)"; return 0; fi
+  mon_tmp_cleanup
+  if ! MON_TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/validate-mon-chart.XXXXXX" 2>/dev/null) || [[ ! -d $MON_TMP_DIR ]]; then
+    MON_TMP_DIR=''
+    fail "17.0 MON-render" "$subj: tgz 받기 실패 — 임시 디렉터리를 만들 수 없다(${TMPDIR:-/tmp}/validate-mon-chart.XXXXXX · ⓪)"
+    return 0
+  fi
+  trap 'mon_tmp_cleanup; crd_schema_cleanup' EXIT
+  iurl="${repo%/}/index.yaml"
+  rc=0
+  curl -q -fsSL --proto =https --proto-redir =https --max-time "$MON_CURL_MAX_TIME" --max-filesize "$MON_INDEX_MAX_BYTES" -o "$MON_TMP_DIR/index.yaml" "$iurl" >/dev/null 2>&1 || rc=$?
+  if [[ $rc != 0 ]]; then mon_tmp_cleanup; fail "17.0 MON-render" "$subj: tgz 받기 실패 — index.yaml $iurl(curl 종료 코드 $rc · ⓪)"; return 0; fi
+  sz=$(wc -c < "$MON_TMP_DIR/index.yaml" | tr -d '[:space:]')
+  if [[ ! $sz =~ ^[0-9]+$ || $sz -gt $MON_INDEX_MAX_BYTES ]]; then mon_tmp_cleanup; fail "17.0 MON-render" "$subj: tgz 받기 실패 — index.yaml ${sz}바이트 > 상한 $MON_INDEX_MAX_BYTES(⓪)"; return 0; fi
+  # urls[0]을 base64로 받아 끝 줄바꿈 · NUL도 보존해 제어 문자로 거부한다(15.0과 같은 규칙).
+  # shellcheck disable=SC2016
+  if ! line=$(MON_V_WANT=$ver yq -N '((.entries | select(kind == "map") | .[strenv(MON_CHART_NAME)] | select(kind == "seq")) // []) | .[] | select(kind == "map") | select(((.version // "") | tostring) == strenv(MON_V_WANT)) | [ ((((.urls | select(kind == "seq")) // []) | length) | tostring), ((((.urls | select(kind == "seq")) // [])[0] | select(tag == "!!str") | @base64) // "-") ] | join(strenv(YQ_SEP))' "$MON_TMP_DIR/index.yaml" 2>/dev/null | tr -d '\r' | sed '/^[[:space:]]*$/d'); then
+    mon_tmp_cleanup; fail "17.0 MON-render" "$subj: tgz 받기 실패 — index.yaml 판독 실패($iurl · ⓪)"; return 0
+  fi
+  if [[ -z $line ]]; then mon_tmp_cleanup; fail "17.0 MON-render" "$subj: tgz 받기 실패 — index.yaml($iurl)에 '$MON_CHART_NAME' $ver 항목 없음(⓪)"; return 0; fi
+  if [[ $line == *$'\n'* ]]; then mon_tmp_cleanup; fail "17.0 MON-render" "$subj: tgz 받기 실패 — index.yaml($iurl)에 '$MON_CHART_NAME' $ver 항목 둘 이상(⓪)"; return 0; fi
+  nu=${line%%"$YQ_SEP"*}; b64=${line#*"$YQ_SEP"}
+  if [[ ! $nu =~ ^[1-9][0-9]*$ || -z $b64 || $b64 == - || $b64 == *"$YQ_SEP"* ]]; then mon_tmp_cleanup; fail "17.0 MON-render" "$subj: tgz 받기 실패 — index.yaml '$MON_CHART_NAME' $ver 항목의 urls[0]이 문자열이 아니다(urls ${nu}개 · ⓪)"; return 0; fi
+  if ! url=$(printf '%s' "$b64" | base64 -d 2>/dev/null | LC_ALL=C tr '\000' '\001' && printf x); then mon_tmp_cleanup; fail "17.0 MON-render" "$subj: tgz 받기 실패 — urls[0] 판독 실패(⓪)"; return 0; fi; url=${url%x}
+  if [[ $url =~ ^[A-Za-z][A-Za-z0-9+.-]*: ]]; then :                         # 절대 URL(스킴이 있다 — RFC 3986)
+  elif [[ $url == //* ]]; then url="${repo%%:*}:$url"                     # 네트워크 경로 참조 — repo의 스킴
+  elif [[ $url == /* ]]; then
+    org=${repo#*://}; org="${repo%%://*}://${org%%[/?#]*}"; url="$org$url"  # 절대 경로 참조 — repo의 스킴 · 호스트
+  else url="${repo%/}/$url"                                               # 상대 경로 참조 — repo URL 끝에 `/` 하나
+  fi
+  disp=$(printf '%s' "$url" | LC_ALL=C tr '[:cntrl:]' '?')
+  if [[ $url != https://* ]]; then mon_tmp_cleanup; fail "17.0 MON-render" "$subj: tgz 받기 실패 — URL $disp 이 https://로 시작하지 않는다(받지 않는다 · ⓪)"; return 0; fi
+  if [[ $url != "$disp" ]]; then mon_tmp_cleanup; fail "17.0 MON-render" "$subj: tgz 받기 실패 — URL $disp 에 제어 문자(받지 않는다 · ⓪)"; return 0; fi
+  rc=0
+  curl -q -fsSL --proto =https --proto-redir =https --max-time "$MON_CURL_MAX_TIME" --max-filesize "$MON_TGZ_MAX_BYTES" -o "$MON_TMP_DIR/chart.tgz" "$url" >/dev/null 2>&1 || rc=$?
+  if [[ $rc != 0 ]]; then mon_tmp_cleanup; fail "17.0 MON-render" "$subj: tgz 받기 실패 — $disp(curl 종료 코드 $rc · ⓪)"; return 0; fi
+  sz=$(wc -c < "$MON_TMP_DIR/chart.tgz" | tr -d '[:space:]')
+  if [[ ! $sz =~ ^[0-9]+$ || $sz -gt $MON_TGZ_MAX_BYTES ]]; then mon_tmp_cleanup; fail "17.0 MON-render" "$subj: tgz 받기 실패 — $disp ${sz}바이트 > 상한 $MON_TGZ_MAX_BYTES(⓪)"; return 0; fi
+  got=$("${sha[@]}" "$MON_TMP_DIR/chart.tgz" 2>/dev/null | cut -c1-64) || got=''
+  mon_tmp_cleanup
+  if [[ ! $got =~ ^[0-9a-f]{64}$ ]]; then fail "17.0 MON-render" "$subj: 차트 tgz sha256 계산 실패($disp · ⓪)"; return 0; fi
+  if [[ $got != "$want" ]]; then fail "17.0 MON-render" "$subj: 차트 tgz sha256 $got ≠ 기록값 $want(MON_CHART_PINS '$ver' 행) — $disp(⓪)"; return 0; fi
+  MON_TGZ_TXT="chart tgz = 기록값($ver · sha256 ${want:0:12}…)"
+}
+
+# 17.0 차트 판 — 렌더 ConfigMap MON_RELEASE_INFO의 grafana_kubernetes_monitoring_build_info{version="<판>"}(정확히 한 줄) → MON_VER. kustomization에 차트 항목이
+#   있으면 그 판(MON_CHART_VER)과 같아야 한다. 판을 모르면 기록값(①)을 고를 수 없으므로 fail-closed
+mon_version() {
+  local l n=0 v=''
+  MON_VER=''
+  # shellcheck disable=SC2016
+  MON_RI=$(src_extract "$MON_IDX" 'select(kind == "map") | select(((.kind // "") | tostring) == "ConfigMap") | select(((.metadata.name // "") | tostring) == strenv(MON_RELEASE_INFO)) | ((.data | select(kind == "map") | .[strenv(MON_RI_KEY)] | select(tag == "!!str")) // "")' 2>/dev/null) || MON_RI=''
+  while IFS= read -r l; do
+    if [[ $l =~ ^grafana_kubernetes_monitoring_build_info\{(.*)\} ]]; then
+      n=$((n + 1))
+      if [[ ${BASH_REMATCH[1]} =~ (^|[ ,])version=\"([^\"]*)\" ]]; then v=${BASH_REMATCH[2]}; fi
+    fi
+  done <<< "$MON_RI"
+  if [[ $n != 1 || -z $v ]]; then
+    fail "17.0 MON-render" "$MON_L: 차트 판 — ConfigMap $MON_RELEASE_INFO의 grafana_kubernetes_monitoring_build_info{version}을 읽지 못했다(${n}줄 — 정확히 한 줄 · 기록값을 고를 수 없다 · fail-closed · ⓪)"
+    return 1
+  fi
+  MON_VER=$v
+  if [[ -n $MON_CHART_VER && $MON_VER != "$MON_CHART_VER" ]]; then
+    fail "17.0 MON-render" "$MON_L: 차트 판 — release-info build_info version '$MON_VER' ≠ kustomization helmCharts '$MON_CHART_NAME' version '$MON_CHART_VER'(⓪)"
+  fi
+  return 0
+}
+
+# values — kustomization helmCharts의 k8s-monitoring 항목(② ③ ④ ⑦ ⑨ ⑪의 values 문장). 항목이 없으면(렌더 사본) MON_HASVAL=0
+MON_V=()
+declare -A MON_VD=()
+mon_values() {
+  local out line t dn rest
+  MON_HASVAL=0; MON_V=(); MON_VD=(); MON_VTXT="values 대조 0(helmCharts '$MON_CHART_NAME' 없음 — 렌더 사본)"
+  if ! out=$(yq -N "$YQ_MON_VALUES" "$MON_KFILE" 2>/dev/null | tr -d '\r' | sed '/^[[:space:]]*$/d'); then
+    fail "17.0 MON-render" "$MON_RK: yq 추출 실패(helmCharts values) — values 문장을 대조할 수 없다(fail-closed · ⓪)"; return 0
+  fi
+  [[ -n $out ]] || return 0
+  while IFS= read -r line; do
+    t=${line%%"$YQ_SEP"*}; rest=${line#*"$YQ_SEP"}
+    case $t in
+      V) if [[ ${#MON_V[@]} -gt 0 ]]; then fail "17.0 MON-render" "$MON_RK helmCharts '$MON_CHART_NAME': 항목 둘 이상 — values를 정할 수 없다(⓪)"; return 0; fi
+         IFS=$YQ_SEP read -r -a MON_V <<< "$rest" ;;
+      D) dn=${rest%%"$YQ_SEP"*}; MON_VD[$dn]=${rest#*"$YQ_SEP"} ;;
+    esac
+  done <<< "$out"
+  if [[ ${#MON_V[@]} != 12 ]]; then fail "17.0 MON-render" "$MON_RK: values 추출 행 모양 이상(${#MON_V[@]} 필드 — fail-closed · ⓪)"; return 0; fi
+  MON_HASVAL=1
+}
+mon_vfail() { # <코드> <values 키> <실제 JSON> <기대 설명>
+  fail "$1" "$MON_RK values $2 $3 — $4"
+}
+
+# 17.1 MON-image — 렌더 파드의 모든 컨테이너 image = @sha256:<64 hex>로 끝나고 MON_IMAGE_PINS '<판>/<컨테이너>' 행과 글자 그대로 · toolbox 0 / Alloy CR spec.image =
+#   정확히 {tag: MON_ALLOY_TAGS, digest: 기록값} · spec.configReloader.image = 정확히 {digest: 기록값}(①)
+mon_c17_1() {
+  local d ps n i cn lbl img name tag pa pr want
+  local -a psp=()
+  MON_NIMG=0
+  for ((d = 0; d < AK_NDOC; d++)); do
+    ak_podspec "$d" || continue
+    mon_subj "$d"; read -r -a psp <<< "$AK_PSP"
+    for ps in initContainers containers; do
+      ak_seqlen "$d" "${psp[@]}" "$ps" || continue
+      n=$AK_N
+      for ((i = 0; i < n; i++)); do
+        if ak_s "$d" "${psp[@]}" "$ps" "$i" name; then cn=$AK_SV; else cn="#$i"; fi
+        if [[ $ps == initContainers ]]; then lbl="init 컨테이너 '$cn'"; else lbl="컨테이너 '$cn'"; fi
+        img=''; if ak_s "$d" "${psp[@]}" "$ps" "$i" image; then img=$AK_SV; fi
+        MON_NIMG=$((MON_NIMG + 1))
+        if [[ $img == *helm-chart-toolbox-kubectl* ]]; then fail "17.1 MON-image" "$MON_S: $lbl image — helm-chart-toolbox-kubectl(제거 훅 이미지) 0이어야 한다(①)"; continue; fi
+        if [[ ! $img =~ $RE_MON_IMG ]]; then fail "17.1 MON-image" "$MON_S: $lbl image ${img:-없음} — @sha256:<64자리 소문자 hex>로 끝나야 한다(digest 고정 · ①)"; continue; fi
+        if ! ak_row "$MON_IMAGE_PINS" "$MON_VER/$cn"; then fail "17.1 MON-image" "$MON_S: $lbl image — MON_IMAGE_PINS에 '$MON_VER/$cn' 행이 정확히 하나 있어야 한다(판 올림 PR이 같은 대입 문자열 안에 한 줄 더한다 · ①)"; continue; fi
+        if [[ $img != "$AK_ROW" ]]; then fail "17.1 MON-image" "$MON_S: $lbl image $img ≠ 기록값 $AK_ROW(MON_IMAGE_PINS '$MON_VER/$cn' · ①)"; fi
+      done
+    done
+  done
+  for name in "$MON_ALLOY_METRICS" "$MON_ALLOY_LOGS"; do
+    d=${MON_DI[$name]}; mon_subj "$d"
+    tag=''; pa=''; pr=''
+    if ak_row "$MON_ALLOY_TAGS" "$MON_VER"; then tag=$AK_ROW; else fail "17.1 MON-image" "$MON_S: spec.image — MON_ALLOY_TAGS에 판 '$MON_VER' 행이 정확히 하나 있어야 한다(①)"; fi
+    if ak_row "$MON_IMAGE_PINS" "$MON_VER/alloy" && [[ $AK_ROW =~ ^sha256:[0-9a-f]{64}$ ]]; then pa=$AK_ROW; else fail "17.1 MON-image" "$MON_S: spec.image — MON_IMAGE_PINS '$MON_VER/alloy' 행(sha256:<64 hex>)이 정확히 하나 있어야 한다(①)"; fi
+    if ak_row "$MON_IMAGE_PINS" "$MON_VER/config-reloader" && [[ $AK_ROW =~ ^sha256:[0-9a-f]{64}$ ]]; then pr=$AK_ROW; else fail "17.1 MON-image" "$MON_S: spec.configReloader.image — MON_IMAGE_PINS '$MON_VER/config-reloader' 행(sha256:<64 hex>)이 정확히 하나 있어야 한다(①)"; fi
+    mon_crf "$name" img
+    if [[ -n $tag && -n $pa ]]; then
+      want="{\"digest\":\"$pa\",\"tag\":\"$tag\"}"
+      if [[ $MON_J != "$want" ]]; then fail "17.1 MON-image" "$MON_S: spec.image $MON_J ≠ {digest: 기록값(MON_IMAGE_PINS '$MON_VER/alloy'), tag: $tag}(키 정확히 {tag, digest} — registry · repository 없음 · ①)"; fi
+    fi
+    mon_crf "$name" rimg
+    if [[ -n $pr && $MON_J != "{\"digest\":\"$pr\"}" ]]; then fail "17.1 MON-image" "$MON_S: spec.configReloader.image $MON_J ≠ {digest: 기록값(MON_IMAGE_PINS '$MON_VER/config-reloader')}(키 정확히 {digest} · ①)"; fi
+  done
+}
+
+# 17.2 MON-dest — 렌더 Secret · ExternalSecret 0 · values 목적지 셋 · Alloy 설정의 remote.kubernetes.secret 블록 = name MON_SECRET · namespace MON_NS(②)
+mon_c17_2() {
+  local d e dn typ uk urlk want got cm t a b c x nrk
+  local -a f=()
+  for ((d = 0; d < AK_NDOC; d++)); do
+    case ${AK_DKIND[$d]} in
+      Secret) mon_subj "$d"; fail "17.2 MON-dest" "$MON_S: Secret — 렌더에 0이어야 한다(secret.create false — 자격은 ExternalSecret $MON_SECRET만 · ②)" ;;
+      ExternalSecret) mon_subj "$d"; fail "17.2 MON-dest" "$MON_S: ExternalSecret — 이 렌더에 0이어야 한다(secrets/monitoring 소유 · 배달자 platform/secrets · ②)" ;;
+    esac
+  done
+  if [[ $MON_HASVAL == 1 ]]; then
+    want=''; for e in $MON_DESTS; do want+="${want:+,}\"${e%%|*}\""; done
+    want="[$(printf '%s\n' "${want//,/$'\n'}" | LC_ALL=C sort | paste -sd, -)]"
+    if [[ ${MON_V[9]} != "$want" ]]; then mon_vfail "17.2 MON-dest" destinations "${MON_V[9]}" "목적지 키 정확히 $want(②)"; fi
+    for e in $MON_DESTS; do
+      IFS='|' read -r dn typ uk urlk <<< "$e"
+      if [[ -z ${MON_VD[$dn]:-} ]]; then continue; fi
+      IFS=$YQ_SEP read -r -a f <<< "${MON_VD[$dn]}"
+      x=''
+      [[ ${f[0]:-} == "\"$typ\"" ]] || x+=" type ${f[0]:-없음}"
+      [[ ${f[1]:-} == "\"convert.nonsensitive(remote.kubernetes.secret.$dn.data[\\\"$urlk\\\"])\"" ]] || x+=" urlFrom"
+      [[ ${f[2]:-} == '"basic"' ]] || x+=" auth.type ${f[2]:-없음}"
+      [[ ${f[3]:-} == "\"$uk\"" ]] || x+=" auth.usernameKey ${f[3]:-없음}"
+      [[ ${f[4]:-} == "\"$MON_PASSWORD_KEY\"" ]] || x+=" auth.passwordKey ${f[4]:-없음}"
+      [[ ${f[5]:-} == false ]] || x+=" secret.create ${f[5]:-없음}"
+      [[ ${f[6]:-} == "\"$MON_SECRET\"" ]] || x+=" secret.name ${f[6]:-없음}"
+      [[ ${f[7]:-} == "\"$MON_NS\"" ]] || x+=" secret.namespace ${f[7]:-없음}"
+      if [[ $typ == otlp ]]; then
+        [[ ${f[8]:-} == '"http"' ]] || x+=" protocol ${f[8]:-없음}"
+        [[ ${f[9]:-} == false ]] || x+=" metrics.enabled ${f[9]:-없음}"
+        [[ ${f[10]:-} == false ]] || x+=" logs.enabled ${f[10]:-없음}"
+        [[ ${f[11]:-} == true ]] || x+=" traces.enabled ${f[11]:-없음}"
+      fi
+      if [[ -n $x ]]; then mon_vfail "17.2 MON-dest" "destinations.$dn" "{${x# }}" "type $typ · urlFrom remote.kubernetes.secret.$dn.data[\"$urlk\"] · auth basic $uk/$MON_PASSWORD_KEY · secret {create false, $MON_SECRET, $MON_NS}$([[ $typ == otlp ]] && printf ' · protocol http · traces만')(②)"; fi
+    done
+  fi
+  MON_NRKS=0
+  for cm in "$MON_ALLOY_METRICS" "$MON_ALLOY_LOGS"; do
+    mon_cmsubj "$cm"; nrk=0
+    local -A bn=() rn=() rns=()
+    while IFS=$YQ_SEP read -r t a b c x; do
+      case $t in
+        B) bn[$a]=$c ;;
+        A) if [[ ${bn[$a]:-} == remote.kubernetes.secret ]]; then
+             if [[ $b == name ]]; then rn[$a]=$c; elif [[ $b == namespace ]]; then rns[$a]=$c; fi
+           fi ;;
+      esac
+    done <<< "${MON_SCAN[$cm]}"
+    for a in "${!bn[@]}"; do
+      [[ ${bn[$a]} == remote.kubernetes.secret ]] || continue
+      nrk=$((nrk + 1))
+      if [[ ${rn[$a]:-} != "\"$MON_SECRET\"" || ${rns[$a]:-} != "\"$MON_NS\"" ]]; then
+        fail "17.2 MON-dest" "$MON_S: remote.kubernetes.secret name ${rn[$a]:-없음} · namespace ${rns[$a]:-없음} — 모두 \"$MON_SECRET\" · \"$MON_NS\"(②)"
+      fi
+    done
+    if [[ $nrk == 0 ]]; then fail "17.2 MON-dest" "$MON_S: remote.kubernetes.secret 0개 — 목적지 자격은 Secret $MON_SECRET에서만 읽는다(fail-closed · ②)"; fi
+    MON_NRKS=$((MON_NRKS + nrk))
+    unset bn rn rns
+    mon_c17_2_cfg "$cm"
+  done
+  mon_c17_2_cm
+}
+# (T098 보정 2026-12-15 — 리뷰 r1) ② ConfigMap data 키 — MON_CM_KEYS 정확히 · binaryData 없음(Alloy가 읽는 설정은 CR 이름과 같은 ConfigMap의 config.alloy뿐)
+mon_c17_2_cm() {
+  local e nm d
+  for e in $MON_CM_KEYS; do
+    nm=${e%%=*}; d=${MON_DOC["ConfigMap/$nm"]:-}
+    [[ -n $d ]] || continue
+    mon_subj "$d"
+    ak_keys "$d" data; ak_kplain
+    IFS=, read -r -a AK_E <<< "${e#*=}"
+    if ! ak_cmp; then fail "17.2 MON-dest" "$MON_S: data 키 ≠ 정확히 {${e#*=}} — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](둘째 설정 · 키 바꿔치기 0 · ②)"; fi
+    if ak_get "$d" binaryData; then fail "17.2 MON-dest" "$MON_S: binaryData — 없어야 한다(②)"; fi
+  done
+}
+# (T098 보정 2026-12-15 — 리뷰 r1) ② Alloy 설정의 내보내기 · 원격 컴포넌트 집합 · 목적지 주소 · headers · 자격 참조 범위(계약 ② 「r1」 문장)
+mon_c17_2_cfg() { # <ConfigMap 이름>
+  local cm=$1 id row blk nm val nr sn d want r
+  local -a got=()
+  local -A okref=()
+  mon_cfg_load "$cm"
+  # 내보내기 · 원격 컴포넌트(어느 깊이든)
+  got=()
+  for id in "${!MON_BN[@]}"; do
+    if [[ ${MON_BN[$id]} =~ $MON_CFG_SENDER_RE ]]; then got+=("${MON_BN[$id]} ${MON_BL[$id]}"); fi
+  done
+  AK_A=("${got[@]}"); mon_trows "$MON_CFG_SENDERS" "$cm"; AK_E=("${MON_TROWS[@]}")
+  if ! ak_cmp; then fail "17.2 MON-dest" "$MON_S: 내보내기 · 원격 컴포넌트 ≠ 기록(MON_CFG_SENDERS) — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](그 밖 목적지 · otelcol.auth.bearer · import.* 0 · ②)"; fi
+  # 그 컴포넌트 안 url · endpoint 속성 · 속성 headers(어느 블록이든)
+  while IFS= read -r r; do [[ -n $r ]] && okref["${r%=*}"]=${r##*=}; done <<< "$MON_CFG_SECREF"
+  local -a urls=() hdrs=()
+  for row in "${MON_AR[@]}"; do
+    IFS=$YQ_SEP read -r blk nm val nr <<< "$row"
+    mon_sender "$blk"
+    sn='-'; if [[ $MON_SID != 0 ]]; then sn="${MON_BN[$MON_SID]} ${MON_BL[$MON_SID]}"; fi
+    # (r2 ⓒ) 주소 속성 대조는 모든 컴포넌트에 — 내보내기 밖은 뿌리부터의 경로로 적는다(discovery.http › url · proxy_url 등이 「더 있음」으로 드러난다 · 리뷰 rr1 N2)
+    # (r3 ②) 이름 꼴 = MON_CFG_ADDR_RE(url · endpoint · address · addr · host · server — 복수형 포함 · 디텍터 openshift/consul › address · api_server — 재리뷰 rr2 R2-1)
+    if [[ ${nm,,} =~ $MON_CFG_ADDR_RE ]]; then
+      if [[ $MON_SID != 0 ]]; then urls+=("$sn>${MON_SPATH:+$MON_SPATH>}$nm=$val"); else mon_bpath "$blk"; urls+=("$MON_BPATH>$nm=$val"); fi
+    fi
+    if [[ $nm == headers ]]; then hdrs+=("$sn>${MON_SPATH:+$MON_SPATH>}$nm=$val"); fi
+    # 자격 참조 remote.kubernetes.secret.<목적지> — 그 목적지의 컴포넌트 안에서만(모든 컴포넌트의 모든 속성 값)
+    r=$val
+    while [[ $r =~ remote\.kubernetes\.secret\.([A-Za-z0-9_]+) ]]; do
+      d=${BASH_REMATCH[1]}; r=${r#*"${BASH_REMATCH[0]}"}
+      if [[ $MON_SID == 0 || ${okref[$sn]:-} != "$d" ]]; then
+        mon_bpath "$blk"
+        fail "17.2 MON-dest" "$MON_S: 자격 참조 remote.kubernetes.secret.$d(줄 $nr · $MON_BPATH › $nm) — 그 목적지의 컴포넌트 밖(MON_CFG_SECREF · ②)"
+      fi
+    done
+    # (r2 ⓒ) 자격 참조 꼴 — 값 안의 글자 remote.kubernetes.secret 뒤는 .<목적지>뿐(색인 꼴 remote.kubernetes.secret["…"] · 그 밖의 꼴은 위 정규식 밖이라 판정에서 빠진다)
+    r=$val
+    while [[ $r =~ remote\.kubernetes\.secret\.[A-Za-z0-9_] ]]; do r=${r/"${BASH_REMATCH[0]}"/}; done
+    if [[ $r == *remote.kubernetes.secret* ]]; then
+      mon_bpath "$blk"
+      fail "17.2 MON-dest" "$MON_S: 자격 참조 꼴(줄 $nr · $MON_BPATH › $nm) — remote.kubernetes.secret 뒤는 .<목적지>뿐(색인 꼴 0 · ② r2 · ⑭ ⓒ)"
+    fi
+  done
+  AK_A=("${urls[@]}"); mon_trows "$MON_CFG_URLS" "$cm"; AK_E=("${MON_TROWS[@]}")
+  if ! ak_cmp; then fail "17.2 MON-dest" "$MON_S: 목적지 주소(이름이 url · endpoint · address · addr · host · server로 끝나는 속성 — 복수형 포함 · r3) ≠ 기록(MON_CFG_URLS) — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](②)"; fi
+  AK_A=("${hdrs[@]}"); mon_trows "$MON_CFG_HEADERS" "$cm"; AK_E=("${MON_TROWS[@]}")
+  if ! ak_cmp; then fail "17.2 MON-dest" "$MON_S: headers 속성 ≠ 기록(MON_CFG_HEADERS) — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](②)"; fi
+}
+
+# 17.3 MON-token — values bearerToken false · namespaces 정확히 · 비지 않은 bearer_token_file = MON_BTF_SCRAPES(alloy-metrics) · bearer_token · authorization 0(③)
+#   (T098 보정 2026-12-15 — 리뷰 r1 · 계약 ③ 「r1」 문장) SA 토큰 반출 차단: 비지 않은 bearer_token_file(어느 블록이든)은 kubelet 계열 셋 prometheus.scrape의 직속 속성 ·
+#   값 MON_KUBELET_TOKEN뿐 · 이름이 _file로 끝나는 속성 = MON_CFG_FILE_ATTRS뿐 · ca_file은 그 셋의 직속 tls_config 안 MON_KUBELET_CA뿐 · SA 토큰 경로(블록 라벨 ·
+#   속성 값에 run/secrets 또는 serviceaccount — 대소문자 무시)는 그 두 자리 밖 0 · 속성 MON_CFG_FORBID_ATTRS · 블록 MON_CFG_FORBID_BLOCKS 0 ·
+#   prometheus.scrape MON_PLATFORM_SCRAPE(뿌리) = honor_labels = true 정확히 한 번(F5)
+mon_c17_3() {
+  local cm id row blk nm val nr want lbl lv ok sid par x
+  local -a got=() hl=()
+  local -A trio=()
+  if [[ $MON_HASVAL == 1 ]]; then
+    if [[ ${MON_V[0]} != false ]]; then mon_vfail "17.3 MON-token" annotationAutodiscovery.bearerToken.enabled "${MON_V[0]}" "false여야 한다(차트 기본 true — 주석 붙은 앱 파드마다 Alloy SA 토큰 · ③)"; fi
+    if [[ ${MON_V[1]} != "$MON_AA_NS" ]]; then mon_vfail "17.3 MON-token" annotationAutodiscovery.namespaces "${MON_V[1]}" "정확히 $MON_AA_NS(③)"; fi
+  fi
+  for x in $MON_BTF_SCRAPES; do trio["k:\"$x\""]=1; done
+  for cm in "$MON_ALLOY_METRICS" "$MON_ALLOY_LOGS"; do
+    mon_cmsubj "$cm"; got=()
+    mon_cfg_load "$cm"
+    for id in "${!MON_BN[@]}"; do
+      nm=${MON_BN[$id]}
+      if [[ " $MON_CFG_FORBID_BLOCKS " == *" $nm "* ]]; then fail "17.3 MON-token" "$MON_S: $nm 블록(줄 ${MON_BR[$id]}) — 0이어야 한다(SA 토큰 · 자격 헤더 · 파일 읽기 금지 · ③)"; fi
+      lv=${MON_BL[$id],,}
+      if [[ $lv == *run/secrets* || $lv == *serviceaccount* ]]; then mon_bpath "$id"; fail "17.3 MON-token" "$MON_S: SA 토큰 경로(줄 ${MON_BR[$id]} · 블록 라벨 $MON_BPATH) — kubelet 계열 셋의 bearer_token_file · ca_file 밖 0(③)"; fi
+      if [[ ${MON_BL[$id]} =~ bearer_token([^_]|$) ]]; then mon_bpath "$id"; fail "17.3 MON-token" "$MON_S: bearer_token 글자(줄 ${MON_BR[$id]} · 블록 라벨 $MON_BPATH) — 0이어야 한다(③)"; fi
+    done
+    for row in "${MON_AR[@]}"; do
+      IFS=$YQ_SEP read -r blk nm val nr <<< "$row"
+      if [[ " $MON_CFG_FORBID_ATTRS " == *" $nm "* ]]; then fail "17.3 MON-token" "$MON_S: $nm 속성(줄 $nr) — 0이어야 한다(③)"; fi
+      if [[ $val =~ bearer_token([^_]|$) ]]; then mon_bpath "$blk"; fail "17.3 MON-token" "$MON_S: bearer_token 글자(줄 $nr · $MON_BPATH › $nm 값) — 0이어야 한다(객체 리터럴 키 포함 · ③)"; fi
+      if [[ $nm == *_file && " $MON_CFG_FILE_ATTRS " != *" $nm "* ]]; then fail "17.3 MON-token" "$MON_S: 속성 $nm(줄 $nr) — 이름이 _file로 끝나는 속성은 {${MON_CFG_FILE_ATTRS// /, }}뿐(③)"; fi
+      ok=0
+      if [[ $nm == bearer_token_file && $val != '""' ]]; then
+        if [[ ${MON_BN[$blk]:-} == prometheus.scrape ]]; then
+          lbl=${MON_BL[$blk]:-}; lbl=${lbl#\"}; lbl=${lbl%\"}; got+=("${lbl:-(라벨 없음)}")
+          if [[ -n ${trio["k:${MON_BL[$blk]:-}"]:-} && $val == "$MON_KUBELET_TOKEN" ]]; then ok=1
+          elif [[ -n ${trio["k:${MON_BL[$blk]:-}"]:-} ]]; then fail "17.3 MON-token" "$MON_S: bearer_token_file(줄 $nr · prometheus.scrape ${MON_BL[$blk]}) 값 $val — 정확히 $MON_KUBELET_TOKEN(③)"; fi
+        else
+          mon_bpath "$blk"
+          fail "17.3 MON-token" "$MON_S: bearer_token_file(줄 $nr · $MON_BPATH) — 비지 않은 값은 kubelet 계열 prometheus.scrape 셋의 직속 속성뿐(③)"
+        fi
+      fi
+      if [[ $nm == ca_file ]]; then
+        par=${MON_BP[$blk]:-0}
+        if [[ ${MON_BN[$blk]:-} == tls_config && ${MON_BN[$par]:-} == prometheus.scrape && -n ${trio["k:${MON_BL[$par]:-}"]:-} && $val == "$MON_KUBELET_CA" ]]; then ok=1
+        else mon_bpath "$blk"; fail "17.3 MON-token" "$MON_S: ca_file(줄 $nr · $MON_BPATH) 값 $val — kubelet 계열 셋의 직속 tls_config 안 $MON_KUBELET_CA뿐(③)"; fi
+      fi
+      lv=${val,,}
+      if [[ $ok == 0 && ( $lv == *run/secrets* || $lv == *serviceaccount* ) ]]; then
+        mon_bpath "$blk"
+        fail "17.3 MON-token" "$MON_S: SA 토큰 경로(줄 $nr · $MON_BPATH › $nm) — kubelet 계열 셋의 bearer_token_file · ca_file 밖 0(③)"
+      fi
+    done
+    AK_A=("${got[@]}")
+    if [[ $cm == "$MON_ALLOY_METRICS" ]]; then read -r -a AK_E <<< "$MON_BTF_SCRAPES"; else AK_E=(); fi
+    if ! ak_cmp; then
+      want=${AK_E[*]:-}
+      fail "17.3 MON-token" "$MON_S: bearer_token_file(비지 않은 값)을 가진 prometheus.scrape ≠ {${want// /, }}(kubelet 계열 — 노드 IP:10250 nodes/metrics) — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](③)"
+    fi
+    # F5 — 플랫폼 스크레이프 honor_labels(alloy-metrics · 뿌리 블록 prometheus.scrape MON_PLATFORM_SCRAPE)
+    if [[ $cm == "$MON_ALLOY_METRICS" ]]; then
+      hl=(); sid=''; x=0
+      for id in "${!MON_BN[@]}"; do
+        if [[ ${MON_BN[$id]} == prometheus.scrape && ${MON_BL[$id]} == "$MON_PLATFORM_SCRAPE" && ${MON_BP[$id]} == 0 ]]; then sid=$id; x=$((x + 1)); fi
+      done
+      if [[ $x == 1 ]]; then
+        for row in "${MON_AR[@]}"; do
+          IFS=$YQ_SEP read -r blk nm val nr <<< "$row"
+          if [[ $blk == "$sid" && $nm == honor_labels ]]; then hl+=("$val"); fi
+        done
+      fi
+      if [[ $x != 1 || ${#hl[@]} != 1 || ${hl[0]} != true ]]; then
+        fail "17.3 MON-token" "$MON_S: prometheus.scrape $MON_PLATFORM_SCRAPE honor_labels [${hl[*]:-없음}](뿌리 블록 ${x}개) — 정확히 한 번 true(신뢰하는 플랫폼 파드의 namespace 라벨 유지 · ③)"
+      fi
+    fi
+  done
+}
+
+# 17.4 MON-rbac — values operator 범위 · ClusterRole 집합 · 규칙(MON_RBAC_RULES · ClusterRole의 secrets · * 0) · KSM --resources · operator WATCH_NAMESPACE · 바인딩
+#   (MON_BINDINGS — 렌더 바인딩 전부) · 두 CR rbac.create false · networkPolicy · ingress 없음 또는 enabled false(④)
+mon_c17_4() {
+  local d i n k line key rk e ri rr rv rn kind name sub cn mi j ne wn wv cnt x
+  local -A wantR=() wantB=() seenB=()
+  local -a keys=() subs=() got=() fres=() fverb=()
+  read -r -a fres <<< "$MON_RBAC_FORBID_RES"; read -r -a fverb <<< "$MON_RBAC_FORBID_VERBS"
+  if [[ $MON_HASVAL == 1 ]]; then
+    if [[ ${MON_V[2]} != true ]]; then mon_vfail "17.4 MON-rbac" alloy-operator.ownNamespaceOnly "${MON_V[2]}" "true여야 한다(operator = ns $MON_NS만 감시 · ④)"; fi
+    if [[ ${MON_V[3]} != false ]]; then mon_vfail "17.4 MON-rbac" alloy-operator.rbac.createClusterRoles "${MON_V[3]}" "false여야 한다(차트 기본 ClusterRole = 전역 secrets 쓰기 + bind · escalate · ④)"; fi
+    if [[ ${MON_V[10]} != false ]]; then mon_vfail "17.4 MON-rbac" alloy-operator.rbac.create "${MON_V[10]}" "false여야 한다(차트 operator RBAC = Role 셋 · bind · escalate · networking · autoscaling · policy 쓰기 — 정적 rbac-operator.yaml · ④ r1)"; fi
+  fi
+  while IFS= read -r line; do
+    [[ -n $line ]] || continue
+    key=${line%%=*}; wantR[$key]+="${line#*=}"$'\n'
+  done <<< "$MON_RBAC_RULES"
+  while read -r key rk sub; do
+    [[ -n $key ]] || continue
+    wantB[$key]="$rk $sub"
+  done <<< "$MON_BINDINGS"
+  for ((d = 0; d < AK_NDOC; d++)); do
+    kind=${AK_DKIND[$d]}; name=${AK_DNAME[$d]}
+    [[ ${AK_DAPI[$d]} == rbac.authorization.k8s.io/* ]] || continue
+    mon_subj "$d"
+    case $kind in
+      ClusterRole|Role)
+        if [[ $kind == ClusterRole && " $MON_CLUSTERROLES " != *" $name "* ]]; then fail "17.4 MON-rbac" "$MON_S: ClusterRole 집합 ≠ {${MON_CLUSTERROLES// /, }} — 차트 기본 RBAC · operator ClusterRole 금지(④)"; fi
+        got=()
+        ak_seqlen "$d" rules || true
+        n=$AK_N
+        for ((i = 0; i < n; i++)); do
+          ak_keys "$d" rules "$i"; ak_kplain; keys=("${AK_A[@]}")
+          x=''
+          for k in "${keys[@]}"; do
+            case $k in apiGroups|resources|verbs|resourceNames) ;; *) x+="${x:+,}$k" ;; esac
+          done
+          mon_strlist "$d" rules "$i" apiGroups; rv=$MON_LS
+          mon_strlist "$d" rules "$i" resources; rr=$MON_LS
+          mon_strlist "$d" rules "$i" verbs; ri=$MON_LS
+          mon_strlist "$d" rules "$i" resourceNames; rn=$MON_LS
+          got+=("$rv|$rr|$ri|$rn${x:+|+$x}")
+          if [[ $kind == ClusterRole && ",$rr," == *,secrets,* ]]; then fail "17.4 MON-rbac" "$MON_S: secrets — 어느 ClusterRole도 secrets를 갖지 않는다(규칙 $((i + 1)) · ④)"; fi
+          # (r1) 금지 동사 · 리소스 · apiGroup — 렌더의 모든 Role · ClusterRole(기록과 별도로 · 규칙마다)
+          for e in "${fres[@]}"; do
+            if [[ ",$rr," == *",$e,"* ]]; then fail "17.4 MON-rbac" "$MON_S: 리소스 $e — 어느 Role · ClusterRole도 갖지 않는다(규칙 $((i + 1)) · ④)"; fi
+          done
+          for e in "${fverb[@]}"; do
+            if [[ ",$ri," == *",$e,"* ]]; then fail "17.4 MON-rbac" "$MON_S: 동사 $e — 어느 Role · ClusterRole도 갖지 않는다(규칙 $((i + 1)) · ④)"; fi
+          done
+          if [[ ",$rv," == *,\*,* ]]; then fail "17.4 MON-rbac" "$MON_S: apiGroup * — 어느 Role · ClusterRole도 갖지 않는다(규칙 $((i + 1)) · ④)"; fi
+        done
+        if [[ -n ${wantR["$kind/$name"]:-} ]]; then
+          AK_A=("${got[@]}"); AK_E=()
+          while IFS= read -r e; do [[ -n $e ]] && AK_E+=("$e"); done <<< "${wantR["$kind/$name"]}"
+          if ! ak_cmp; then fail "17.4 MON-rbac" "$MON_S: 규칙 ≠ 기록(MON_RBAC_RULES — <apiGroups>|<resources>|<verbs>|<resourceNames>) — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](④)"; fi
+        else
+          fail "17.4 MON-rbac" "$MON_S: 규칙 기록 없음 — 렌더의 모든 Role · ClusterRole은 MON_RBAC_RULES에 정확히 적힌다(차트 RBAC · 덧붙인 역할 0 · ④ r1)"
+        fi ;;
+      ClusterRoleBinding|RoleBinding)
+        MON_NBIND=$((MON_NBIND + 1))
+        rk='?/?'
+        if ak_s "$d" roleRef kind && x=$AK_SV && ak_s "$d" roleRef name; then rk="$x/$AK_SV"; fi
+        subs=()
+        ak_seqlen "$d" subjects || true
+        n=$AK_N
+        for ((i = 0; i < n; i++)); do
+          e=''
+          if ak_s "$d" subjects "$i" kind; then e=$AK_SV; fi
+          e+=':'; if ak_s "$d" subjects "$i" namespace; then e+=$AK_SV; fi
+          e+='/'; if ak_s "$d" subjects "$i" name; then e+=$AK_SV; fi
+          subs+=("$e")
+        done
+        sub=''; if [[ ${#subs[@]} -gt 0 ]]; then sub=$(printf '%s\n' "${subs[@]}" | LC_ALL=C sort | paste -sd, -); fi
+        key="$kind/$name"
+        if [[ ${wantB[$key]:-} != "$rk $sub" ]]; then
+          fail "17.4 MON-rbac" "$MON_S: 바인딩 roleRef $rk · 주체 [${sub:-없음}] ≠ 기록(MON_BINDINGS${wantB[$key]:+ — ${wantB[$key]}} · ④)"
+        else
+          seenB[$key]=$(( ${seenB[$key]:-0} + 1 ))
+        fi ;;
+    esac
+  done
+  for key in "${!wantB[@]}"; do
+    cnt=${seenB[$key]:-0}
+    if [[ $cnt != 1 ]]; then fail "17.4 MON-rbac" "$MON_L ${key%%/*}/$MON_NS/${key#*/}: 바인딩 ${cnt}개 — 기록(MON_BINDINGS) 꼴로 정확히 하나(④)"; fi
+  done
+  # KSM 컨테이너 --resources(정확히 한 번 · 집합 = MON_KSM_RESOURCES — 없으면 KSM 기본 목록에 secrets · configmaps가 든다)
+  d=${MON_DOC["Deployment/$MON_KSM"]:-}
+  if [[ -n $d ]]; then
+    mon_subj "$d"; cnt=0; x=''
+    ak_seqlen "$d" spec template spec containers || true
+    n=$AK_N
+    for ((i = 0; i < n; i++)); do
+      ak_s "$d" spec template spec containers "$i" name && [[ $AK_SV == kube-state-metrics ]] || continue
+      ak_seqlen "$d" spec template spec containers "$i" args || true
+      ne=$AK_N
+      for ((j = 0; j < ne; j++)); do
+        if ak_s "$d" spec template spec containers "$i" args "$j" && [[ $AK_SV == --resources=* ]]; then cnt=$((cnt + 1)); x=${AK_SV#--resources=}; fi
+      done
+    done
+    x=$(printf '%s\n' "${x//,/$'\n'}" | LC_ALL=C sort | paste -sd, -)
+    if [[ $cnt != 1 || $x != "$MON_KSM_RESOURCES" ]]; then fail "17.4 MON-rbac" "$MON_S: 컨테이너 'kube-state-metrics' --resources ${cnt}번 [${x}] — 정확히 한 번 [$MON_KSM_RESOURCES](secrets · configmaps 없음 · ④)"; fi
+  fi
+  # operator WATCH_NAMESPACE = 정확히 MON_NS(리터럴 value · 한 번)
+  d=${MON_DOC["Deployment/$MON_OPERATOR"]:-}
+  if [[ -n $d ]]; then
+    mon_subj "$d"; cnt=0; wv=''
+    ak_seqlen "$d" spec template spec containers || true
+    n=$AK_N
+    for ((i = 0; i < n; i++)); do
+      ak_seqlen "$d" spec template spec containers "$i" env || true
+      ne=$AK_N
+      for ((j = 0; j < ne; j++)); do
+        if ak_s "$d" spec template spec containers "$i" env "$j" name && [[ $AK_SV == WATCH_NAMESPACE ]]; then
+          cnt=$((cnt + 1)); wv='없음'
+          if ak_get "$d" spec template spec containers "$i" env "$j" value; then wv=$AK_V; fi
+          if ak_get "$d" spec template spec containers "$i" env "$j" valueFrom; then wv='valueFrom'; fi
+        fi
+      done
+    done
+    if [[ $cnt != 1 || $wv != "\"$MON_NS\"" ]]; then fail "17.4 MON-rbac" "$MON_S: WATCH_NAMESPACE ${cnt}번 · 값 ${wv:-없음} — 정확히 한 번 \"$MON_NS\"(ownNamespaceOnly · ④)"; fi
+  fi
+  # (r1) 렌더 파드 템플릿의 serviceAccountName = MON_POD_SAS · serviceAccount 키 없음(다른 SA의 권한 · 토큰을 빌리지 않는다)
+  local -a psp=()
+  for ((d = 0; d < AK_NDOC; d++)); do
+    ak_podspec "$d" || continue
+    mon_subj "$d"; read -r -a psp <<< "$AK_PSP"
+    if ak_row "$MON_POD_SAS" "${AK_DKIND[$d]}/${AK_DNAME[$d]}"; then x=$AK_ROW; else x='(기록 없음)'; fi
+    wv='없음'; if ak_get "$d" "${psp[@]}" serviceAccountName; then wv=$AK_V; fi
+    if [[ $wv != "\"$x\"" ]]; then fail "17.4 MON-rbac" "$MON_S: serviceAccountName $wv — 정확히 \"$x\"(MON_POD_SAS · ④ r1)"; fi
+    if ak_get "$d" "${psp[@]}" serviceAccount; then fail "17.4 MON-rbac" "$MON_S: 파드 serviceAccount 키 — 없어야 한다(serviceAccountName 하나로만 · ④ r1)"; fi
+  done
+  for name in "$MON_ALLOY_METRICS" "$MON_ALLOY_LOGS"; do
+    d=${MON_DI[$name]}; mon_subj "$d"
+    mon_crf "$name" rbac
+    if [[ $MON_J != false ]]; then fail "17.4 MON-rbac" "$MON_S: spec.rbac.create $MON_J — false(operator가 Alloy RBAC를 만들지 않는다 — 정적 rbac-alloy.yaml · ④)"; fi
+    for x in networkPolicy:np:npe ingress:ing:inge; do
+      IFS=: read -r k a b <<< "$x"
+      mon_crf "$name" "$a"; e=$MON_J
+      mon_crf "$name" "$b"
+      if [[ $e != null && $MON_J != false ]]; then fail "17.4 MON-rbac" "$MON_S: spec.$k — 없거나 enabled false여야 한다(enabled $MON_J · NetworkPolicy는 platform/policies만 · ④)"; fi
+    done
+  done
+}
+
+# 17.5 MON-host — 호스트 자원을 쓰는 렌더 파드는 DaemonSet MON_NE 하나(hostNetwork true · hostPID · hostIPC 아님 · hostPath = MON_NE_HOSTPATHS 읽기 전용 · mountPropagation =
+#   MON_NE_PROPAGATION) · 그 밖 파드 host* · hostPath · hostPort 0 / CR alloy.mounts · controller.volumes.extra · hostPath 0 · controller host 키 0(⑤)
+mon_c17_5() {
+  local d ps n i j m key vn hp cn mp ro prop pn x
+  local -a psp=() tup=() props=() hps=()
+  for ((d = 0; d < AK_NDOC; d++)); do
+    ak_podspec "$d" || continue
+    mon_subj "$d"; read -r -a psp <<< "$AK_PSP"
+    local -A hpv=()
+    ak_seqlen "$d" "${psp[@]}" volumes || true
+    n=$AK_N
+    for ((i = 0; i < n; i++)); do
+      if ak_s "$d" "${psp[@]}" volumes "$i" name; then vn=$AK_SV; else vn="#$i"; fi
+      if ak_get "$d" "${psp[@]}" volumes "$i" hostPath; then
+        hp='?'; if ak_s "$d" "${psp[@]}" volumes "$i" hostPath path; then hp=$AK_SV; fi
+        hpv[$vn]=$hp
+      fi
+    done
+    if [[ ${AK_DKIND[$d]} == DaemonSet && ${AK_DNAME[$d]} == "$MON_NE" ]]; then
+      if ! ak_get "$d" "${psp[@]}" hostNetwork || [[ $AK_V != true ]]; then fail "17.5 MON-host" "$MON_S: 파드 hostNetwork ${AK_V:-없음} — true(노드 IP:9100 · ⑤)"; fi
+      for key in hostPID hostIPC; do
+        if ak_get "$d" "${psp[@]}" "$key" && [[ $AK_V == true ]]; then fail "17.5 MON-host" "$MON_S: 파드 $key true — false(⑤)"; fi
+      done
+      hps=(); for vn in "${!hpv[@]}"; do hps+=("${hpv[$vn]}"); done
+      AK_A=("${hps[@]}"); AK_E=(); for x in $MON_NE_HOSTPATHS; do AK_E+=("${x%%>*}"); done
+      if ! ak_cmp; then fail "17.5 MON-host" "$MON_S: hostPath 볼륨 ≠ {${AK_E[*]}} — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](⑤)"; fi
+      tup=(); props=()
+      for ps in initContainers containers; do
+        ak_seqlen "$d" "${psp[@]}" "$ps" || continue
+        m=$AK_N
+        for ((i = 0; i < m; i++)); do
+          ak_seqlen "$d" "${psp[@]}" "$ps" "$i" volumeMounts || true
+          n=$AK_N
+          for ((j = 0; j < n; j++)); do
+            vn=''; mp='?'; ro='없음'; prop=''
+            if ak_s "$d" "${psp[@]}" "$ps" "$i" volumeMounts "$j" name; then vn=$AK_SV; fi
+            if ak_s "$d" "${psp[@]}" "$ps" "$i" volumeMounts "$j" mountPath; then mp=$AK_SV; fi
+            if ak_get "$d" "${psp[@]}" "$ps" "$i" volumeMounts "$j" readOnly; then ro=$AK_V; fi
+            if ak_get "$d" "${psp[@]}" "$ps" "$i" volumeMounts "$j" mountPropagation; then prop=$AK_V; props+=("$mp=${prop//\"/}"); fi
+            if [[ -n $vn && -n ${hpv[$vn]+x} ]]; then
+              tup+=("${hpv[$vn]}>$mp")
+              if [[ $ro != true ]]; then fail "17.5 MON-host" "$MON_S: 마운트 '$mp'(hostPath ${hpv[$vn]}) readOnly $ro — true(⑤)"; fi
+            fi
+            if [[ $prop == '"Bidirectional"' ]]; then fail "17.5 MON-host" "$MON_S: mountPropagation Bidirectional('$mp') — 0이어야 한다(⑤)"; fi
+          done
+        done
+      done
+      AK_A=("${tup[@]}"); read -r -a AK_E <<< "$MON_NE_HOSTPATHS"
+      if ! ak_cmp; then fail "17.5 MON-host" "$MON_S: 마운트 ≠ 기록(MON_NE_HOSTPATHS — <hostPath>><mountPath>) — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](⑤)"; fi
+      AK_A=("${props[@]}"); read -r -a AK_E <<< "$MON_NE_PROPAGATION"
+      if ! ak_cmp; then fail "17.5 MON-host" "$MON_S: mountPropagation ≠ {$MON_NE_PROPAGATION} — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](⑤)"; fi
+    else
+      for key in hostNetwork hostPID hostIPC; do
+        if ak_get "$d" "${psp[@]}" "$key" && [[ $AK_V == true ]]; then fail "17.5 MON-host" "$MON_S: 파드 $key true — 호스트 자원은 DaemonSet $MON_NE만(⑤)"; fi
+      done
+      for vn in "${!hpv[@]}"; do fail "17.5 MON-host" "$MON_S: hostPath 볼륨 '$vn'(${hpv[$vn]}) — 0이어야 한다(⑤)"; done
+      for ps in initContainers containers; do
+        ak_seqlen "$d" "${psp[@]}" "$ps" || continue
+        m=$AK_N
+        for ((i = 0; i < m; i++)); do
+          if ak_s "$d" "${psp[@]}" "$ps" "$i" name; then cn=$AK_SV; else cn="#$i"; fi
+          ak_seqlen "$d" "${psp[@]}" "$ps" "$i" ports || true
+          n=$AK_N
+          for ((j = 0; j < n; j++)); do
+            if ak_get "$d" "${psp[@]}" "$ps" "$i" ports "$j" hostPort; then
+              if ak_s "$d" "${psp[@]}" "$ps" "$i" ports "$j" name; then pn=$AK_SV; else pn="#$j"; fi
+              fail "17.5 MON-host" "$MON_S: hostPort(컨테이너 '$cn' 포트 '$pn') — 0이어야 한다(⑤)"
+            fi
+          done
+        done
+      done
+    fi
+    unset hpv
+  done
+  for key in "$MON_ALLOY_METRICS" "$MON_ALLOY_LOGS"; do
+    d=${MON_DI[$key]}; mon_subj "$d"
+    mon_crf "$key" mounts
+    if [[ $key == "$MON_ALLOY_LOGS" ]]; then
+      if [[ $MON_J != "$MON_LOGS_MOUNTS" ]]; then fail "17.5 MON-host" "$MON_S: spec.alloy.mounts $MON_J ≠ 정확히 $MON_LOGS_MOUNTS(노드 /var/log 읽기 전용 · docker 디렉터리 끔 · ⑤)"; fi
+    else
+      if [[ $MON_J != "$MON_METRICS_MOUNTS" ]]; then fail "17.5 MON-host" "$MON_S: spec.alloy.mounts $MON_J ≠ 정확히 $MON_METRICS_MOUNTS(⑤)"; fi
+      mon_crf "$key" vextra
+      if [[ $MON_J != "$MON_METRICS_VOLUMES" ]]; then fail "17.5 MON-host" "$MON_S: spec.controller.volumes.extra $MON_J ≠ 정확히 $MON_METRICS_VOLUMES(⑤)"; fi
+    fi
+    mon_crf "$key" nhp
+    if [[ $MON_J != 0 ]]; then fail "17.5 MON-host" "$MON_S: hostPath ${MON_J}개(spec.controller.volumes · spec.alloy.mounts) — 0이어야 한다(⑤)"; fi
+    mon_crf "$key" hostk
+    if [[ $MON_J != '[]' ]]; then fail "17.5 MON-host" "$MON_S: spec.controller 키 $MON_J — hostNetwork · hostPID · hostIPC 키 없음(⑤)"; fi
+  done
+}
+
+# 17.6 MON-sc — 렌더 파드의 모든 컨테이너: allowPrivilegeEscalation false · capabilities.drop = [ALL] · add 없음 · privileged 아님 · runAsNonRoot(컨테이너 · 없으면 파드) true /
+#   node-exporter: runAsUser 65534 · readOnlyRootFilesystem true · 파드 automount false / 두 CR: alloy.securityContext = MON_ALLOY_SC · configReloader.securityContext 없음 ·
+#   enableReporting false(⑥)
+mon_c17_6() {
+  local d ps n i cn lbl pnr rnr ru ne name psc csc
+  local -a psp=() b=()
+  for ((d = 0; d < AK_NDOC; d++)); do
+    ak_podspec "$d" || continue
+    mon_subj "$d"; read -r -a psp <<< "$AK_PSP"
+    ne=0; if [[ ${AK_DKIND[$d]} == DaemonSet && ${AK_DNAME[$d]} == "$MON_NE" ]]; then ne=1; fi
+    pnr=''; if ak_get "$d" "${psp[@]}" securityContext runAsNonRoot; then pnr=$AK_V; fi
+    ru=''; if ak_get "$d" "${psp[@]}" securityContext runAsUser; then ru=$AK_V; fi
+    psc=''; if ak_get "$d" "${psp[@]}" securityContext seccompProfile type; then psc=$AK_V; fi
+    if [[ -n $psc && $psc != '"RuntimeDefault"' ]]; then fail "17.6 MON-sc" "$MON_S: 파드 seccompProfile.type $psc — RuntimeDefault만(Unconfined · Localhost 0 · ⑥ r1)"; fi
+    for ps in initContainers containers; do
+      ak_seqlen "$d" "${psp[@]}" "$ps" || continue
+      n=$AK_N
+      for ((i = 0; i < n; i++)); do
+        b=("${psp[@]}" "$ps" "$i")
+        if ak_s "$d" "${b[@]}" name; then cn=$AK_SV; else cn="#$i"; fi
+        if [[ $ps == initContainers ]]; then lbl="init 컨테이너 '$cn'"; else lbl="컨테이너 '$cn'"; fi
+        if ! ak_get "$d" "${b[@]}" securityContext allowPrivilegeEscalation || [[ $AK_V != false ]]; then fail "17.6 MON-sc" "$MON_S: $lbl securityContext.allowPrivilegeEscalation ${AK_V:-없음} — false(⑥)"; fi
+        ak_jlist "$d" "${b[@]}" securityContext capabilities drop
+        if [[ $AK_JL != '["ALL"]' ]]; then fail "17.6 MON-sc" "$MON_S: $lbl securityContext.capabilities.drop $AK_JL — 정확히 [ALL](⑥)"; fi
+        if ak_get "$d" "${b[@]}" securityContext capabilities add; then fail "17.6 MON-sc" "$MON_S: $lbl securityContext.capabilities.add — 있으면 안 된다(⑥)"; fi
+        if ak_get "$d" "${b[@]}" securityContext privileged && [[ $AK_V == true ]]; then fail "17.6 MON-sc" "$MON_S: $lbl securityContext.privileged true — 금지(⑥)"; fi
+        rnr=$pnr; if ak_get "$d" "${b[@]}" securityContext runAsNonRoot; then rnr=$AK_V; fi
+        if [[ $rnr != true ]]; then fail "17.6 MON-sc" "$MON_S: $lbl runAsNonRoot ${rnr:-없음}(컨테이너 · 없으면 파드) — true(⑥)"; fi
+        csc=$psc; if ak_get "$d" "${b[@]}" securityContext seccompProfile type; then csc=$AK_V; fi
+        if [[ $csc != '"RuntimeDefault"' ]]; then fail "17.6 MON-sc" "$MON_S: $lbl seccompProfile.type ${csc:-없음}(컨테이너 · 없으면 파드) — RuntimeDefault(⑥ r1)"; fi
+        if [[ $ne == 1 ]]; then
+          x=$ru; if ak_get "$d" "${b[@]}" securityContext runAsUser; then x=$AK_V; fi
+          if [[ $x != "$MON_NE_RUNASUSER" ]]; then fail "17.6 MON-sc" "$MON_S: $lbl runAsUser ${x:-없음}(컨테이너 · 없으면 파드) — $MON_NE_RUNASUSER(⑥)"; fi
+          if ! ak_get "$d" "${b[@]}" securityContext readOnlyRootFilesystem || [[ $AK_V != true ]]; then fail "17.6 MON-sc" "$MON_S: $lbl securityContext.readOnlyRootFilesystem ${AK_V:-없음} — true(⑥)"; fi
+        fi
+      done
+    done
+    if [[ $ne == 1 ]] && { ! ak_get "$d" "${psp[@]}" automountServiceAccountToken || [[ $AK_V != false ]]; }; then
+      fail "17.6 MON-sc" "$MON_S: 파드 automountServiceAccountToken ${AK_V:-없음} — false(⑥)"
+    fi
+  done
+  for name in "$MON_ALLOY_METRICS" "$MON_ALLOY_LOGS"; do
+    d=${MON_DI[$name]}; mon_subj "$d"
+    mon_crf "$name" sc
+    if [[ $MON_J != "$MON_ALLOY_SC" ]]; then fail "17.6 MON-sc" "$MON_S: spec.alloy.securityContext $MON_J ≠ 정확히 $MON_ALLOY_SC(privileged · runAsUser · runAsNonRoot 키 없음 · ⑥)"; fi
+    mon_crf "$name" rsc
+    if [[ $MON_J != null ]]; then fail "17.6 MON-sc" "$MON_S: spec.configReloader.securityContext $MON_J — 없어야 한다(차트 기본 = 비루트 65534 · drop ALL · ⑥)"; fi
+    mon_crf "$name" rep
+    if [[ $MON_J != false ]]; then fail "17.6 MON-sc" "$MON_S: spec.alloy.enableReporting $MON_J — false(익명 사용 통계 끔 · ⑥)"; fi
+  done
+}
+
+# 17.7 MON-place — values presets · CR controller.type · replicas · nodeSelector · Deployment replicas · nodeSelector · DaemonSet nodeSelector(⑦)
+mon_c17_7() {
+  local d name
+  if [[ $MON_HASVAL == 1 ]]; then
+    if [[ ${MON_V[4]} != "$MON_PRESETS_METRICS" ]]; then mon_vfail "17.7 MON-place" collectors.alloy-metrics.presets "${MON_V[4]}" "정확히 $MON_PRESETS_METRICS(순서 그대로 · ⑦)"; fi
+    if [[ ${MON_V[5]} != "$MON_PRESETS_LOGS" ]]; then mon_vfail "17.7 MON-place" collectors.alloy-logs.presets "${MON_V[5]}" "정확히 $MON_PRESETS_LOGS(순서 그대로 · ⑦)"; fi
+  fi
+  d=${MON_DI[$MON_ALLOY_METRICS]}; mon_subj "$d"
+  mon_crf "$MON_ALLOY_METRICS" type
+  if [[ $MON_J != '"statefulset"' ]]; then fail "17.7 MON-place" "$MON_S: spec.controller.type $MON_J — statefulset(⑦)"; fi
+  mon_crf "$MON_ALLOY_METRICS" repl
+  if [[ $MON_J != 1 ]]; then fail "17.7 MON-place" "$MON_S: spec.controller.replicas $MON_J — 1(⑦)"; fi
+  if ! mon_kv_exact "$MON_NSEL_METRICS" "$d" spec controller nodeSelector; then fail "17.7 MON-place" "$MON_S: spec.controller.nodeSelector ≠ 정확히 {$MON_NSEL_METRICS}(⑦)"; fi
+  d=${MON_DI[$MON_ALLOY_LOGS]}; mon_subj "$d"
+  mon_crf "$MON_ALLOY_LOGS" type
+  if [[ $MON_J != '"daemonset"' ]]; then fail "17.7 MON-place" "$MON_S: spec.controller.type $MON_J — daemonset(⑦)"; fi
+  if ! mon_kv_exact "$MON_NSEL_LINUX" "$d" spec controller nodeSelector; then fail "17.7 MON-place" "$MON_S: spec.controller.nodeSelector ≠ 정확히 {$MON_NSEL_LINUX}(노드 둘 · ⑦)"; fi
+  for name in $MON_DEPLOYS; do
+    d=${MON_DOC["Deployment/$name"]:-}
+    [[ -n $d ]] || continue
+    mon_subj "$d"
+    if ! ak_get "$d" spec replicas || [[ $AK_V != 1 ]]; then fail "17.7 MON-place" "$MON_S: replicas ${AK_V:-없음} — 1(⑦)"; fi
+    if ! mon_kv_exact "$MON_NSEL_DATA" "$d" spec template spec nodeSelector; then fail "17.7 MON-place" "$MON_S: nodeSelector ≠ 정확히 {$MON_NSEL_DATA}(노드 B · ⑦)"; fi
+  done
+  d=${MON_DOC["DaemonSet/$MON_NE"]:-}
+  if [[ -n $d ]]; then
+    mon_subj "$d"
+    if ! mon_kv_exact "$MON_NSEL_LINUX" "$d" spec template spec nodeSelector; then fail "17.7 MON-place" "$MON_S: nodeSelector ≠ 정확히 {$MON_NSEL_LINUX}(노드 둘 · ⑦)"; fi
+  fi
+}
+
+# 17.8 MON-port — CR extraPorts(alloy-metrics = MON_PORTS_METRICS · alloy-logs 없음) · 렌더 Service 노출 필드(⑧)
+mon_c17_8() {
+  local d i np nm x want out line
+  local -A svcj=() wsvc=()
+  d=${MON_DI[$MON_ALLOY_METRICS]}; mon_subj "$d"
+  mon_crf "$MON_ALLOY_METRICS" ptup
+  want=$(printf '%s\n' $MON_PORTS_METRICS | LC_ALL=C sort | paste -sd' ' -)
+  x=$(printf '%s\n' $MON_J | LC_ALL=C sort | paste -sd' ' -)
+  if [[ $x != "$want" ]]; then fail "17.8 MON-port" "$MON_S: spec.alloy.extraPorts [$x] ≠ 정확히 [$want](<이름>:<port>:<targetPort>:<protocol>:<appProtocol> · ⑧)"; fi
+  # (r1) extraPorts 항목 키 = 정확히 MON_PORT_KEYS(hostPort · nodePort 없음)
+  mon_crf "$MON_ALLOY_METRICS" pkeys
+  local -a pk=()
+  read -r -a pk <<< "$MON_J"
+  for x in "${pk[@]}"; do
+    if [[ $x != "$MON_PORT_KEYS" ]]; then fail "17.8 MON-port" "$MON_S: spec.alloy.extraPorts 항목 키 {$x} ≠ 정확히 {$MON_PORT_KEYS}(hostPort · nodePort 없음 · ⑧ r1)"; fi
+  done
+  d=${MON_DI[$MON_ALLOY_LOGS]}; mon_subj "$d"
+  mon_crf "$MON_ALLOY_LOGS" eports
+  if [[ $MON_J != null && $MON_J != '[]' ]]; then fail "17.8 MON-port" "$MON_S: spec.alloy.extraPorts $MON_J — 없어야 한다(⑧)"; fi
+  for ((d = 0; d < AK_NDOC; d++)); do
+    [[ ${AK_DKIND[$d]} == Service ]] || continue
+    mon_subj "$d"
+    if ak_get "$d" spec type && [[ $AK_V != '"ClusterIP"' && $AK_V != '""' ]]; then fail "17.8 MON-port" "$MON_S: spec.type $AK_V — ClusterIP(또는 빈 값)만(⑧)"; fi
+    for x in externalIPs loadBalancerIP loadBalancerSourceRanges externalTrafficPolicy; do
+      if ak_get "$d" spec "$x"; then fail "17.8 MON-port" "$MON_S: spec.$x — 있으면 안 된다(⑧)"; fi
+    done
+    ak_seqlen "$d" spec ports || true
+    np=$AK_N
+    for ((i = 0; i < np; i++)); do
+      if ak_get "$d" spec ports "$i" nodePort; then
+        if ak_s "$d" spec ports "$i" name; then nm=$AK_SV; else nm="#$i"; fi
+        fail "17.8 MON-port" "$MON_S: 포트 '$nm' nodePort — 있으면 안 된다(⑧)"
+      fi
+    done
+  done
+  # (r1) 렌더 Service spec = 정확히 MON_SVC_SPECS(sort_keys · to_json 글자 — 키 · 포트 · selector 전부)
+  # shellcheck disable=SC2016
+  if ! out=$(src_extract "$MON_IDX" 'select(kind == "map") | select(((.kind // "") | tostring) == "Service") | (((.metadata.name // "-") | tostring) + strenv(YQ_SEP) + (.spec | sort_keys(..) | to_json(0)))' 2>/dev/null); then
+    fail "17.8 MON-port" "$MON_L: yq 추출 실패(Service spec) — fail-closed(⑧)"; return 0
+  fi
+  while IFS= read -r line; do [[ -n $line ]] && wsvc["k:${line%%=*}"]=${line#*=}; done <<< "$MON_SVC_SPECS"
+  while IFS= read -r line; do [[ -n $line ]] && svcj["k:${line%%"$YQ_SEP"*}"]=${line#*"$YQ_SEP"}; done <<< "$out"
+  for ((d = 0; d < AK_NDOC; d++)); do
+    [[ ${AK_DKIND[$d]} == Service ]] || continue
+    mon_subj "$d"; nm=${AK_DNAME[$d]}
+    if [[ -z ${wsvc["k:$nm"]:-} ]]; then fail "17.8 MON-port" "$MON_S: Service 기록 없음 — 렌더 Service는 MON_SVC_SPECS의 셋뿐(⑧ r1)"
+    elif [[ ${svcj["k:$nm"]:-} != "${wsvc["k:$nm"]}" ]]; then fail "17.8 MON-port" "$MON_S: spec ≠ 기록(MON_SVC_SPECS — 키 {type, ports, selector} · type ClusterIP · 포트 · selector 글자 그대로) — 렌더 ${svcj["k:$nm"]:-없음}(⑧ r1)"; fi
+  done
+}
+
+# 17.9 MON-hook — values waitForAlloyRemoval false · 렌더 객체 · 파드 템플릿 어노테이션 키 helm.sh/hook* · argocd.argoproj.io/hook* 0 · kind Job · CronJob · Pod 0(⑨)
+mon_c17_9() {
+  local d k tp
+  local -a psp=()
+  if [[ $MON_HASVAL == 1 && ${MON_V[6]} != false ]]; then mon_vfail "17.9 MON-hook" alloy-operator.waitForAlloyRemoval.enabled "${MON_V[6]}" "false여야 한다(제거 훅 Job 0 — 지울 때의 순서는 README §5 · ⑨)"; fi
+  for ((d = 0; d < AK_NDOC; d++)); do
+    mon_subj "$d"
+    case ${AK_DKIND[$d]} in
+      Job|CronJob|Pod) fail "17.9 MON-hook" "$MON_S: ${AK_DKIND[$d]} — 렌더에 0이어야 한다(훅 0 · ⑨)" ;;
+    esac
+    ak_keys "$d" metadata annotations; ak_kplain
+    for k in "${AK_A[@]}"; do
+      if [[ $k == helm.sh/hook* || $k == argocd.argoproj.io/hook* ]]; then fail "17.9 MON-hook" "$MON_S: 어노테이션 '$k' — 0이어야 한다(⑨)"; fi
+    done
+    if ak_podspec "$d"; then
+      read -r -a psp <<< "$AK_PSP"
+      ak_keys "$d" "${psp[@]:0:${#psp[@]}-1}" metadata annotations; ak_kplain
+      for k in "${AK_A[@]}"; do
+        if [[ $k == helm.sh/hook* || $k == argocd.argoproj.io/hook* ]]; then fail "17.9 MON-hook" "$MON_S: 파드 템플릿 어노테이션 '$k' — 0이어야 한다(⑨)"; fi
+      done
+    fi
+  done
+}
+
+# 17.10 MON-crd — 렌더 CRD = 정확히 MON_CRD 하나 · argocd.argoproj.io/sync-options = MON_CRD_SYNC(⑩)
+mon_c17_10() {
+  local d n=0
+  for ((d = 0; d < AK_NDOC; d++)); do
+    [[ ${AK_DKIND[$d]} == CustomResourceDefinition ]] || continue
+    mon_subj "$d"
+    if [[ ${AK_DNAME[$d]} != "$MON_CRD" ]]; then fail "17.10 MON-crd" "$MON_S: CRD 집합 ≠ {$MON_CRD}(includeCRDs — PodLogs · ServiceMonitor 등 0 · ⑩)"; continue; fi
+    n=$((n + 1))
+    if ! ak_get "$d" metadata annotations argocd.argoproj.io/sync-options || [[ $AK_V != "\"$MON_CRD_SYNC\"" ]]; then
+      fail "17.10 MON-crd" "$MON_S: argocd.argoproj.io/sync-options ${AK_V:-없음} — \"$MON_CRD_SYNC\"(삭제 보호 · kustomize 패치 · ⑩)"
+    fi
+  done
+  if [[ $n != 1 ]]; then fail "17.10 MON-crd" "$MON_L CustomResourceDefinition/$MON_CRD: CRD ${n}개 — 정확히 하나(⑩)"; fi
+}
+
+# 17.11 MON-feature — release-info feature 집합 · collector 집합 · values applicationObservability · Alloy 설정 prometheus.operator.* 0(⑪)
+mon_c17_11() {
+  local l x cm t a b c e
+  local -a fs=() cs=()
+  if [[ $MON_HASVAL == 1 ]]; then
+    if [[ ${MON_V[7]} != "$MON_APPOBS_DESTS" ]]; then mon_vfail "17.11 MON-feature" applicationObservability.destinations "${MON_V[7]}" "정확히 $MON_APPOBS_DESTS(⑪)"; fi
+    if [[ ${MON_V[8]} != false ]]; then mon_vfail "17.11 MON-feature" applicationObservability.logs.enabled "${MON_V[8]}" "false여야 한다(⑪)"; fi
+    if [[ ${MON_V[11]} != false ]]; then mon_vfail "17.11 MON-feature" applicationObservability.metrics.enabled "${MON_V[11]}" "false여야 한다(OTLP는 트레이스만 — 앱 OTLP 지표 무필터 0 · ⑪ r1)"; fi
+  fi
+  mon_cmsubj "$MON_RELEASE_INFO"
+  while IFS= read -r l; do
+    if [[ $l =~ ^grafana_kubernetes_monitoring_feature_info\{(.*)\} ]]; then
+      x='?'; if [[ ${BASH_REMATCH[1]} =~ (^|[ ,])feature=\"([^\"]*)\" ]]; then x=${BASH_REMATCH[2]}; fi
+      fs+=("$x")
+    elif [[ $l =~ ^grafana_kubernetes_monitoring_collector_info\{(.*)\} ]]; then
+      e=${BASH_REMATCH[1]}; x='?'; a='?'
+      if [[ $e =~ (^|[ ,])name=\"([^\"]*)\" ]]; then x=${BASH_REMATCH[2]}; fi
+      if [[ $e =~ (^|[ ,])kind=\"([^\"]*)\" ]]; then a=${BASH_REMATCH[2]}; fi
+      cs+=("$x:$a")
+    fi
+  done <<< "$MON_RI"
+  AK_A=("${fs[@]}"); read -r -a AK_E <<< "$MON_FEATURES"
+  if ! ak_cmp; then fail "17.11 MON-feature" "$MON_S: feature 집합(grafana_kubernetes_monitoring_feature_info) ≠ {${MON_FEATURES// /, }} — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](⑪)"; fi
+  AK_A=("${cs[@]}"); read -r -a AK_E <<< "$MON_COLLECTORS"
+  if ! ak_cmp; then fail "17.11 MON-feature" "$MON_S: collector 집합(grafana_kubernetes_monitoring_collector_info <name>:<kind>) ≠ {${MON_COLLECTORS// /, }} — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](⑪)"; fi
+  for cm in "$MON_ALLOY_METRICS" "$MON_ALLOY_LOGS"; do
+    mon_cmsubj "$cm"
+    while IFS=$YQ_SEP read -r t a b c e l; do
+      if [[ $t == B && $c == prometheus.operator.* ]]; then fail "17.11 MON-feature" "$MON_S: prometheus.operator 컴포넌트 '$c ${e:-}'(줄 ${l:-?}) — 0이어야 한다(CVE-2026-75889 전제 · Alloy ≥ 1.19 판 올림 전까지 · ⑪)"; fi
+    done <<< "${MON_SCAN[$cm]}"
+  done
+  # (r1) OTLP 수신기 출력 = 트레이스만 — alloy-metrics 설정의 otelcol.receiver.otlp › output 블록(정확히 하나)의 속성 = 정확히 MON_OTLP_OUTPUT
+  local id row blk nm val nr ob='' no=0
+  local -a oa=()
+  mon_cmsubj "$MON_ALLOY_METRICS"; mon_cfg_load "$MON_ALLOY_METRICS"
+  for id in "${!MON_BN[@]}"; do
+    if [[ ${MON_BN[$id]} == output && ${MON_BN[${MON_BP[$id]}]:-} == otelcol.receiver.otlp ]]; then ob=$id; no=$((no + 1)); fi
+  done
+  if [[ $no == 1 ]]; then
+    for row in "${MON_AR[@]}"; do
+      IFS=$YQ_SEP read -r blk nm val nr <<< "$row"
+      if [[ $blk == "$ob" ]]; then oa+=("$nm"); fi
+    done
+  fi
+  AK_A=("${oa[@]}"); read -r -a AK_E <<< "$MON_OTLP_OUTPUT"
+  if [[ $no != 1 ]] || ! ak_cmp; then fail "17.11 MON-feature" "$MON_S: otelcol.receiver.otlp › output 속성 [${oa[*]:-없음}](output 블록 ${no}개) — 정확히 {${MON_OTLP_OUTPUT// /, }}(OTLP 지표 · 로그 파이프라인 끔 · ⑪ r1)"; fi
+}
+
+# 17.12 MON-objects — 객체 (group, kind, 이름) = MON_OBJECTS · namespaced = MON_NS · 클러스터 범위 = ns 키 없음 · 한 번씩 · 그 밖 0(⑫)
+mon_c17_12() {
+  local d e key nm gk kind ck
+  local -A want=() seen=()
+  for e in $MON_OBJECTS; do want["k:$e"]=1; done
+  MON_NOBJ=0
+  for ((d = 0; d < AK_NDOC; d++)); do
+    mon_subj "$d"; MON_NOBJ=$((MON_NOBJ + 1))
+    ap_gk "${AK_DAPI[$d]}" "${AK_DKIND[$d]}"
+    key="$AP_GK/${AK_DNAME[$d]}"
+    ck=0; if [[ " $MON_CLUSTER_KINDS " == *" $AP_GK "* ]]; then ck=1; fi
+    if [[ $ck == 1 && ${AK_DHASNS[$d]} == 1 ]]; then fail "17.12 MON-objects" "$MON_S: metadata.namespace ${AK_DNS[$d]} — 클러스터 범위 객체는 namespace 키가 없어야 한다(⑫)"
+    elif [[ $ck == 0 && ( ${AK_DHASNS[$d]} != 1 || ${AK_DNS[$d]} != "$MON_NS" ) ]]; then fail "17.12 MON-objects" "$MON_S: metadata.namespace ${AK_DNS[$d]:-없음} — $MON_NS여야 한다(⑫)"
+    fi
+    if [[ -z ${want["k:$key"]:-} ]]; then fail "17.12 MON-objects" "$MON_S: 객체 집합(MON_OBJECTS 23) 밖 — 차트 부가물 · extraObjects · 패치로 생긴 것 0(⑫)"; fi
+    seen["k:$key"]=$(( ${seen["k:$key"]:-0} + 1 ))
+    if [[ ${seen["k:$key"]} == 2 ]]; then fail "17.12 MON-objects" "$MON_S: 같은 객체 둘 이상 — 한 번만(⑫)"; fi
+  done
+  for e in $MON_OBJECTS; do
+    [[ -z ${seen["k:$e"]:-} ]] || continue
+    nm=${e##*/}; gk=${e%/*}; kind=${gk##*/}
+    if [[ " $MON_CLUSTER_KINDS " == *" $gk "* ]]; then fail "17.12 MON-objects" "$MON_L $kind/$nm: 없음 — MON_OBJECTS의 객체(⑫)"
+    else fail "17.12 MON-objects" "$MON_L $kind/$MON_NS/$nm: 없음 — MON_OBJECTS의 객체(⑫)"; fi
+  done
+  mon_c17_12_cr
+}
+# (T098 보정 2026-12-15 — 리뷰 r1) ⑫ 두 Alloy CR spec — 판별 기록값(MON_CR_SPECS '<판>/<CR 이름>' 글자 그대로) · 키 집합(MON_CR_KEYS — 계약) · 고정 값(MON_CR_FIXED — 계약).
+#   CR spec은 operator가 런타임에 만드는 수집기 워크로드(StatefulSet · DaemonSet · Service · SA)의 values다 — extraContainers · serviceAccount · service · envFrom ·
+#   configMap 내용 · extraObjects 같은 키가 렌더 검사를 비켜 가지 않게 통째로 고정한다(리뷰 A-2 · B F1).
+MON_CR_NSPEC=0
+mon_c17_12_cr() {
+  local name d l fld cr want field
+  local -A fmap=([spec]=skeys [spec.alloy]=akeys [spec.controller]=ckeys [spec.configReloader]=rkeys [spec.alloy.configMap]=cm [spec.crds]=crds [spec.nameOverride]=nov)
+  MON_CR_NSPEC=0
+  for name in "$MON_ALLOY_METRICS" "$MON_ALLOY_LOGS"; do
+    d=${MON_DI[$name]}; mon_subj "$d"
+    mon_crf "$name" spec
+    want=''; cr=0
+    while IFS= read -r l; do
+      if [[ ${l%%=*} == "$MON_VER/$name" ]]; then cr=$((cr + 1)); want=${l#*=}; fi
+    done <<< "$MON_CR_SPECS"
+    if [[ $cr != 1 ]]; then fail "17.12 MON-objects" "$MON_S: spec — MON_CR_SPECS에 '$MON_VER/$name' 행이 정확히 하나 있어야 한다(${cr}개 · 판 올림 · values 변경 PR이 행을 고치거나 더한다 · ⑫)"
+    elif [[ $MON_J != "$want" ]]; then fail "17.12 MON-objects" "$MON_S: spec ≠ 판별 기록값(MON_CR_SPECS '$MON_VER/$name' — sort_keys · to_json 글자) — 렌더 $MON_J(⑫)"
+    else MON_CR_NSPEC=$((MON_CR_NSPEC + 1)); fi
+    while IFS= read -r l; do
+      [[ -n $l && ${l%% *} == "$name" ]] || continue
+      l=${l#* }; field=${l%%=*}; want=${l#*=}
+      mon_crf "$name" "${fmap[$field]}"
+      if [[ $MON_J != "$want" ]]; then fail "17.12 MON-objects" "$MON_S: $field 키 {$MON_J} ≠ 정확히 {$want}(MON_CR_KEYS — 계약 ⑫ · extraContainers · initContainers · serviceAccount · service · extraEnv · envFrom · extraArgs · extraObjects 0)"; fi
+    done <<< "$MON_CR_KEYS"
+    while IFS= read -r l; do
+      [[ -n $l && ${l%% *} == "$name" ]] || continue
+      l=${l#* }; field=${l%%=*}; want=${l#*=}
+      mon_crf "$name" "${fmap[$field]}"
+      if [[ $MON_J != "$want" ]]; then fail "17.12 MON-objects" "$MON_S: $field $MON_J ≠ 정확히 $want(MON_CR_FIXED — 계약 ⑫ · configMap.content · name · key 0)"; fi
+    done <<< "$MON_CR_FIXED"
+  done
+}
+
+# (T098 보정 2026-12-15 — 리뷰 r2 · 계약 ⑭ 「r2」) 17.14 MON-cfg — Alloy 설정 겹 방어. ⓐ 고정(mon_c17_14_sha — mon_main이 스캔 전에 부른다 · 판독 실패에서도) ·
+#   ⓑ 컴포넌트(mon_c17_14_comp) · ⓓ 대상 재작성 · 토큰 대상 출처 · 전송 속성(mon_c17_14_rules) · ⓔ 파일 읽기 · 경로 rule · 글자 __path(mon_c17_14_files) · SA 토큰 경로
+#   해독 · 글롭(mon_c17_14_sapath). ⓒ는 스캐너(점 옆 공백)와 mon_c17_2_cfg(주소 · 자격 참조를 모든 컴포넌트에)에 있다. 층마다 따로 판정한다 — 리뷰 rr1의 근본 원인
+#   (금지 목록 스캐너가 정규식 밖 컴포넌트를 보지 않았다)을 허용 기록으로 바꾼다. 겹 독립성 근거는 한 층의 호출 한 줄을 지운 변이(모노레포 .superpowers/t098/scratch-r2).
+MON_NCFGSHA=0; MON_NCOMP=0; MON_NRULE=0; MON_NTOK=0; MON_NFILE=0; MON_NPRULE=0
+MON_CID=0; MON_CREL=''; MON_CINR=0; MON_RTL=''; MON_RAC=''; MON_RADDR=0; MON_RPATH=0
+declare -A MON_XP=() MON_RORD=()
+MON_ACID=(); MON_AREL=(); MON_AINR=()
+# ⓔ SA 토큰 경로 판정(POSIX awk — mawk · gawk 공통). 입력 = 줄마다 <꼬리표>US<속성 값 · 블록 라벨 글자>. 글자 안의 문자열("…" — River 이스케이프 \x \u \U \ooo \n …를
+#   해독 · `…` 그대로)을 꺼내 하나씩 · 이어 붙여 본다: `/`가 있고 (소문자) serviceaccount · run/secrets를 담거나(정규화 앞뒤) 글롭(* ? […] {…} — 넓게: *는 /도 넘고 {…}는 *)
+#   으로 읽은 꼴이 MON_SA_TOKEN_PATHS(paths — 상대 경로면 / 뒤 조각)에 맞으면 <꼬리표>US<사유>. 정규화 = // · . · ..(앞이 없으면 버린다). 출력 가능한 ASCII 밖의 해독
+#   글자는 ?(아무 글자 하나)로 넓게 잡는다.
+MON_AWK_SAPATH='BEGIN { np = split(paths, P, " ") }
+function hexv(h,   i, c, v) { v = 0; h = tolower(h); if (h == "") return -1; for (i = 1; i <= length(h); i++) { c = index("0123456789abcdef", substr(h, i, 1)); if (c == 0) return -1; v = v * 16 + c - 1 } return v }
+function octv(h,   i, c, v) { v = 0; for (i = 1; i <= length(h); i++) { c = index("01234567", substr(h, i, 1)); if (c == 0) return -1; v = v * 8 + c - 1 } return v }
+function chr(n) { if (n >= 32 && n < 127) return sprintf("%c", n); return "?" }
+function lits(t,   i, n, c, s, q, r, e) {
+  n = 0; q = 0; r = 0; s = ""
+  for (i = 1; i <= length(t); i++) {
+    c = substr(t, i, 1)
+    if (r) { if (c == "`") { L[++n] = s; s = ""; r = 0 } else s = s c; continue }
+    if (q) {
+      if (c == "\\") {
+        e = substr(t, i + 1, 1)
+        if (e == "x") { s = s chr(hexv(substr(t, i + 2, 2))); i += 3 }
+        else if (e == "u") { s = s chr(hexv(substr(t, i + 2, 4))); i += 5 }
+        else if (e == "U") { s = s chr(hexv(substr(t, i + 2, 8))); i += 9 }
+        else if (e ~ /^[0-7]$/) { s = s chr(octv(substr(t, i + 1, 3))); i += 3 }
+        else if (e == "a" || e == "b" || e == "f" || e == "n" || e == "r" || e == "t" || e == "v") { s = s "?"; i++ }
+        else { s = s e; i++ }
+        continue
+      }
+      if (c == "\"") { L[++n] = s; s = ""; q = 0 } else s = s c
+      continue
+    }
+    if (c == "\"") { q = 1; s = "" } else if (c == "`") { r = 1; s = "" }
+  }
+  if (q || r) L[++n] = s
+  return n
+}
+function norm(p,   n, i, k, abs, res, seg) {
+  abs = (substr(p, 1, 1) == "/"); n = split(p, seg, "/"); k = 0
+  for (i = 1; i <= n; i++) {
+    if (seg[i] == "" || seg[i] == ".") continue
+    if (seg[i] == "..") { if (k > 0) k--; continue }
+    R[++k] = seg[i]
+  }
+  res = ""
+  for (i = 1; i <= k; i++) res = res (i > 1 ? "/" : "") R[i]
+  return (abs ? "/" : "") res
+}
+function g2re(p,   i, c, r, j, m) {
+  r = ""; m = length(p)
+  for (i = 1; i <= m; i++) {
+    c = substr(p, i, 1)
+    if (c == "*") { r = r ".*"; continue }
+    if (c == "?") { r = r "."; continue }
+    if (c == "[") { j = index(substr(p, i + 1), "]"); if (j > 0) { r = r "."; i += j; continue } }
+    if (c == "{") { j = index(substr(p, i + 1), "}"); if (j > 0) { r = r ".*"; i += j; continue } }
+    if (c == "\\" && i < m) { i++; c = substr(p, i, 1) }
+    if (index("\\.[]()*+?{}|^$", c) > 0) r = r "\\" c; else r = r c
+  }
+  return "^" r "$"
+}
+function hit(s,   t, re, i, k, low) {
+  if (index(s, "/") == 0) return 0
+  low = tolower(s)
+  if (index(low, "serviceaccount") > 0 || index(low, "run/secrets") > 0) return 1
+  s = norm(s); low = tolower(s)
+  if (index(low, "serviceaccount") > 0 || index(low, "run/secrets") > 0) return 1
+  re = g2re(s)
+  for (i = 1; i <= np; i++) {
+    if (P[i] ~ re) return 1
+    if (substr(s, 1, 1) != "/") { t = P[i]; while ((k = index(t, "/")) > 0) { t = substr(t, k + 1); if (t ~ re) return 1 } }
+  }
+  return 0
+}
+{
+  k = index($0, us); if (k == 0) next
+  tag = substr($0, 1, k - 1); n = lits(substr($0, k + 1)); j = ""
+  for (i = 1; i <= n; i++) { j = j L[i]; if (hit(L[i])) { print tag us "문자열 " i; next } }
+  if (n > 1 && hit(j)) print tag us "이은 문자열"
+}'
+mon_comp() { # <블록 번호> → MON_CID(자기 포함 가장 가까운 컴포넌트 자리 블록 — 부모가 뿌리 · declare) · MON_CREL(그 아래 블록 이름을 >로 — 자기가 컴포넌트면 빈 값) ·
+  #   MON_CINR(자기 · 그 사이에 rule이 있으면 1)
+  local b=$1 p=''
+  MON_CID=0; MON_CREL=''; MON_CINR=0
+  while [[ $b != 0 && -n ${MON_BN[$b]:-} ]]; do
+    if [[ ${MON_BP[$b]} == 0 || ${MON_BN[${MON_BP[$b]}]:-} == declare ]]; then MON_CID=$b; MON_CREL=$p; return 0; fi
+    if [[ ${MON_BN[$b]} == rule ]]; then MON_CINR=1; fi
+    p="${MON_BN[$b]}${p:+>$p}"
+    b=${MON_BP[$b]}
+  done
+  MON_CREL=$p
+}
+MON_ABLK=(); MON_ANM=(); MON_AVAL=(); MON_ANR=()
+declare -A MON_RCAN=() MON_RCLS=()
+mon_c17_14_prep() { # <ConfigMap 이름> → mon_cfg_load + MON_XP[블록] = 뿌리부터 경로 · MON_RORD[rule 블록] = 부모 안 rule 순번 · A 행을 배열로(MON_ABLK · MON_ANM ·
+  #   MON_AVAL · MON_ANR — here-string 없이 펼친다) · MON_ACID · MON_AREL · MON_AINR[A 행 순번] = 컴포넌트 자리 블록 · 그 아래 상대 경로(<블록>>…><속성>) · rule 안이면 1 ·
+  #   rule마다 MON_RCAN[블록] = <부모 경로>>rule#<순번>{<이름=값 — LC_ALL=C 정렬 · 「 · 」로>} · MON_RCLS[블록] = <ⓓ 꼴 0|1><ⓔ 꼴 0|1>(mon_rule_class — 정렬은 설정마다 sort 한 번)
+  local i row rest blk nm val id x srt=''
+  local -A cnt=() rtl=() rac=() rs=()
+  mon_cfg_load "$1"
+  MON_XP=(); MON_RORD=(); MON_ACID=(); MON_AREL=(); MON_AINR=(); MON_ABLK=(); MON_ANM=(); MON_AVAL=(); MON_ANR=(); MON_RCAN=(); MON_RCLS=()
+  for ((i = 1; i <= MON_NB; i++)); do
+    [[ -n ${MON_BN[$i]:-} ]] || continue
+    mon_bpath "$i"; MON_XP[$i]=$MON_BPATH
+    if [[ ${MON_BN[$i]} == rule ]]; then cnt[${MON_BP[$i]}]=$(( ${cnt[${MON_BP[$i]}]:-0} + 1 )); MON_RORD[$i]=${cnt[${MON_BP[$i]}]}; rs[$i]=''; fi
+  done
+  for ((i = 0; i < ${#MON_AR[@]}; i++)); do
+    row=${MON_AR[$i]}
+    blk=${row%%"$YQ_SEP"*}; rest=${row#*"$YQ_SEP"}; nm=${rest%%"$YQ_SEP"*}; rest=${rest#*"$YQ_SEP"}
+    val=${rest%"$YQ_SEP"*}
+    MON_ABLK[i]=$blk; MON_ANM[i]=$nm; MON_AVAL[i]=$val; MON_ANR[i]=${rest##*"$YQ_SEP"}
+    mon_comp "$blk"
+    MON_ACID[i]=$MON_CID; MON_AREL[i]="${MON_CREL:+$MON_CREL>}$nm"; MON_AINR[i]=$MON_CINR
+    if [[ ${MON_BN[$blk]:-} == rule ]]; then
+      srt+="$blk$YQ_SEP$nm=$val"$'\n'
+      case $nm in
+        target_label) rtl[$blk]=$val ;;
+        action) rac[$blk]=$val ;;
+      esac
+    fi
+  done
+  if [[ -n $srt ]]; then
+    while IFS= read -r x; do
+      [[ -n $x ]] || continue
+      id=${x%%"$YQ_SEP"*}; rs[$id]+="${rs[$id]:+ · }${x#*"$YQ_SEP"}"
+    done < <(printf '%s' "$srt" | LC_ALL=C sort -t "$YQ_SEP" -k1,1n -k2,2)
+  fi
+  for id in "${!rs[@]}"; do
+    MON_RCAN[$id]="${MON_XP[${MON_BP[$id]}]:-(뿌리)}>rule#${MON_RORD[$id]:-?}{${rs[$id]}}"
+    MON_RTL=${rtl[$id]:-}; MON_RAC=${rac[$id]:-}; mon_rule_class
+    MON_RCLS[$id]="$MON_RADDR$MON_RPATH"
+  done
+}
+mon_rule_class() { # MON_RTL · MON_RAC → MON_RADDR(ⓓ 대상 재작성 꼴이면 1) · MON_RPATH(ⓔ 경로 꼴이면 1). 글자 그대로 = 이름 문자열 "[A-Za-z0-9_]*"(식 · 이스케이프 · $ 참조가 아님)
+  local lit=0 alit=0
+  MON_RADDR=0; MON_RPATH=0
+  if [[ -z $MON_RTL || $MON_RTL =~ ^\"[A-Za-z0-9_]*\"$ ]]; then lit=1; fi
+  if [[ -z $MON_RAC || $MON_RAC =~ ^\"[A-Za-z0-9_]*\"$ ]]; then alit=1; fi
+  if [[ $lit == 0 || $alit == 0 || ${MON_RAC,,} == '"labelmap"' ]]; then MON_RADDR=1; MON_RPATH=1; fi
+  if [[ $MON_RTL =~ ^\"(__address__|__scheme__|__metrics_path__|__param_[A-Za-z0-9_]*|__scrape_[A-Za-z0-9_]*)\"$ ]]; then MON_RADDR=1; fi
+  if [[ $MON_RTL == '"__path__"' || $MON_RTL == '"__path_exclude__"' ]]; then MON_RPATH=1; fi
+}
+mon_c17_14_sha() { # ⓐ — 두 설정 config.alloy(yq 해독 문자열 — @base64로 바이트 그대로)의 sha256 = MON_CFG_SHA '<판>/<ConfigMap 이름>'
+  local cm b got
+  local -a sha=()
+  MON_NCFGSHA=0
+  if command -v sha256sum >/dev/null 2>&1; then sha=(sha256sum); elif command -v shasum >/dev/null 2>&1; then sha=(shasum -a 256)
+  else fail "17.14 MON-cfg" "$MON_L: 설정 sha256 — sha256 도구 없음(sha256sum · shasum · fail-closed · ⑭ ⓐ)"; return 0; fi
+  for cm in "$MON_ALLOY_METRICS" "$MON_ALLOY_LOGS"; do
+    mon_cmsubj "$cm"
+    # shellcheck disable=SC2016
+    if ! b=$(MON_CM=$cm src_extract "$MON_IDX" 'select(kind == "map") | select(((.kind // "") | tostring) == "ConfigMap") | select(((.metadata.name // "") | tostring) == strenv(MON_CM)) | ((.data | select(kind == "map") | .["config.alloy"] | select(tag == "!!str") | @base64) // "-")' 2>/dev/null); then
+      fail "17.14 MON-cfg" "$MON_S: 설정 sha256 — yq 추출 실패(fail-closed · ⑭ ⓐ)"; continue
+    fi
+    if [[ -z $b || $b == - || $b == *$'\n'* ]]; then fail "17.14 MON-cfg" "$MON_S: 설정 sha256 — data config.alloy(비지 않은 문자열)가 정확히 하나가 아니다(fail-closed · ⑭ ⓐ)"; continue; fi
+    got=$(printf '%s' "$b" | base64 -d 2>/dev/null | "${sha[@]}" 2>/dev/null | cut -c1-64) || got=''
+    if [[ ! $got =~ ^[0-9a-f]{64}$ ]]; then fail "17.14 MON-cfg" "$MON_S: 설정 sha256 계산 실패(base64 · sha256 — fail-closed · ⑭ ⓐ)"; continue; fi
+    if ! ak_row "$MON_CFG_SHA" "$MON_VER/$cm"; then
+      fail "17.14 MON-cfg" "$MON_S: 설정 sha256 — MON_CFG_SHA에 '$MON_VER/$cm' 행이 정확히 하나 있어야 한다(렌더 $got · values · extraConfig · 판을 바꾸는 PR이 같은 PR에서 행을 고치거나 더한다 · ⑭ ⓐ)"
+      continue
+    fi
+    if [[ $got != "$AK_ROW" ]]; then
+      fail "17.14 MON-cfg" "$MON_S: 설정 sha256 $got ≠ 판별 기록값 $AK_ROW(MON_CFG_SHA '$MON_VER/$cm') — 설정이 바뀌었다: diff를 검토하고 ⑭ ⓑ–ⓔ 기록과 함께 같은 PR에서 행을 고친다(platform/monitoring/README.md · ⑭ ⓐ)"
+      continue
+    fi
+    MON_NCFGSHA=$((MON_NCFGSHA + 1))
+  done
+}
+mon_c17_14_comp() { # ⓑ — <ConfigMap 이름>(mon_c17_14_prep 뒤): 컴포넌트 자리 블록(부모가 뿌리 · declare) + 라벨을 가진 블록의 경로 = MON_CFG_COMPONENTS · 이름 ∈ MON_CFG_KINDS
+  local cm=$1 i p k kinds x
+  local -a got=()
+  mon_trows "$MON_CFG_KINDS" "$cm"; kinds=''
+  for x in "${MON_TROWS[@]}"; do kinds+=",$x"; done
+  kinds+=','
+  for ((i = 1; i <= MON_NB; i++)); do
+    [[ -n ${MON_BN[$i]:-} ]] || continue
+    p=${MON_BP[$i]}
+    if [[ $p == 0 || ${MON_BN[$p]:-} == declare || -n ${MON_BL[$i]} ]]; then
+      got+=("${MON_XP[$i]}"); k=${MON_BN[$i]}
+      if [[ $kinds != *",$k,"* ]]; then fail "17.14 MON-cfg" "$MON_S: 컴포넌트 종류 '$k'(줄 ${MON_BR[$i]} · ${MON_XP[$i]}) — 허용 이름 밖(MON_CFG_KINDS — remotecfg · discovery.http · remote.http · import.* · foreach 등 0 · ⑭ ⓑ)"; fi
+    fi
+  done
+  MON_NCOMP=$((MON_NCOMP + ${#got[@]}))
+  AK_A=("${got[@]}"); mon_trows "$MON_CFG_COMPONENTS" "$cm"; AK_E=("${MON_TROWS[@]}")
+  if ! ak_cmp; then fail "17.14 MON-cfg" "$MON_S: 컴포넌트 ≠ 기록(MON_CFG_COMPONENTS — 경로 · 이름 · 라벨) — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](⑭ ⓑ)"; fi
+}
+mon_c17_14_rules() { # ⓓ — <ConfigMap 이름>(mon_c17_14_prep 뒤): 대상 재작성 rule = MON_CFG_RULES · 토큰 대상 출처 = MON_CFG_TOKEN_SRC · 토큰 스크레이프 속성 경로 = MON_CFG_TOKEN_ATTRS ·
+  #   비지 않은 bearer_token_file은 MON_CFG_TOKEN_CHAIN의 스크레이프에만 · 속성 MON_CFG_FORBID_TRANSPORT 0
+  local cm=$1 i blk nm val nr cid p x
+  local -a got=() src=()
+  local -A chain=() tnames=()
+  for ((i = 1; i <= MON_NB; i++)); do
+    [[ ${MON_BN[$i]:-} == rule ]] || continue
+    if [[ ${MON_RCLS[$i]:-00} == 1? ]]; then got+=("${MON_RCAN[$i]}"); fi
+  done
+  MON_NRULE=$((MON_NRULE + ${#got[@]}))
+  AK_A=("${got[@]}"); mon_trows "$MON_CFG_RULES" "$cm"; AK_E=("${MON_TROWS[@]}")
+  if ! ak_cmp; then fail "17.14 MON-cfg" "$MON_S: 대상 재작성 rule ≠ 기록(MON_CFG_RULES — __address__ · __scheme__ · __metrics_path__ · __param_* · __scrape_* · labelmap · 글자 그대로가 아닌 target_label · action) — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](⑭ ⓓ)"; fi
+  mon_trows "$MON_CFG_TOKEN_CHAIN" "$cm"
+  for x in "${MON_TROWS[@]}"; do chain["k:$x"]=1; done
+  for ((i = 0; i < ${#MON_AR[@]}; i++)); do
+    blk=${MON_ABLK[$i]}; nm=${MON_ANM[$i]}; val=${MON_AVAL[$i]}; nr=${MON_ANR[$i]}
+    cid=${MON_ACID[$i]}; p=${MON_XP[$cid]:-}
+    if [[ " $MON_CFG_FORBID_TRANSPORT " == *" $nm "* ]]; then fail "17.14 MON-cfg" "$MON_S: 전송 속성 $nm(줄 $nr · ${MON_XP[$blk]:-?} › $nm) — 0이어야 한다(대상 · 전송 경로를 바꾼다 · ⑭ ⓓ)"; fi
+    if [[ $nm == bearer_token_file && $val != '""' ]] && [[ ${MON_BN[$cid]:-} != prometheus.scrape || -z ${chain["k:$p"]:-} || -n ${MON_AREL[$i]%bearer_token_file} ]]; then
+      fail "17.14 MON-cfg" "$MON_S: 토큰 스크레이프 자리(줄 $nr · ${MON_XP[$blk]:-?}) — 비지 않은 bearer_token_file은 MON_CFG_TOKEN_CHAIN의 kubelet 계열 셋 스크레이프 직속에만(⑭ ⓓ)"
+    fi
+    [[ -n $p && -n ${chain["k:$p"]:-} && ${MON_AINR[$i]} == 0 ]] || continue
+    if [[ ${MON_BN[$cid]} == prometheus.scrape ]]; then
+      tnames[$cid]+="${MON_AREL[$i]} "
+      if [[ ${MON_AREL[$i]} == targets ]]; then src+=("$p>targets=$val"); fi
+    else
+      src+=("$p>${MON_AREL[$i]}=$val")
+    fi
+  done
+  MON_NTOK=$((MON_NTOK + ${#src[@]}))
+  AK_A=("${src[@]}"); mon_trows "$MON_CFG_TOKEN_SRC" "$cm"; AK_E=("${MON_TROWS[@]}")
+  if ! ak_cmp; then fail "17.14 MON-cfg" "$MON_S: 토큰 대상 출처 ≠ 기록(MON_CFG_TOKEN_SRC — kubelet 계열 셋의 targets · 그 위 discovery 연쇄의 rule 밖 속성) — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](SA 토큰을 싣는 스크레이프의 목적지 · ⑭ ⓓ)"; fi
+  for x in $(printf '%s\n' "${!tnames[@]}" | sort -n); do
+    read -r -a AK_A <<< "${tnames[$x]}"; read -r -a AK_E <<< "$MON_CFG_TOKEN_ATTRS"
+    if ! ak_cmp; then fail "17.14 MON-cfg" "$MON_S: 토큰 스크레이프 속성(${MON_XP[$x]}) ≠ 기록(MON_CFG_TOKEN_ATTRS — rule 밖 속성 경로) — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](proxy_url · params · metrics_path 등 0 · ⑭ ⓓ)"; fi
+  done
+}
+mon_c17_14_files() { # ⓔ — <ConfigMap 이름>(mon_c17_14_prep 뒤): 파일 읽기 종류(MON_CFG_FILE_KINDS_RE — 어느 깊이든)의 컴포넌트와 그 모든 속성 = MON_CFG_FILES · 경로 rule =
+  #   MON_CFG_PATH_RULES · 속성 값의 글자 __path는 rule의 target_label 밖 0
+  local cm=$1 i b p blk nm val nr
+  local -a got=() pr=()
+  for ((i = 1; i <= MON_NB; i++)); do
+    [[ -n ${MON_BN[$i]:-} ]] || continue
+    if [[ ${MON_BN[$i]} =~ $MON_CFG_FILE_KINDS_RE ]]; then got+=("${MON_XP[$i]}"); fi
+    if [[ ${MON_BN[$i]} == rule && ${MON_RCLS[$i]:-00} == ?1 ]]; then pr+=("${MON_RCAN[$i]}"); fi
+  done
+  for ((i = 0; i < ${#MON_AR[@]}; i++)); do
+    blk=${MON_ABLK[$i]}; nm=${MON_ANM[$i]}; val=${MON_AVAL[$i]}; nr=${MON_ANR[$i]}
+    b=$blk; p=''
+    while [[ $b != 0 && -n ${MON_BN[$b]:-} ]]; do
+      if [[ ${MON_BN[$b]} =~ $MON_CFG_FILE_KINDS_RE ]]; then got+=("${MON_XP[$b]}>${p:+$p>}$nm=$val"); break; fi
+      p="${MON_BN[$b]}${p:+>$p}"; b=${MON_BP[$b]}
+    done
+    if [[ $val == *__path* ]] && [[ $nm != target_label || ${MON_BN[$blk]:-} != rule ]]; then
+      fail "17.14 MON-cfg" "$MON_S: 글자 __path(줄 $nr · ${MON_XP[$blk]:-?} › $nm) — 경로 rule의 target_label 밖 0(객체 리터럴 키 \"__path__\" 포함 · ⑭ ⓔ)"
+    fi
+  done
+  MON_NFILE=$((MON_NFILE + ${#got[@]})); MON_NPRULE=$((MON_NPRULE + ${#pr[@]}))
+  AK_A=("${got[@]}"); mon_trows "$MON_CFG_FILES" "$cm"; AK_E=("${MON_TROWS[@]}")
+  if ! ak_cmp; then fail "17.14 MON-cfg" "$MON_S: 파일 읽기 컴포넌트 ≠ 기록(MON_CFG_FILES — 종류 MON_CFG_FILE_KINDS_RE · 그 모든 속성) — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](⑭ ⓔ)"; fi
+  AK_A=("${pr[@]}"); mon_trows "$MON_CFG_PATH_RULES" "$cm"; AK_E=("${MON_TROWS[@]}")
+  if ! ak_cmp; then fail "17.14 MON-cfg" "$MON_S: 경로 rule ≠ 기록(MON_CFG_PATH_RULES — __path__ · __path_exclude__ · labelmap · 글자 그대로가 아닌 target_label · action) — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](⑭ ⓔ)"; fi
+}
+mon_c17_14_sapath() { # ⓔ — <ConfigMap 이름>(mon_c17_14_prep 뒤): SA 토큰 경로(MON_AWK_SAPATH — 해독 · 이어 붙임 · 정규화 · 글롭)는 kubelet 계열 셋의 두 자리(③) 밖 0
+  local cm=$1 i blk nm val nr par inp='' out t why x
+  local -A trio=()
+  for x in $MON_BTF_SCRAPES; do trio["k:\"$x\""]=1; done
+  for ((i = 0; i < ${#MON_AR[@]}; i++)); do
+    blk=${MON_ABLK[$i]}; nm=${MON_ANM[$i]}; val=${MON_AVAL[$i]}
+    par=${MON_BP[$blk]:-0}
+    if [[ $nm == bearer_token_file && ${MON_BN[$blk]:-} == prometheus.scrape && -n ${trio["k:${MON_BL[$blk]:-}"]:-} && $val == "$MON_KUBELET_TOKEN" ]]; then continue; fi
+    if [[ $nm == ca_file && ${MON_BN[$blk]:-} == tls_config && ${MON_BN[$par]:-} == prometheus.scrape && -n ${trio["k:${MON_BL[$par]:-}"]:-} && $val == "$MON_KUBELET_CA" ]]; then continue; fi
+    inp+="a$i$YQ_SEP$val"$'\n'
+  done
+  for ((i = 1; i <= MON_NB; i++)); do
+    if [[ -n ${MON_BL[$i]:-} ]]; then inp+="b$i$YQ_SEP${MON_BL[$i]}"$'\n'; fi
+  done
+  if ! out=$(printf '%s' "$inp" | awk -v us="$YQ_SEP" -v paths="$MON_SA_TOKEN_PATHS" "$MON_AWK_SAPATH" 2>/dev/null); then
+    fail "17.14 MON-cfg" "$MON_S: SA 토큰 경로 판정 실패(awk — fail-closed · ⑭ ⓔ)"; return 0
+  fi
+  while IFS=$YQ_SEP read -r t why; do
+    [[ -n $t ]] || continue
+    if [[ $t == a* ]]; then
+      x=${t#a}; blk=${MON_ABLK[$x]}; nm=${MON_ANM[$x]}; nr=${MON_ANR[$x]}
+      fail "17.14 MON-cfg" "$MON_S: SA 토큰 경로(줄 $nr · ${MON_XP[$blk]:-?} › $nm · $why — 해독 · 이어 붙임 · 정규화 · 글롭) — kubelet 계열 셋의 bearer_token_file · ca_file 밖 0(⑭ ⓔ)"
+    else
+      x=${t#b}
+      fail "17.14 MON-cfg" "$MON_S: SA 토큰 경로(줄 ${MON_BR[$x]:-?} · 블록 라벨 ${MON_XP[$x]:-?} · $why — 해독 · 글롭) — 0이어야 한다(⑭ ⓔ)"
+    fi
+  done <<< "$out"
+}
+MON_NKTLS=0; MON_NRESDET=0
+mon_c17_14_ktls() { # ⓓ (r3 · 재리뷰 rr2 R2-2) — <ConfigMap 이름>(mon_c17_14_prep 뒤): MON_CFG_TOKEN_CHAIN의 prometheus.scrape(kubelet 계열 셋)의 rule 밖 속성 가운데
+  #   scheme · tls_config 아래 속성의 값 = MON_CFG_TOKEN_TLS(다중 집합 정확히 — scheme "http" · server_name · insecure_skip_verify 변경 · 삭제가 FAIL)
+  local cm=$1 i cid p x
+  local -a got=()
+  local -A chain=()
+  mon_trows "$MON_CFG_TOKEN_CHAIN" "$cm"
+  for x in "${MON_TROWS[@]}"; do chain["k:$x"]=1; done
+  for ((i = 0; i < ${#MON_AR[@]}; i++)); do
+    cid=${MON_ACID[$i]}; p=${MON_XP[$cid]:-}
+    [[ -n $p && -n ${chain["k:$p"]:-} && ${MON_BN[$cid]:-} == prometheus.scrape && ${MON_AINR[$i]} == 0 ]] || continue
+    if [[ ${MON_AREL[$i]} == scheme || ${MON_AREL[$i]} == "tls_config>"* ]]; then got+=("$p>${MON_AREL[$i]}=${MON_AVAL[$i]}"); fi
+  done
+  MON_NKTLS=$((MON_NKTLS + ${#got[@]}))
+  AK_A=("${got[@]}"); mon_trows "$MON_CFG_TOKEN_TLS" "$cm"; AK_E=("${MON_TROWS[@]}")
+  if ! ak_cmp; then fail "17.14 MON-cfg" "$MON_S: 토큰 전송 보안 ≠ 기록(MON_CFG_TOKEN_TLS — kubelet 계열 셋의 scheme · tls_config 값 · SA 토큰을 싣는 요청) — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](⑭ ⓓ r3)"; fi
+}
+mon_c17_14_resdet() { # ⓓ (r3 · 재리뷰 rr2 R2-1) — <ConfigMap 이름>(mon_c17_14_prep 뒤): MON_CFG_RESDET_KINDS_RE 종류(어느 깊이든)의 컴포넌트 내용 전부 = MON_CFG_RESDET —
+  #   컴포넌트 자리 · 그 아래 블록 경로(<컴포넌트 경로>><블록>>…) · 속성(<컴포넌트 경로>><블록 경로>><속성>=<값>). 디텍터는 자격(SA 토큰 파일 · 자기 토큰)을 설정 글자 없이
+  #   읽어 보내므로(openshift · consul의 address) ⓔ 경로 판정이 보지 못한다 — 값 고정이 지킨다
+  local cm=$1 i b rel
+  local -a got=()
+  for ((i = 1; i <= MON_NB; i++)); do
+    [[ -n ${MON_BN[$i]:-} ]] || continue
+    b=$i; rel=''
+    while [[ $b != 0 && -n ${MON_BN[$b]:-} ]]; do
+      if [[ ${MON_BN[$b]} =~ $MON_CFG_RESDET_KINDS_RE ]]; then got+=("${MON_XP[$b]}${rel:+>$rel}"); break; fi
+      rel="${MON_BN[$b]}${rel:+>$rel}"; b=${MON_BP[$b]}
+    done
+  done
+  for ((i = 0; i < ${#MON_AR[@]}; i++)); do
+    b=${MON_ABLK[$i]}; rel=${MON_ANM[$i]}
+    while [[ $b != 0 && -n ${MON_BN[$b]:-} ]]; do
+      if [[ ${MON_BN[$b]} =~ $MON_CFG_RESDET_KINDS_RE ]]; then got+=("${MON_XP[$b]}>$rel=${MON_AVAL[$i]}"); break; fi
+      rel="${MON_BN[$b]}>$rel"; b=${MON_BP[$b]}
+    done
+  done
+  MON_NRESDET=$((MON_NRESDET + ${#got[@]}))
+  AK_A=("${got[@]}"); mon_trows "$MON_CFG_RESDET" "$cm"; AK_E=("${MON_TROWS[@]}")
+  if ! ak_cmp; then fail "17.14 MON-cfg" "$MON_S: 디텍터 컴포넌트 ≠ 기록(MON_CFG_RESDET — otelcol.processor.resourcedetection 내용 전부: detectors 값 · 하위 블록 경로 · 속성과 값 · 디텍터 openshift · consul은 address로 SA 토큰 · 자기 토큰을 보낸다) — 더 있음 [$AK_EXTRA] · 빠짐 [$AK_MISS](⑭ ⓓ r3)"; fi
+}
+mon_c17_14() { # ⓑ ⓓ ⓔ — 설정마다(ⓐ = mon_c17_14_sha · ⓒ = 스캐너 · mon_c17_2_cfg)
+  local cm
+  MON_NCOMP=0; MON_NRULE=0; MON_NTOK=0; MON_NFILE=0; MON_NPRULE=0; MON_NKTLS=0; MON_NRESDET=0
+  for cm in "$MON_ALLOY_METRICS" "$MON_ALLOY_LOGS"; do
+    mon_cmsubj "$cm"; mon_c17_14_prep "$cm"
+    mon_c17_14_comp "$cm"
+    mon_c17_14_rules "$cm"
+    mon_c17_14_ktls "$cm"
+    mon_c17_14_resdet "$cm"
+    mon_c17_14_files "$cm"
+    mon_c17_14_sapath "$cm"
+  done
+}
+
+# ② 뒤쪽 · ⑬ — 저장소의 모든 렌더(부분 트리 포함 · 대상 없음에서도 돈다) → MON_XTXT(PASS 줄 조각)
+mon_repo() {
+  local i sp lbl out ns n tgt sk sn cp df cnt sig why x key t ap kind nm subs s nown=0 nes=0 nscope=0
+  local -a sigs=()
+  local -A dirs=()
+  for ((i = 0; i < SRC_N; i++)); do
+    [[ ${SRC_KIND[$i]} == rendered ]] || continue
+    sp=${SRC_PATH[$i]}; lbl=${SRC_LABEL[$i]}
+    # ② 뒤쪽 — 실효 target 이름이 MON_SECRET인 ExternalSecret
+    if [[ ${SRC_CONTENT[$i]} == *"$MON_SECRET"* ]]; then
+      if ! out=$(src_extract "$i" "$YQ_MON_ES" 2>/dev/null); then fail "17.2 MON-dest" "$lbl: yq 추출 실패(ExternalSecret) — fail-closed(②)"; out=''; fi
+      while IFS=$YQ_SEP read -r ns n tgt sk sn cp df cnt sig; do
+        [[ -n $ns && $tgt == "$MON_SECRET" ]] || continue
+        s="$lbl ExternalSecret/$ns/$n"
+        if [[ " $MON_ES_DIRS " != *" $sp "* ]]; then fail "17.2 MON-dest" "$s: 위치 — target $MON_SECRET인 ExternalSecret은 {${MON_ES_DIRS// /, }} 렌더에만(secrets/monitoring 단일 소유 · ②)"; continue; fi
+        nes=$((nes + 1)); dirs[$sp]=1
+        if [[ $sp == "$MON_ES_OWNER_DIR" ]]; then nown=$((nown + 1)); fi
+        why=''
+        [[ $ns == "$MON_NS" && $n == "$MON_SECRET" ]] || why+=" · 이름 $ns/$n ≠ $MON_NS/$MON_SECRET"
+        [[ $sk == ClusterSecretStore && $sn == "$MON_ES_STORE" ]] || why+=" · store $sk/$sn ≠ ClusterSecretStore/$MON_ES_STORE"
+        [[ $cp == Owner ]] || why+=" · creationPolicy $cp ≠ Owner"
+        [[ $df == false ]] || why+=" · dataFrom 있음"
+        sigs=(); IFS='|' read -r -a sigs <<< "$sig"
+        AK_A=("${sigs[@]}"); AK_E=()
+        for x in $MON_SECRET_KEYS; do AK_E+=("remoteRef,secretKey;key,property;$x;$MON_KV_KEY;$x"); done
+        if [[ $cnt != 7 ]] || ! ak_cmp; then why+=" · data ${cnt/#-1/목록 아님}개 ≠ 키 7(<항목 키>;<remoteRef 키>;<secretKey>;<key>;<property> — 더 있음 [${AK_EXTRA:-}] · 빠짐 [${AK_MISS:-}])"; fi
+        if [[ -n $why ]]; then fail "17.2 MON-dest" "$s: ES 꼴 —${why#' ·'}(data-model §8 · ②)"; fi
+      done <<< "$out"
+    fi
+    # ⑬ — Alloy CR · CRD · 정적 RBAC 이름 · Alloy SA 주체 바인딩은 platform/monitoring 렌더에만
+    [[ $sp != "$MON_DIR" ]] || continue
+    [[ ${SRC_CONTENT[$i]} == *k8s-monitoring-alloy* || ${SRC_CONTENT[$i]} == *"$MON_ALLOY_GROUP"* ]] || continue
+    nscope=$((nscope + 1))
+    if ! out=$(src_extract "$i" "$YQ_MON_SCOPE" 2>/dev/null); then fail "17.13 MON-scope" "$lbl: yq 추출 실패 — fail-closed(⑬)"; continue; fi
+    while IFS=$YQ_SEP read -r ap kind ns nm subs; do
+      [[ -n $kind ]] || continue
+      if [[ $ns == - ]]; then s="$lbl $kind/$nm"; else s="$lbl $kind/$ns/$nm"; fi
+      key=''
+      if [[ $kind == Alloy && $ap == "$MON_ALLOY_GROUP"/* ]]; then key="Alloy CR"
+      elif [[ $kind == CustomResourceDefinition && $nm == "$MON_CRD" ]]; then key="CRD $MON_CRD"
+      elif [[ " $MON_SCOPE_RBAC " == *" $kind/$nm "* ]]; then key="$kind $nm"
+      fi
+      if [[ -n $key ]]; then fail "17.13 MON-scope" "$s: $key — $MON_DIR 렌더에만(⑬)"; continue; fi
+      if [[ $kind == RoleBinding || $kind == ClusterRoleBinding ]]; then
+        for x in $MON_SCOPE_SAS; do
+          if [[ ",$subs," == *",ServiceAccount:$MON_NS/$x,"* ]]; then fail "17.13 MON-scope" "$s: 주체 ServiceAccount $MON_NS/$x — 두 Alloy SA · operator SA를 주체로 가진 바인딩은 $MON_DIR 렌더의 셋뿐(⑬)"; fi
+        done
+      fi
+    done <<< "$out"
+  done
+  if [[ $ROOT == "$REPO_ROOT" && $nown != 1 ]]; then
+    fail "17.2 MON-dest" "$MON_ES_OWNER_DIR (rendered) ExternalSecret/$MON_NS/$MON_SECRET: 없음 — 저장소 루트에서는 배달자 렌더에 정확히 하나(${nown}개 · secrets/monitoring · G-PR1 · ②)"
+  elif [[ $nown -gt 1 ]]; then
+    fail "17.2 MON-dest" "$MON_ES_OWNER_DIR (rendered) ExternalSecret/$MON_NS/$MON_SECRET: ${nown}개 — 정확히 하나(②)"
+  fi
+  if [[ $nes == 0 ]]; then x='대상 없음 — 부분 트리'; else x="렌더 $(printf '%s\n' "${!dirs[@]}" | LC_ALL=C sort | paste -sd' ' - | sed 's/ / · /g')"; fi
+  MON_XTXT="ExternalSecret $MON_SECRET ${nes}($x) · ⑬ 렌더 ${nscope}개 — $MON_DIR 밖 0"
+}
+
+# 17.0 MON-render + 17.1–17.12 → MON_ST(ok · none-dir · none-cr · fail · skip) · MON_PTXT(ok일 때 PASS 줄 본문)
+mon_main() {
+  local kfile idx=-1 i d n name na=0 bad=0 cm
+  local -A ac=()
+  MON_ST=fail; MON_L="$MON_DIR (rendered)"; MON_TGZ_TXT=''; MON_CHART_VER=''; MON_VER=''; MON_IDX=-1; MON_DI=(); MON_DOC=(); MON_KFILE=''; MON_RK=''; MON_HASVAL=0
+  MON_VTXT=''; MON_NBIND=0
+  if ! kfile=$(kust_file_in "$ROOT/$MON_DIR"); then
+    if [[ $ROOT == "$REPO_ROOT" ]]; then fail "17.0 MON-render" "$MON_DIR/kustomization.yaml 없음 — 저장소 루트에 platform/monitoring 컴포넌트가 없다(fail-closed · ⓪)"
+    else MON_ST=none-dir; fi
+    return 0
+  fi
+  MON_KFILE=$kfile; MON_RK=$(rel "$kfile")
+  # ⓪ 차트 캐시 — 커밋된 charts/ 캐시는 tgz 대조를 비켜 간다(chart_cache_ok — 16.0과 같은 판정 · helm 도구 판정보다 먼저)
+  if ! chart_cache_ok "$MON_DIR"; then fail "17.0 MON-render" "$MON_DIR/charts: $CHART_CACHE_WHY"; return 0; fi
+  if grep -Eq '^[[:space:]]*helmCharts:' "$kfile" && ! need_tool "17 MON" helm; then MON_ST=skip; return 0; fi
+  for ((i = 0; i < SRC_N; i++)); do
+    if [[ ${SRC_KIND[$i]} == rendered && ${SRC_PATH[$i]} == "$MON_DIR" ]]; then idx=$i; fi
+  done
+  if [[ $idx -lt 0 ]]; then
+    fail "17.0 MON-render" "$MON_DIR 렌더 결과 없음 — kustomize build가 실패했거나 건너뛰었다(검사 1의 KUST 줄 — 차트 가드 · schema · 12.1 차트 출처 판정 포함). 판정할 대상이 없으므로 fail-closed(⓪)"
+    return 0
+  fi
+  MON_IDX=$idx; MON_L=${SRC_LABEL[$idx]}
+  if ! ak_load "$idx" || ! ak_objects; then fail "17.0 MON-render" "$MON_L: yq 추출 실패(노드 행 · kind · apiVersion · metadata.name을 판독할 수 없는 문서 — fail-closed · ⓪)"; return 0; fi
+  mon_chart_tgz "$kfile"
+  for ((d = 0; d < AK_NDOC; d++)); do
+    if [[ -z ${MON_DOC["${AK_DKIND[$d]}/${AK_DNAME[$d]}"]:-} ]]; then MON_DOC["${AK_DKIND[$d]}/${AK_DNAME[$d]}"]=$d; fi
+    [[ ${AK_DKIND[$d]} == Alloy && ${AK_DAPI[$d]} == "$MON_ALLOY_GROUP"/* ]] || continue
+    na=$((na + 1)); name=${AK_DNAME[$d]}
+    ac["k:$name"]=$(( ${ac["k:$name"]:-0} + 1 ))
+    if [[ $name == "$MON_ALLOY_METRICS" || $name == "$MON_ALLOY_LOGS" ]]; then MON_DI[$name]=$d; fi
+  done
+  if [[ $na == 0 ]]; then
+    if [[ $ROOT == "$REPO_ROOT" ]]; then fail "17.0 MON-render" "$MON_L: Alloy CR 0개 — 저장소 루트에서는 $MON_ALLOY_METRICS · $MON_ALLOY_LOGS가 있어야 한다(fail-closed · ⓪)"
+    else MON_ST=none-cr; fi
+    return 0
+  fi
+  for name in "$MON_ALLOY_METRICS" "$MON_ALLOY_LOGS"; do
+    n=${ac["k:$name"]:-0}
+    if [[ $n == 0 ]]; then fail "17.0 MON-render" "$MON_L: Alloy $name 없음 — 판정할 대상이 없다(fail-closed · ⓪)"; bad=1
+    elif [[ $n -gt 1 ]]; then fail "17.0 MON-render" "$MON_L: Alloy $name ${n}개 — 둘 이상(정확히 하나 — 이름으로 센다: 다른 ns의 같은 이름 포함 · ⓪)"; bad=1
+    fi
+  done
+  [[ $bad == 0 ]] || return 0
+  mon_version || return 0
+  mon_c17_14_sha   # ⑭ ⓐ (r2) — 설정 판독과 따로(판독 실패에서도 돈다)
+  if ! mon_crfacts; then fail "17.0 MON-render" "$MON_L: yq 추출 실패(Alloy CR spec — YQ_MON_CR · fail-closed · ⓪)"; return 0; fi
+  for cm in "$MON_ALLOY_METRICS" "$MON_ALLOY_LOGS"; do
+    if ! mon_scan "$cm"; then mon_cmsubj "$cm"; fail "17.0 MON-render" "$MON_S: Alloy 설정 판독 실패(${MON_SCANERR[$cm]} — ② ③ ⑪을 판정할 수 없다 · fail-closed · ⓪)"; bad=1; fi
+  done
+  [[ $bad == 0 ]] || return 0
+  mon_values
+  mon_c17_1; mon_c17_2; mon_c17_3; mon_c17_4; mon_c17_5; mon_c17_6; mon_c17_7; mon_c17_8; mon_c17_9; mon_c17_10; mon_c17_11; mon_c17_12
+  mon_c17_14   # ⑭ ⓑ ⓓ ⓔ (r2)
+  if [[ $MON_HASVAL == 1 ]]; then MON_VTXT="values 대조(목적지 3 = Secret $MON_SECRET · bearerToken false · ns ${MON_AA_NS} · operator 자기 ns · ClusterRole 0 · operator 차트 RBAC 끔 · preset · 훅 끔 · appObs $MON_APPOBS_DESTS · OTLP 지표 끔)"; fi
+  MON_PTXT="Alloy CR 2(alloy-metrics statefulset · alloy-logs daemonset) · 차트 판 $MON_VER(release-info) · $MON_TGZ_TXT · $MON_VTXT · image digest = 기록값(컨테이너 $MON_NIMG · CR alloy · config-reloader) · Secret 0 · ConfigMap data 키 정확 · remote.kubernetes.secret $MON_NRKS = $MON_SECRET/$MON_NS · 내보내기 · 목적지 주소 · headers · 자격 참조 = 기록 · bearer_token_file = {${MON_BTF_SCRAPES// /, }} · SA 토큰 경로 kubelet 계열만 · 플랫폼 honor_labels · ClusterRole {${MON_CLUSTERROLES// /, }} · 역할 규칙 = 기록(금지 동사 · 리소스 0) · 바인딩 $MON_NBIND = 기록 · 파드 SA 고정 · WATCH_NAMESPACE $MON_NS · 호스트 = $MON_NE(hostPath 4 읽기 전용) · 강화(seccomp RuntimeDefault) · 배치 · OTLP ${MON_PORTS_METRICS} · Service 3 정확 · 훅 0 · CRD $MON_CRD(삭제 보호) · 기능 5 · OTLP 출력 traces만 · 객체 $MON_NOBJ 정확(ns $MON_NS) · CR spec = 판별 기록값($MON_VER 둘) · 설정 sha256 = 판별 기록값($MON_VER ${MON_NCFGSHA}) · 컴포넌트 $MON_NCOMP = 기록(이름 허용 목록) · 주소 속성 · 자격 참조 = 모든 컴포넌트(점 옆 공백 0) · 대상 재작성 rule $MON_NRULE · 토큰 대상 출처 $MON_NTOK · 파일 읽기 $MON_NFILE · 경로 rule $MON_NPRULE = 기록 · 전송 속성 0 · SA 토큰 경로(해독 · 글롭) kubelet 계열만 · 토큰 전송 보안 $MON_NKTLS = 기록 · 디텍터 컴포넌트 $MON_NRESDET = 기록 · 주소 속성 이름 꼴(url · endpoint · address · addr · host · server)"
+  MON_ST=ok
+}
+
+check_17_monitoring() {
+  header 17 "Grafana Cloud 수집기 렌더(T098 · 계약 §validate.yml 4 「(T098) platform/monitoring 렌더」) — 17.0 렌더 · 차트 tgz · 판 · 17.1 image · 17.2 자격 · 목적지 · 17.3 토큰 · 17.4 권한 · 17.5 호스트 · 17.6 강화 · 17.7 배치 · 17.8 포트 · 17.9 훅 · 17.10 CRD · 17.11 기능 · 17.12 객체 · 17.13 범위(저장소 렌더 전체) · 17.14 설정 겹 방어(r2)"
+  need_tool "17 MON" yq || return 0
+  need_tool "17 MON" kustomize || return 0
+  local f0=$N_FAIL
+  MON_PTXT=''; MON_XTXT=''
+  mon_main
+  mon_repo
+  case $MON_ST in
+    ok) finish_group "17 MON" "$MON_L: $MON_PTXT · $MON_XTXT" "$f0" ;;
+    none-dir) finish_group "17 MON" "$MON_DIR 없음 — 부분 트리(픽스처)라 대상 없음 · $MON_XTXT" "$f0" ;;
+    none-cr) finish_group "17 MON" "$MON_L: Alloy CR 0개 — 부분 트리(픽스처)라 대상 없음 · $MON_XTXT" "$f0" ;;
+  esac
+}
 # -----------------------------------------------------------------------------
 # 검사 16 FGA — 로컬 렌더는 검사 15의 타입 보존 노드 표를 재사용한다.
 # 교차 렌더 검사(⑬–⑮)는 로컬 Deployment가 없는 부분 트리에서도 실행한다.
@@ -7504,6 +9517,7 @@ check_13_appproject  # 13.7(T075) — AppProject의 자리와 dev/prod 꼴(전 �
 check_14_app         # 14.0–14.8(T075) — 앱 렌더 검사(pod 표)
 check_15_authentik   # 15.0–15.13(T080) — platform/authentik 렌더 검사 · 15.11은 저장소 렌더 전체
 check_16_openfga     # 16.0–16.15(T082)
+check_17_monitoring  # 17.0–17.14(T098) — platform/monitoring 렌더 검사 · ② 뒤쪽 · ⑬은 저장소 렌더 전체
 
 printf '\n== 요약 ==\n'
 printf 'PASS %d · FAIL %d · WARN %d · SKIP %d\n' "$N_PASS" "$N_FAIL" "$N_WARN" "$N_SKIP"

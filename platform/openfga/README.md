@@ -76,7 +76,7 @@ operator는 Deployment의 `openfga.dev/migration-trigger`와 성공 기록을 �
 - ESO·Reloader·Argo와 마이그레이션 Job은 직간접적으로 Secret에 접근한다. `identity` 내부 통신과 외부 HTTPS 정책도 서버와 Job에 적용된다. 전역 preshared 하나가 dev·prod store를 모두 열며 dev 검사용 키도 범위가 같다.
 - DB 복원 뒤 상태 ConfigMap·스키마·store ID가 어긋날 수 있다. 복원 절차에서 트리거·store ID·시드를 다시 대조한다. Check 캐시는 최대 약 10초간 이전 결과를 줄 수 있다.
 - CORS `*`는 클러스터 내부 호출에 적용한다. 공개 호스트와 operator metrics 수집 경로는 없다. 서버·operator 이미지의 Go 툴체인 위험은 수용하고 §0의 공개 권고 재확인을 거친다. L2에서 두 서명이 확인될 때까지 digest만 고정된 상태다.
-- 반복되는 마이그레이션 실패는 §2의 재시작과 Degraded를 일으킨다. 검사 16은 CI 실행 시간을 더 사용한다. 첫 CI 실측(PR #67 · 33분 19초)이 32분을 넘어 validate job 한도를 40분에서 45분으로 올렸다(T098 G-PR1). 실측이 36분을 넘으면 다시 계산한다.
+- 반복되는 마이그레이션 실패는 §2의 재시작과 Degraded를 일으킨다. 검사 16은 CI 실행 시간을 더 사용한다. 첫 CI 실측(PR #67 · 33분 19초)이 32분을 넘어 validate job 한도를 40분에서 45분으로 올렸고(T098 G-PR1), PR #68 실측 36분 24초가 36분을 넘어 검사 17 사례 81개의 예상 시간을 더해 55분으로 다시 올렸다(T098 G-PR2 — 식은 `.github/workflows/validate.yml`의 validate job 주석). 실측이 44분을 넘으면 다시 계산한다.
 - API `info` 로그에는 요청 본문에 든 튜플 식별자가 남을 수 있다. 로그의 접근·보존은 T098에서 다룬다. 읽기 전용 루트 파일시스템에서 서버의 임시 소켓 디렉터리 생성이 실패해 TCP로 전환되는 경고는 설계 §5의 허용된 동작이다.
 
 T084 전 키 유출 시 운영자는 W′1 형식으로 새 43자 값을 만들어 같은 작업 창에서 `platform/openfga/preshared`와 dev·prod 사본을 각각 현재 판 CAS로 교체한다. 값을 로그에 남기지 않는다. ES 갱신(최대 5분)과 Reloader 롤아웃 동안 호출 실패를 감수한다. R′ `post`에서 세 값의 일치를 확인한다. 키를 겹쳐 쓰는 회전은 T084 계약 변경 뒤에 적용한다.

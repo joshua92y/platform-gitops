@@ -1,0 +1,71 @@
+# platform/monitoring/rbac-alloy.yaml — Alloy 수집기(alloy-metrics · alloy-logs) 인스턴스 RBAC — 정적 매니페스트 4장 (T098)
+#
+# 왜 정적인가: k8s-monitoring 4.5.0의 기본은 alloy-operator가 `Alloy` CR마다 Alloy 인스턴스 RBAC를 런타임에 만드는 것이고, 그 기본 규칙
+#   (`collectors/upstream/alloy-values.yaml` rbac.rules)은 **클러스터 전역 `secrets` · `configmaps` get · list · watch**다. 두 CR에 `spec.rbac.create: false`
+#   (values `collectorCommon.alloy.rbac.create: false`)를 두어 operator가 RBAC를 만들지 않게 하고, 필요한 권한만 여기서 선언한다(브리프 ⑩-4 권고 B).
+#   - ClusterRole `k8s-monitoring-alloy` = 발견(discovery.kubernetes — pod · endpoints · endpointslices · services · namespaces · nodes) + replicasets
+#     (otelcol.processor.k8sattributes — Deployment 이름) + `nodes/metrics` get(kubelet :10250 /metrics · /metrics/cadvisor · /metrics/resource). `secrets` 없음.
+#   - Role `k8s-monitoring-alloy-credentials`(ns monitoring) = Secret `grafana-cloud-credentials` 하나 get(`resourceNames`) — remote.kubernetes.secret 셋(prometheus ·
+#     loki · otlp)이 읽는다. VD-T098-b: 이 컴포넌트가 이름 지정 GET만 쓰는지 배포 뒤 실측한다 — `list` · `watch`가 필요하면 계약 줄(검사 17 MON ④)을 먼저 고친다.
+#   주체 SA 이름(`k8s-monitoring-alloy-metrics` · `k8s-monitoring-alloy-logs`)은 operator가 CR 이름 그대로 만든다(release `k8s-monitoring` + nameOverride).
+#
+# 계약: 모노레포 specs/003-platform-foundation/contracts/gitops-repo.md §validate.yml 4 「(T098) platform/monitoring 렌더(검사 17 MON)」 ④ · ⑫ · ⑬ —
+#   규칙 · 주체 · 이름을 바꾸면 그 줄과 tests/validate.sh MON_* 상수를 먼저 고친다(검사 17이 렌더를 정확 일치로 본다).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: k8s-monitoring-alloy
+rules:
+  - apiGroups: ["", "discovery.k8s.io"]
+    resources: ["endpoints", "endpointslices", "pods", "services", "namespaces", "nodes"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["nodes/metrics"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: k8s-monitoring-alloy
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: k8s-monitoring-alloy
+subjects:
+  - kind: ServiceAccount
+    name: k8s-monitoring-alloy-metrics
+    namespace: monitoring
+  - kind: ServiceAccount
+    name: k8s-monitoring-alloy-logs
+    namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: k8s-monitoring-alloy-credentials
+  namespace: monitoring
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["grafana-cloud-credentials"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: k8s-monitoring-alloy-credentials
+  namespace: monitoring
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: k8s-monitoring-alloy-credentials
+subjects:
+  - kind: ServiceAccount
+    name: k8s-monitoring-alloy-metrics
+    namespace: monitoring
+  - kind: ServiceAccount
+    name: k8s-monitoring-alloy-logs
+    namespace: monitoring

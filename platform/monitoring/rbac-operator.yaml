@@ -1,0 +1,59 @@
+# platform/monitoring/rbac-operator.yaml — alloy-operator RBAC — 정적 매니페스트 2장(Role · RoleBinding · ns monitoring) (T098 보정 2026-12-15 — 리뷰 r1 A-6)
+#
+# 왜 정적인가: alloy-operator 0.6.3 차트의 RBAC(values `alloy-operator.rbac.create: true` — 기본)는 `ownNamespaceOnly: true` + `createClusterRoles: false`로
+#   ns 범위로 좁혀도 Role 셋(alloy-manager · objects · leader-election)이고, 그 objects Role은 `rbac.authorization.k8s.io` 네 리소스에 `bind` · `escalate`를,
+#   `networking.k8s.io`(ingresses · networkpolicies) · `autoscaling` · `policy` 쓰기를 준다(차트 templates/rbac/alloy-objects.yaml:1-43). 우리 두 `Alloy` CR은
+#   `spec.rbac.create: false` · `configMap.create: false`이고 HPA · PDB · Ingress · NetworkPolicy · ServiceMonitor를 켜지 않으므로 operator(helm-operator)가 CR마다
+#   설치하는 내장 alloy 차트(1.11.1 — 내장 values = 하위 차트 alloy-values.yaml과 같다 · crds 키만 다름)의 렌더는 정확히 ServiceAccount · Service · StatefulSet
+#   (alloy-metrics) / DaemonSet(alloy-logs) 셋이다(2026-12-15 `helm template` 실측 — 하위 차트 alloy-operator/alloy-values.yaml:24-32 configMap ·
+#   :129-131 rbac · :191-193 serviceAccount · :278-280 podDisruptionBudget · :289-292 · :322-324 · :367-369 autoscaling · :417-418 networkPolicy ·
+#   :430-434 service · :445-446 serviceMonitor · :469-471 ingress · :506 extraObjects — CR spec에 없는 키는 이 기본값이다). 그래서 values
+#   `alloy-operator.rbac.create: false`로 차트 RBAC 6장을 끄고 필요한 것만 여기서 선언한다:
+#   - `collectors.grafana.com` `alloys` · `alloys/status` · `alloys/finalizers` — 차트 alloy-manager 규칙 그대로(templates/rbac/alloy-manager.yaml:1-16 · CR 조정 ·
+#     상태 · helm-operator finalizer)
+#   - `""` `secrets` · `serviceaccounts` · `services` · `apps` `daemonsets` · `statefulsets` — 내장 차트 렌더 셋 + helm 릴리스 저장소(Secret 드라이버 — 릴리스마다
+#     `sh.helm.release.v1.*` Secret을 만들고 고친다). 차트 objects 규칙(alloy-objects.yaml:3-9)에서 configmaps · deployments를 뺐다(configMap.create false ·
+#     controller.type = statefulset · daemonset — 검사 17 ⑫가 CR spec을 고정한다)
+#   - `coordination.k8s.io` `leases` · `""` `events` {create, patch} — 리더 선출(`--leader-elect` — 차트 templates/deployment.yaml:48-50 · controller-runtime 기본
+#     잠금 = Lease) · CR 이벤트(차트 leader-election.yaml:10-40에서 configmaps를 뺐다)
+#   없는 것: `rbac.authorization.k8s.io`(bind · escalate 포함) · `networking.k8s.io` · `autoscaling` · `policy` · configmaps · deployments · ClusterRole.
+#   VD-T098-c(보정): 라이브에서 operator 로그 forbidden 0을 확인한다 — forbidden이 나오면 그 리소스 · 동사만 계약(검사 17 MON ④ 줄)을 먼저 고친 뒤 더한다.
+#   `rbac.authorization.k8s.io` · `bind` · `escalate`가 필요해 보이면 더하지 않고 멈춰 사용자에게 묻는다(DJ-3).
+#
+# 계약: 모노레포 specs/003-platform-foundation/contracts/gitops-repo.md §validate.yml 4 「(T098) platform/monitoring 렌더(검사 17 MON)」 ④ · ⑫ · ⑬ —
+#   규칙 · 주체 · 이름을 바꾸면 그 줄과 tests/validate.sh MON_RBAC_RULES · MON_BINDINGS · MON_OBJECTS를 먼저 고친다(검사 17이 렌더를 정확 일치로 본다).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: k8s-monitoring-alloy-operator
+  namespace: monitoring
+rules:
+  - apiGroups: ["collectors.grafana.com"]
+    resources: ["alloys", "alloys/status", "alloys/finalizers"]
+    verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+  - apiGroups: [""]
+    resources: ["secrets", "serviceaccounts", "services"]
+    verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["daemonsets", "statefulsets"]
+    verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: k8s-monitoring-alloy-operator
+  namespace: monitoring
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: k8s-monitoring-alloy-operator
+subjects:
+  - kind: ServiceAccount
+    name: k8s-monitoring-alloy-operator
+    namespace: monitoring

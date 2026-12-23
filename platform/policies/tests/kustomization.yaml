@@ -4,7 +4,7 @@
 # `clusters/oci-k3s/apps/platform-tests.yaml`(T059 · project tests · sync-wave는 계약 §sync-wave 표 `policies/tests` 행)이 읽는다.
 # 이름 ↔ 경로 예외 · 재실행 모델은 README.md §Application `platform-tests` · §재실행 모델에 있다.
 #
-# 그래서 이 kustomization의 렌더 결과는 `platform-policies`(정책 123객체)에 섞이지 않는다 —
+# 그래서 이 kustomization의 렌더 결과는 `platform-policies`(정책 127객체)에 섞이지 않는다 —
 # 정책 렌더 검산과 이 디렉터리의 검산은 서로 독립이다.
 #
 # `namespace: jt-dev` 트랜스포머를 두는 이유: 여기 객체는 전부 네임스페이스 객체이고 목적지가 하나뿐이다

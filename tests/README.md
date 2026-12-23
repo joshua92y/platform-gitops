@@ -12,7 +12,7 @@ required check `validate`가 부르는 검사 본체와 그 자기검사(무엇�
 | 2 | 경로 lint — `bash tests/validate.base.sh --only-author`(검사 6만) | PR만 | **main의 스크립트** — 러너가 가져온 `origin/main`의 끝에 있는 `tests/validate.sh`를 `git show`로 꺼낸 사본(`pull_request.base.sha`가 아니다 — PR이 말하는 base는 확인에만 쓴다: base ref가 `main`이 아니거나 base 커밋이 main의 이력 위에 없으면 실패). diff 기준도 `origin/main`의 끝이다. PR 쪽 코드가 한 줄도 돌기 전에, 러너에 원래 있는 git · bash · coreutils만으로 돈다 |
 | 2b | 자기검사 대상 판정 | PR · push | 워크플로 파일 안의 인라인 스크립트(git · bash만 · PR 쪽 코드를 실행하기 전). main push는 항상 돌리고, PR은 `origin/main`의 끝과 head의 merge-base ↔ head에서 `tests/` 또는 `.github/` 아래가 바뀐 경우에만 돌린다(출력 `selftest=run|skip` — 숫자로 읽히지 않는 낱말이다. 식에서 없는 출력은 0으로 읽히므로 `0`·`1`을 쓰면 출력이 없을 때 자기검사가 조용히 꺼진다). 판정에 실패하면(merge-base를 못 구함 · 둘 이상) 돌리는 쪽으로 넘어진다 |
 | 3 | 도구 설치 — kustomize v5.8.1 · yq v4.53.6 · gitleaks 8.30.1 · kubeconform v0.8.0 · helm v4.3.0(linux arm64) | PR · push | 워크플로 파일 안의 인라인 스크립트(저장소의 스크립트를 부르지 않는다). 받은 파일마다 sha256 대조, 설치 뒤 버전 대조 — 어긋나면 실패 |
-| 4 | 전체 검사 — `bash tests/validate.sh`(검사 0–15) | PR · push | PR 쪽 스크립트. PR 이벤트에서는 `PR_AUTHOR`·`PR_AUTHOR_ID`·`PR_SENDER`·`PR_SENDER_ID`·`VALIDATE_HEAD_SHA`를 넘기고, 기준 커밋 `VALIDATE_BASE_SHA`는 본문이 `origin/main`의 끝에서 정한다(스텝 2와 같은 기준 — 검사 6이 한 번 더 돈다 · 무해). push에서는 작성자와 발신자가 모두 비어 검사 6은 대상 없음이다 — push 이벤트에도 `sender`는 있지만 넘기지 않는다(작성자 없이 발신자만 가면 검사 6이 입력이 어긋났다고 보고 FAIL한다) |
+| 4 | 전체 검사 — `bash tests/validate.sh`(검사 0–17) | PR · push | PR 쪽 스크립트. PR 이벤트에서는 `PR_AUTHOR`·`PR_AUTHOR_ID`·`PR_SENDER`·`PR_SENDER_ID`·`VALIDATE_HEAD_SHA`를 넘기고, 기준 커밋 `VALIDATE_BASE_SHA`는 본문이 `origin/main`의 끝에서 정한다(스텝 2와 같은 기준 — 검사 6이 한 번 더 돈다 · 무해). push에서는 작성자와 발신자가 모두 비어 검사 6은 대상 없음이다 — push 이벤트에도 `sender`는 있지만 넘기지 않는다(작성자 없이 발신자만 가면 검사 6이 입력이 어긋났다고 보고 FAIL한다) |
 | 5 | 자기검사 — `bash tests/validate.tests.sh` | **main push는 항상 · PR은 2b가 고른 경우만** | PR 쪽 스크립트. 러너가 넣는 `CI=true`로 부분 실행을 거부하고 도구 누락(helm 포함)을 실패로 본다. 4 **뒤에** 둔다 — 자기검사가 픽스처 아래 `charts/`에 풀어 둔 차트를 4의 검사 8(gitleaks 파일 스캔)이 훑지 않게. (T075 보정 2026-11-18) 케이스가 약 300개로 늘어 job `validate`의 `timeout-minutes`를 15에서 30으로 올렸다(GP-1 리뷰 G1A-6 — 첫 CI에서 시간 초과로 한 바퀴를 버리지 않게 · 실측이 쌓이면 다시 줄인다) |
 | 6 | gitleaks 액션 — 커밋 히스토리 스캔 | PR · push | 액션(SHA 고정 — 액션이 자기 gitleaks를 받아 쓴다) |
 
@@ -125,8 +125,8 @@ yq · `sha256sum`(없으면 `shasum`)과 기본 셸 도구뿐). CI(`validate.yml
 
 ## 규칙
 
-- `validate.sh`는 `--root` 트리와 명시적으로 넘긴 diff 파일을 검사한다. 저장소 밖에는 kubeconform 스키마 캐시, 검사 1의 CRD 파생 스키마, 15.0 · 16.0의 차트 대조용 임시 파일을 둔다. CRD 파생 스키마는 실행이 끝날 때, `index.yaml`과 tgz는 대조가 끝날 때 지운다. kustomize의 `--enable-helm`은 `<kustomization>/charts/`에 차트를 풀며 이 캐시는 `.gitignore` 대상이다. 검사에는 클러스터 자격이나 비밀 값이 필요하지 않다.
-- 검사를 추가·변경하면: 부정 픽스처 1개 + `validate.tests.sh` 단언 + `fixtures/positive/` 통과를 함께 갱신한다. **예외(T075)**: 검사 3.9 · 7.1 · 7.5 · 11.6 · 11.7 · 13.7 · 14.x(와 검사 1 「네트워크 없는 렌더」의 심 케이스)의 부정 사례는 커밋하는 픽스처 디렉터리 대신 `validate.tests.sh`가 `tests/.tmp/<케이스>`에 만든다(positive의 앱 부분 사본 · 빈 트리 + 변이 하나 — 결함이 변이 한두 줄이라 디렉터리 100개를 커밋하지 않는다). 케이스 이름 = 설계 D9 표의 부정 픽스처 이름 · 리뷰 재현 이름이고, 단언 규칙(고유 `+[FAIL]` · `-[PASS] <코드>` · 다른 새 코드의 `-[FAIL]` — `AP_ALL`)은 위와 같다. (T080) 검사 15.0의 받기 판정(URL · 응답 갈래)도 픽스처 디렉터리 대신 함수 하네스(`ak-tgz-*` — `tests/.tmp/ak-tgz/<케이스>`의 시나리오 파일 + 가짜 `curl`)로 본다.
+- `validate.sh`는 `--root` 트리와 명시적으로 넘긴 diff 파일을 검사한다. 저장소 밖에는 kubeconform 스키마 캐시, 검사 1의 CRD 파생 스키마, 15.0 · 16.0 · 17.0의 차트 대조용 임시 파일을 둔다. CRD 파생 스키마는 실행이 끝날 때, `index.yaml`과 tgz는 대조가 끝날 때 지운다. kustomize의 `--enable-helm`은 `<kustomization>/charts/`에 차트를 풀며 이 캐시는 `.gitignore` 대상이다. 검사에는 클러스터 자격이나 비밀 값이 필요하지 않다.
+- 검사를 추가·변경하면: 부정 픽스처 1개 + `validate.tests.sh` 단언 + `fixtures/positive/` 통과를 함께 갱신한다. **예외(T075)**: 검사 3.9 · 7.1 · 7.5 · 11.6 · 11.7 · 13.7 · 14.x(와 검사 1 「네트워크 없는 렌더」의 심 케이스)의 부정 사례는 커밋하는 픽스처 디렉터리 대신 `validate.tests.sh`가 `tests/.tmp/<케이스>`에 만든다(positive의 앱 부분 사본 · 빈 트리 + 변이 하나 — 결함이 변이 한두 줄이라 디렉터리 100개를 커밋하지 않는다). 케이스 이름 = 설계 D9 표의 부정 픽스처 이름 · 리뷰 재현 이름이고, 단언 규칙(고유 `+[FAIL]` · `-[PASS] <코드>` · 다른 새 코드의 `-[FAIL]` — `AP_ALL`)은 위와 같다. (T080) 검사 15.0의 받기 판정(URL · 응답 갈래)도 픽스처 디렉터리 대신 함수 하네스(`ak-tgz-*` — `tests/.tmp/ak-tgz/<케이스>`의 시나리오 파일 + 가짜 `curl`)로 본다. (T098) 검사 17의 부정 사례도 `tests/.tmp/mon/<사례>`에 렌더 사본(`fixtures/mon-render/ok`) + 변이로 만든다(아래 「검사 17」).
 - **부분 트리 픽스처의 exit 1은 판정 근거가 아니다.** 부정 픽스처는 대개 최소 트리라 무관한 검사(5.1 POL-ns · 5.2 POL-set 등)도 FAIL해 결함이
   없어도 exit 1이다. 근거는 그 하위 검사에 **고유한** `+[FAIL] <코드> — …` 단언과, 그 그룹의 PASS 줄이 없다는 `-[PASS] <코드>` 음성 단언이다
   (검사 7.4·10의 픽스처는 모두 이 음성 단언을 건다 — 2026-09-28 검증 V-A7). 분기 하나를 지웠을 때 어떤 픽스처가 깨지는지로 단언의 고유성을 확인한다.
@@ -699,3 +699,75 @@ Service 템플릿을 고친 캐시로 렌더가 바뀌는 것을 준비 단계�
 2. kustomization의 판과 이미지 참조를 갱신한 뒤 차트 원래 Role 규칙과 JSON6902 `test`를 대조한다. 렌더가 계약의 권한·env·객체 집합 등을 바꾸면
    모노레포 계약을 먼저 고친다. D4-6에 기록한 0.4.3 렌더는 9개 객체, 10,762바이트, SHA-256 `343bd2b1…2d04`이다.
 3. 새 렌더로 두 양성 픽스처와 해당 변이를 갱신한다. 필터 없는 `bash tests/validate.tests.sh`와 저장소 루트 `bash tests/validate.sh`의 요약을 따로 확인한다.
+
+## 검사 17 MON — k8s-monitoring 렌더와 Alloy CR
+
+- 검사 17(`MON` — T098 · 계약 §validate.yml 4 「(T098 보정 2026-12-14 · 2026-12-15 리뷰 r1 · r2) platform/monitoring 렌더(검사 17 MON)」 ⓪–⑭ — 검사 번호 · 이름 · FAIL 조건의
+  정본은 그 계약 줄이다. `validate.sh`의 `MON_*` 상수가 계약 줄의 유일한 코드 사본이고, 판 올림 기록값 넷 `MON_CHART_PINS` · `MON_ALLOY_TAGS` · `MON_IMAGE_PINS`(`<차트 판>=…` ·
+  `<차트 판>/<자리>=…` — 판 올림 PR이 **같은 대입 문자열 안에 공백으로** 새 판 행을 더한다) · `MON_CR_SPECS`(r1 — 줄마다 `<차트 판>/<CR 이름>=<spec JSON>`)와 r2 Alloy 설정
+  기록(`MON_CFG_SHA` — 한 줄 대입 `<차트 판>/<ConfigMap>=<sha256>` · `MON_CFG_COMPONENTS` · `MON_CFG_RULES` · `MON_CFG_TOKEN_SRC` · `MON_CFG_FILES` · `MON_CFG_PATH_RULES` — 줄마다
+  `<ConfigMap> <행>`)만 계약 밖이다)가
+  **보는 것** — k8s-monitoring 4.x는 기본값이 최소 권한과
+  어긋나고(Alloy 전역 `secrets` 읽기 · 자동 발견 SA 토큰 · operator 전역 `secrets` 쓰기 + `bind` · `escalate` · 제거 훅 Job · node-exporter `hostPID`) 수집기 워크로드는
+  렌더가 아니라 alloy-operator가 런타임에 `Alloy` CR에서 만든다 — 그래서 **렌더**(`platform/monitoring`의 kustomize 렌더)와 CR `spec`을 계약으로 본다. 판정 재료는 검사 15의
+  노드 행 표(`ak_load` · `ak_get` …)를 그대로 쓰고, CR `spec` 하위 맵은 yq `sort_keys(..) | to_json(0)` 글자로 통째 대조하며, Alloy 설정(ConfigMap `config.alloy`)은
+  POSIX awk 스캐너(`MON_AWK_SCAN` — 문자열 · 주석 안의 괄호를 세지 않는 블록 · 속성 행)로 읽는다:
+  - 17.0 `MON-render` — fail-closed(렌더 없음 · `Alloy` CR `k8s-monitoring-alloy-metrics` · `-logs`가 이름마다 정확히 하나가 아님 · yq 추출 실패 · release-info 판을
+    못 읽음 · Alloy 설정 판독 실패 · 저장소 루트에서 디렉터리 · CR 없음) · 차트 캐시(`charts/` 아래 Git 추적 파일 · Git 작업 트리 안에서 인덱스를 못 읽음 = FAIL — 검사
+    16 ⓪과 공용 `chart_cache_ok`) · kustomization `helmCharts` `k8s-monitoring` 항목이 있으면 그 판의 tgz sha256 = `MON_CHART_PINS`(받는 꼴은 15.0과 같다 — 상한만
+    index 16 MiB · tgz 2 MiB: grafana 저장소 `index.yaml`은 2026-12-14 실측 ≈ 4.1 MB) · release-info `grafana_kubernetes_monitoring_build_info{version}` = 그 판.
+  - 17.1 `MON-image` · 17.2 `MON-dest` · 17.3 `MON-token` · 17.4 `MON-rbac` · 17.5 `MON-host` · 17.6 `MON-sc` · 17.7 `MON-place` · 17.8 `MON-port` · 17.9 `MON-hook` ·
+    17.10 `MON-crd` · 17.11 `MON-feature` · 17.12 `MON-objects` — 계약 ①–⑫ 그대로(이미지 digest = 기록값 — CR `spec.image` · `spec.configReloader.image` 포함 · Secret ·
+    ExternalSecret 0 · `remote.kubernetes.secret` = `grafana-cloud-credentials`/`monitoring` · 비지 않은 `bearer_token_file`은 kubelet 계열 셋뿐 · ClusterRole 둘 ·
+    규칙 = `MON_RBAC_RULES` · 바인딩 = `MON_BINDINGS` · `WATCH_NAMESPACE` · 호스트 자원은 node-exporter 하나 · 컨테이너 강화 · 배치 · OTLP 4317/4318 · 훅 0 · CRD 하나 +
+    삭제 보호 · 기능 다섯 · 객체 23). values 문장(② ③ ④ ⑦ ⑨ ⑪)은 kustomization에 차트 항목이 있을 때만 대조한다(렌더 사본 픽스처의 PASS 줄은 「values 대조 0」 — 저장소
+    루트에서는 차트 항목이 없으면 17.0 FAIL).
+  - (T098 보정 2026-12-15 — 리뷰 r1) 더한 판정: ⑫ CR `spec` = 판별 기록값(`MON_CR_SPECS` 글자) · 키 집합(`MON_CR_KEYS`) · 고정 값(`MON_CR_FIXED` — `configMap` ·
+    `crds` · `nameOverride`) — 그래서 extraContainers · initContainers · serviceAccount · service · envFrom · extraEnv · configMap 내용 · extraObjects가 렌더 검사를
+    비켜 가지 못한다 / ② ConfigMap data 키(`MON_CM_KEYS`) · Alloy 설정의 내보내기 · 원격 컴포넌트(`MON_CFG_SENDERS`) · 목적지 주소(`MON_CFG_URLS`) · `headers`
+    (`MON_CFG_HEADERS`) · `remote.kubernetes.secret` 참조 범위(`MON_CFG_SECREF`) / ③ 비지 않은 `bearer_token_file` · `ca_file` · SA 토큰 경로는 kubelet 계열 셋 자리뿐 ·
+    `_file` 속성 · `http_headers` · `proxy_connect_header` · 글자 `bearer_token`(라벨 · 값 — `mon-token-literal`) · `local.file` · `oauth2` 0 · 플랫폼 스크레이프 `honor_labels = true` / ④ 모든 Role · ClusterRole 규칙 = 기록
+    (KSM 열둘 · operator 다섯) · `impersonate` · `bind` · `escalate` · `nodes/proxy` · `pods/exec|attach|portforward` · `serviceaccounts/token` · `*` 0 · 파드
+    `serviceAccountName`(`MON_POD_SAS`) / ⑥ 실효 seccomp RuntimeDefault / ⑧ extraPorts 항목 키 · Service spec 정확(`MON_SVC_SPECS`) / ⑪ OTLP 지표 끔 · receiver output =
+    traces만 / ⑬ operator Role · RoleBinding · operator SA 주체. 스캐너는 줄마다 블록 머리 · 속성(여러 줄 값은 한 값으로) · 닫는 괄호 셋 가운데 하나만 받는다 —
+    한 줄 블록(`x "y" { a = 1 }` — Alloy는 받는다) · 그 밖의 줄은 판독 실패(⓪).
+  - (T098 보정 2026-12-15 — 리뷰 r2 · 계약 ⑭) 17.14 `MON-cfg` — Alloy 설정 겹 방어(리뷰 rr1 N1–N4: 금지 목록 스캐너가 정규식 밖 컴포넌트를 보지 않았다 → 허용 기록).
+    층마다 따로 판정한다: ⓐ 두 `config.alloy` sha256 = `MON_CFG_SHA`(설정 판독 실패에서도 돈다) · ⓑ 컴포넌트 자리 블록 경로 = `MON_CFG_COMPONENTS` · 이름 ∈ `MON_CFG_KINDS`
+    (`remotecfg` · `discovery.http` · `remote.http` · `import.*` · `livedebugging` 0) · ⓒ 문자열 · 주석 밖 점 옆 공백 = 판독 실패(17.0 — `remote .kubernetes…` 같은 동치 꼴) ·
+    url · endpoint 대조와 자격 참조(색인 꼴 0)는 모든 컴포넌트(17.2) · ⓓ 대상 재작성 rule(`__address__` · `__scheme__` · `__metrics_path__` · `__param_*` · `__scrape_*` ·
+    `labelmap` · 글자 그대로가 아닌 target_label · action) = `MON_CFG_RULES` · kubelet 계열 셋의 대상 출처 = `MON_CFG_TOKEN_SRC` · 속성 경로 = `MON_CFG_TOKEN_ATTRS` ·
+    `api_server` · `proxy_url` · `proxy_from_environment` · `no_proxy` 0 · ⓔ 파일 읽기 종류(`MON_CFG_FILE_KINDS_RE`)의 컴포넌트 · 속성 = `MON_CFG_FILES` · `__path__` rule =
+    `MON_CFG_PATH_RULES` · 글자 `__path`는 그 rule 밖 0 · SA 토큰 경로는 해독(`\x` · 역슬래시-u · 8진) · 이어 붙임 · 정규화 · 글롭까지(`MON_AWK_SAPATH` — mawk · gawk 출력 같음).
+    사례 `mon-n1` · `mon-n1-scheme` · `mon-n1-targets` · `mon-n1-transport` · `mon-n1-escape` · `mon-n2` · `mon-n2-nows` · `mon-n2-var` · `mon-n2-multiline` · `mon-n3` ·
+    `mon-n3-var` · `mon-n3-live` · `mon-n4` · `mon-n4-rule` · `mon-n4-var`(리뷰 rr1 변이 그대로 + 변종 — Alloy v1.18.1 `validate`가 받는 꼴로 만들었다: 색인 꼴
+    `remote.kubernetes.secret["…"]`만 Alloy가 거부하는 꼴이고 보수적으로 막는다) · `mon-cfg-legit`(정당한 keep 정규식 변경 = ⓐ만 FAIL) · `mon-cfg-legit-pinned`
+    (기록값을 고친 사본 = PASS) · `mon-cfg-sha-norow`. 변이는 `mon_cfgsub`(글자 그대로 — 옛 글자가 정확히 한 번)로 만든다. 기록을 고치는 절차 = `platform/monitoring/README.md` §9.
+  - (T098 보정 2026-12-15 — 리뷰 r3 · 계약 ② ⑭ 「r3」 · 재리뷰 rr2 R2-1 · R2-2) 17.14 ⓓ에 kubelet 계열 셋 `scheme` · `tls_config` 값(`MON_CFG_TOKEN_TLS`) ·
+    `otelcol.processor.resourcedetection` 내용 전부(`MON_CFG_RESDET` — 디텍터 `openshift` · `consul`의 `address`로 SA 토큰 · 자기 토큰 반출) · 17.2 주소 속성 이름 꼴
+    `MON_CFG_ADDR_RE`(`url` · `endpoint` · `address` · `addr` · `host` · `server` · 복수형). 사례 `mon-r3-*`는 ⓐ를 끈 사본(`MON_NOA_COPY` — `validate.mon-noa.sh`)으로 도는
+    `-noa` 짝이 있다(새 판정이 ⓐ와 따로 잡는다 · `mon-r3-legit-noa` = 고정 밖 값 변경은 ⓐ만 → noA에서 17 통과). 허용 컴포넌트 안 그 밖의 값 변경은 ⓐ만 잡는다 — PR 본문 diff ·
+    리뷰어 점검표 = `platform/monitoring/README.md` §9 step 3.
+  - ② 뒤쪽 · 17.13 `MON-scope` — **저장소의 모든 렌더**(부분 트리 포함 — 17.0의 대상 없음과 따로 돈다): 실효 target 이름이 `grafana-cloud-credentials`인
+    ExternalSecret은 `secrets/monitoring` · 배달자 `platform/secrets` 렌더에만 있고 꼴(ns · store · `Owner` · `data` 키 7 · `dataFrom` 0)이 계약 그대로다 — 저장소
+    루트에서는 배달자 렌더에 정확히 하나(그래서 이 검사는 G-PR1(ES)이 먼저 머지된 트리에서만 루트 통과한다) · `Alloy` CR · CRD · 정적 RBAC 이름 · 두 Alloy SA를 주체로 가진
+    바인딩은 `platform/monitoring` 렌더에만(r1 — operator Role · RoleBinding 이름 · operator SA 주체 포함).
+  - 대상 없음: 부분 트리(픽스처)에서 `platform/monitoring`이 없거나 그 렌더에 `Alloy` CR이 0개면 17.0–17.12는 「대상 없음」 PASS 줄에 담고 ② 뒤쪽 · 17.13만 돈다
+    (기존 픽스처는 모두 이 갈래다 — `positive`의 `platform/monitoring`은 `resources: []` · `ak-render/ak-consumer-*`의 `platform/monitoring`은 ES만).
+  - 픽스처: `fixtures/mon-render/ok/platform/monitoring/`(실제 렌더 23 문서 그대로 — 2026-12-15 r1 · sha256 `a823d794…9282` · helm 0 · 네트워크 0) ·
+    `fixtures/mon-render/es/`(② 뒤쪽 꼴 — `secrets/monitoring` ES + 배달자). 사례(`mon-*` 81 — r2 +18 · r3 +14)는 `tests/.tmp/mon/<사례>`에 그 사본 + 변이(`yq -i` · 문서 덧붙이기 · 다른
+    디렉터리 파일)로 만들고, 한 사례에 서로 다른 객체 · 주제의 변이를 여럿 넣어 변이마다 자기 FAIL 줄을 단언한다(⓪–⑬마다 하나 이상 · 음성 단언 `-[PASS] 17 MON`).
+    리뷰 r1의 변이(fo1–fo6 · mut1 · mut2)는 `mon-crspec` · `mon-cmkeys` · `mon-port2` · `mon-podsa` · `mon-rbac-r1` · `mon-exfil` · `mon-secref`로 고정했다. 저장소 루트
+    사례(`mon-root-nodir` · `mon-root-noes` · `mon-root-nohelm` · helm `mon-root-helm-ok`)는 임시 트리의 `tests/`에 `validate.sh` 사본을 둔다. helm 사례(`mon-helm-ok` ·
+    `mon-helm-values` · `mon-helm-oprbac` · `mon-ver-mismatch` · `mon-chart-pin` · `mon-chart-pin-norow` · `mon-root-helm-ok` — 실제 `platform/monitoring` 사본)는 helm과
+    **네트워크**(차트 pull · 17.0 tgz 대조 — `https://grafana.github.io/helm-charts/index.yaml` → `github.com` 릴리스 자산)가 필요하다. 기록값 사본(`validate.mon-pins*.sh` ·
+    `validate.mon-crspec.sh` · r2 `validate.mon-cfgsha*.sh`)은 `tests/.tmp`에 만든다. `platform/monitoring` 값을 바꾸면
+    `kustomize build --enable-helm platform/monitoring > tests/fixtures/mon-render/ok/platform/monitoring/render.yaml`로 렌더 사본을 다시 만들고, CR spec이 바뀌었으면
+    `MON_CR_SPECS`의 그 판 행도, Alloy 설정 글자가 바뀌었으면 `MON_CFG_SHA`(와 ⑭ 기록 행 — README §9)도 고친다.
+- 검사 17이 **보지 않는 것**: Alloy 설정의 수집 대상 · 지표 목록 · 로그 drop 규칙의 내용(`extraConfig` · `extraLogProcessingStages` — PR 리뷰와 라이브 판정 몫: 모노레포
+  T096 `observability` 하네스 · active series · 허용 목록 표는 `platform/monitoring/README.md` §2 — 플랫폼 스크레이프의 `honor_labels`만 본다 · r2 ⓐ는 글자를 고정해
+  바뀌면 드러낼 뿐 내용의 옳고 그름은 판정하지 않는다) · requests · limits 값(CPU
+  limit 500m은 preset `small`이 강제 — `platform/monitoring/README.md` §6 · CR spec 기록값이 글자로 고정할 뿐 범위 판정은 없다) · operator가 런타임에 만드는 StatefulSet ·
+  DaemonSet · Service · SA의 실제 꼴(CR `spec`까지만 — 내장 alloy 차트 렌더는 판 올림 때 사람이 본다 · 라이브 대조는 모노레포 하네스) · 함수(`string.join` · `string.format` ·
+  `sys.env`)로 만든 SA 토큰 경로 글자(r2 ⓔ는 이스케이프 · 이어 붙임 · 글롭까지 — 파일을 읽는 자리는 ⓔ · ③ 기록 정확 일치로 막는다) · 클러스터에 직접 만든 객체(VAP 백스톱은
+  T111/T116 후보) · 이미지 서명. 17.0의 tgz 대조는 index가 가리키는 tgz가
+  기록값과 같은지를 보며 서명은 보지 않는다.

