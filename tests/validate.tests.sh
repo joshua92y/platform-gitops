@@ -1526,7 +1526,12 @@ apb_ing_only_foreign_host() {
 # 14.4 APP-values
 apb_val_writes_prod_false() { ap_app "$1" && ap_cm prod AUTHENTIK_WRITES_ENABLED '"false"'; }
 apb_val_hosts_domain() { ap_app "$1" && ap_cm dev ALLOWED_HOSTS 'identity-admin.jt-dev.svc,identity-m2m-dev.joshuatech.dev,.joshuatech.dev'; }
-apb_val_exempt_extra() { ap_app "$1" && ap_cm dev JT_PLACEHOLDER_EXEMPT 'AUTHENTIK_API_TOKEN,OPENFGA_STORE_ID,OPENFGA_PRESHARED_KEY,ACCESS_AUD_M2M'; }
+apb_val_exempt_extra() { ap_app "$1" && ap_cm dev JT_PLACEHOLDER_EXEMPT 'AUTHENTIK_API_TOKEN,ACCESS_AUD_M2M'; }
+# (T082 PR-2) W′2 실값 뒤 OpenFGA 둘을 거둔 값 — 이전 값(셋)으로 되돌리면 env마다 FAIL · 두 원소는 면제 상한 안(상한은 그대로)
+apb_val_exempt_fga() {
+  ap_app "$1" && ap_cm dev JT_PLACEHOLDER_EXEMPT 'AUTHENTIK_API_TOKEN,OPENFGA_STORE_ID,OPENFGA_PRESHARED_KEY' \
+    && ap_cm prod JT_PLACEHOLDER_EXEMPT 'AUTHENTIK_API_TOKEN,OPENFGA_STORE_ID,OPENFGA_PRESHARED_KEY'
+}
 apb_val_env_same() { ap_app "$1" && ap_cm prod ACCESS_AUD_M2M '"0000000000000000000000000000000000000000000000000000000000000000"'; }
 apb_val_team_domain() { ap_app "$1" && ap_cm dev ACCESS_TEAM_DOMAIN evil.cloudflareaccess.com; }
 apb_val_kafka_bootstrap() { ap_app "$1" && ap_cm dev KAFKA_BOOTSTRAP kafka.joshuatech.dev:9093; }
@@ -1818,7 +1823,7 @@ AP_CASES='app-base-ok app-skeleton app-unknown-pod es-app-datafrom es-app-merge 
   app-ns-not-argocd env-forbidden env-proxy env-outside-ref migrate-ref-projected migrate-ref-pod env-literal-override envfrom-extra-cm
   es-template-overrides-cm env-sidecar-extra cm-missing cm-placeholder cm-aud-form cm-cn-form cm-extra-key cm-second-configmap ing-host-alias
   ing-extra-path ing-admin-in-dev ing-priority mw-extra-prefix ing-third-name ing-admin-entrypoint-web ing-only-foreign-host val-writes-prod-false
-  val-hosts-domain val-exempt-extra val-env-same val-team-domain val-kafka-bootstrap hook-presync-postdelete hook-x-helm-postdelete
+  val-hosts-domain val-exempt-extra val-exempt-fga val-env-same val-team-domain val-kafka-bootstrap hook-presync-postdelete hook-x-helm-postdelete
   hook-helm-predelete hook-tests-path img-no-entry img-foreign img-cronjob-no-deploy kind-tlsoption kind-secret svc-nodeport remote-resource-https
   remote-git-ssh overlay-extra-dir prod-patch-from-dev prod-cmgen-from-dev base-component-outside app-helmcharts prod-nested-component-from-dev
   base-nested-from-overlay argocd-path-platform argocd-placeholder-projects argocd-placeholder-patch proj-in-platform proj-prod-whitelist-extra
@@ -1961,7 +1966,13 @@ if command -v kustomize >/dev/null 2>&1; then
   ap_neg '14.4 APP-values'
   ap_case val-writes-prod-false 1 \
     "${AP_V}$AP_PROD ConfigMap/jt-prod/identity-admin-config: AUTHENTIK_WRITES_ENABLED \"false\" ≠ pod 표(prod) \"true\"" "${AP_NEG[@]}"
-  ap_case val-exempt-extra 1 "${AP_V}$AP_CMDEV: JT_PLACEHOLDER_EXEMPT 원소 'ACCESS_AUD_M2M' — 면제 상한" "${AP_NEG[@]}"
+  ap_case val-exempt-extra 1 "${AP_V}$AP_CMDEV: JT_PLACEHOLDER_EXEMPT 원소 'ACCESS_AUD_M2M' — 면제 상한" \
+    "${AP_V}$AP_CMDEV: JT_PLACEHOLDER_EXEMPT \"AUTHENTIK_API_TOKEN,ACCESS_AUD_M2M\" ≠ pod 표(dev) \"AUTHENTIK_API_TOKEN\"" "${AP_NEG[@]}"
+  #   (T082 PR-2) 이전 값(OpenFGA 둘 포함)은 dev · prod 모두 값 FAIL — 상한 FAIL은 없다(OpenFGA 둘은 상한 안 · 상한 상수 그대로)
+  ap_case val-exempt-fga 1 \
+    "${AP_V}$AP_CMDEV: JT_PLACEHOLDER_EXEMPT \"AUTHENTIK_API_TOKEN,OPENFGA_STORE_ID,OPENFGA_PRESHARED_KEY\" ≠ pod 표(dev) \"AUTHENTIK_API_TOKEN\"" \
+    "${AP_V}$AP_PROD ConfigMap/jt-prod/identity-admin-config: JT_PLACEHOLDER_EXEMPT \"AUTHENTIK_API_TOKEN,OPENFGA_STORE_ID,OPENFGA_PRESHARED_KEY\" ≠ pod 표(prod) \"AUTHENTIK_API_TOKEN\"" \
+    "-— 면제 상한 {" "${AP_NEG[@]}"
   ap_case val-env-same 1 "${AP_V}$AP_OV/{dev,prod} ConfigMap identity-admin-config: ACCESS_AUD_M2M dev = prod" "${AP_NEG[@]}"
   ap_case val-team-domain 1 \
     "${AP_V}$AP_CMDEV: ACCESS_TEAM_DOMAIN \"evil.cloudflareaccess.com\" ≠ pod 표(dev) \"joshua-tech.cloudflareaccess.com\"" "${AP_NEG[@]}"

@@ -736,6 +736,7 @@ identity-admin /sessions Prefix
 identity-admin /tenants Prefix
 '
 # 면제 상한(14.4 — ConfigMap JT_PLACEHOLDER_EXEMPT의 원소 ⊆ 이 집합 · 코드 상수): <pod> <쉼표 목록>
+#   (T082 PR-2) 아래 APP_CM_TABLE의 값은 AUTHENTIK_API_TOKEN 하나로 줄었다(OpenFGA 둘은 블록 W′2의 실값 뒤 거둠). 상한은 그대로 둔다 — 설계 t082 D4-10
 APP_EXEMPT_MAX='
 identity-admin AUTHENTIK_API_TOKEN,OPENFGA_STORE_ID,OPENFGA_PRESHARED_KEY
 '
@@ -753,7 +754,7 @@ identity-admin AUTHENTIK_AUDIENCE =identity-admin =identity-admin
 identity-admin AUTHENTIK_WRITES_ENABLED =false =true
 identity-admin ENV =dev =prod
 identity-admin FORCE_SCRIPT_NAME = =/identity-admin
-identity-admin JT_PLACEHOLDER_EXEMPT =AUTHENTIK_API_TOKEN,OPENFGA_STORE_ID,OPENFGA_PRESHARED_KEY =AUTHENTIK_API_TOKEN,OPENFGA_STORE_ID,OPENFGA_PRESHARED_KEY
+identity-admin JT_PLACEHOLDER_EXEMPT =AUTHENTIK_API_TOKEN =AUTHENTIK_API_TOKEN
 identity-admin KAFKA_BOOTSTRAP =jt-kafka-kafka-bootstrap.data.svc:9093 =jt-kafka-kafka-bootstrap.data.svc:9093
 identity-admin KAFKA_USERNAME =dev-identity-admin =identity-admin
 identity-admin OTEL_EXPORTER_OTLP_ENDPOINT = =
