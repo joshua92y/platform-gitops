@@ -12,7 +12,7 @@
 # 단계: G1 = 이 파일 + externalsecrets.yaml + configmaps-blueprints.yaml(Ingress 없음 — 공개 경로 0) → bootstrap 정리(G2 전 — README §8) →
 #   G2 = ingress.yaml(라이브 Traefik ≥ 3.7.18 판정 · 정리 끝 뒤 · README §4).
 #   검사 15 AK의 단계 표식(계약 「(T080)」 줄이 정본 · tests/validate.sh가 사본): AK_INGRESS_PHASE = g1(Ingress 0) → g2(정확히 1 — G2 PR이 바꾼다) ·
-#   AK_BOOTSTRAP_PHASE = worker-only(→ G2 전 bootstrap 정리 PR이 none). 표식은 계약 줄을 먼저 고친 뒤 바꾼다.
+#   AK_BOOTSTRAP_PHASE = none(G2 전 bootstrap 정리 — README §8 · G1 동안은 worker-only). 표식은 계약 줄을 먼저 고친 뒤 바꾼다.
 #
 # ⚠ 머지 = 배포다(automated). 머지 전에 운영자가 kv platform/authentik를 시드한다(README §0 P1 — 모노레포 블록 R · W). 시드 전에 머지하면 wave "0" ES가
 #   SecretSyncedError → 그 sync가 Failed → 같은 리비전으로는 다시 시작하지 않는다(platform/dragonfly/README.md §1 증상표 첫 행과 같은 꼴).
@@ -35,13 +35,13 @@
 #   CA 미러 pg-main-ca(→ platform/kafka-topics/) · 블루프린트 내용(→ T081 — 아래 자리표시 CM 셋과 같은 이름) · Vault 값(운영자 시드) · Redis/Dragonfly 연결(2025.10부터 불필요).
 #
 # 되돌리기(README §5): Application prune:false — revert 머지는 객체를 지우지 않는다. 공개 진입점 먼저(G2: kubectl -n identity delete ingress authentik) →
-#   Deployment 둘 → ES 셋(Secret이 GC된다) → CM 셋 · 차트 Secret · Service. DB `authentik`은 retain(platform/cnpg-databases) — 다시 설치하면 같은 secret_key를 쓴다.
+#   Deployment 둘 → ES 둘(Secret이 GC된다) → CM 셋 · 차트 Secret · Service. DB `authentik`은 retain(platform/cnpg-databases) — 다시 설치하면 같은 secret_key를 쓴다.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 # ⚠ 전역 `namespace:` 변환기 · `commonLabels`를 두지 않는다(vault · reloader · cnpg-databases 선례) — 순수 매니페스트는 각자 metadata.namespace를 적는다.
 resources:
-  - externalsecrets.yaml          # 리소스 wave "0" — ExternalSecret 3(db owner · secret_key · bootstrap) — 시드 전 머지 금지(README §0)
+  - externalsecrets.yaml          # 리소스 wave "0" — ExternalSecret 2(db owner · secret_key) — bootstrap ES는 G2 전 정리로 지웠다(README §8)
   - configmaps-blueprints.yaml    # 리소스 wave "0" — 빈 자리표시 ConfigMap 3(ak-bp-core · ak-bp-providers · ak-bp-events — T081이 같은 이름으로 채운다)
 
 helmCharts:
@@ -141,20 +141,7 @@ helmCharts:
             memory: 1Gi                       # CPU limit 없음(저장소 관례)
       worker:
         replicas: 1                           # 차트 기본과 같다 — 검사 15.12
-        automountServiceAccountToken: false
-        env:                                  # bootstrap = worker 몫(문서 · Q5 a) — G1 전용 · G2 전 정리 PR이 이 셋을 지운다(Q4′ — README §8)
-          - name: AUTHENTIK_BOOTSTRAP_EMAIL
-            value: contact@joshuatech.dev
-          - name: AUTHENTIK_BOOTSTRAP_PASSWORD
-            valueFrom:
-              secretKeyRef:
-                name: authentik-bootstrap
-                key: bootstrap_password
-          - name: AUTHENTIK_BOOTSTRAP_TOKEN
-            valueFrom:
-              secretKeyRef:
-                name: authentik-bootstrap
-                key: bootstrap_token
+        automountServiceAccountToken: false   # worker.env 없음 — bootstrap 셋은 G2 전 정리 PR이 지웠다(Q4′ — README §8 · 다시 넣지 않는다)
         containerSecurityContext:
           allowPrivilegeEscalation: false
           capabilities:
