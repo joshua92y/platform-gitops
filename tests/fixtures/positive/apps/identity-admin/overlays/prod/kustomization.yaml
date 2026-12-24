@@ -139,7 +139,7 @@ patches:
         value: identity-admin
       - op: add
         path: /data/JT_PLACEHOLDER_EXEMPT
-        value: AUTHENTIK_API_TOKEN,OPENFGA_STORE_ID,OPENFGA_PRESHARED_KEY
+        value: AUTHENTIK_API_TOKEN
   - target: { kind: Ingress, name: identity-admin }
     patch: |-
       - op: replace

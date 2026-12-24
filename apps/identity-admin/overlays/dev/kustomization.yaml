@@ -35,4 +35,4 @@ patches:
         value: "identity-admin.jt-dev.svc,identity-m2m-dev.joshuatech.dev"
       - op: add
         path: /data/JT_PLACEHOLDER_EXEMPT
-        value: "AUTHENTIK_API_TOKEN,OPENFGA_STORE_ID,OPENFGA_PRESHARED_KEY"
+        value: "AUTHENTIK_API_TOKEN"

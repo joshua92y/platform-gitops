@@ -28,7 +28,9 @@
 #   읽는 kv 10경로가 값 규칙대로 있어야 한다 — prod/db/identity_admin/app · prod/db/identity_admin/owner(`-migrate`만) · prod/kafka/identity-admin ·
 #   prod/dragonfly/identity-admin · prod/authentik/identity-admin(issuer · jwks_url = 계약 값 · api_token은 sentinel — 면제 · client_id · client_secret은
 #   판정 밖 sentinel) · prod/authentik/webhooks/identity-admin · prod/django/identity-admin · prod/sentry/identity-admin(dsn 빈 값 = Sentry 끔) ·
-#   prod/openfga/store_id · prod/openfga/preshared(둘 다 sentinel — 면제).
+#   prod/openfga/store_id · prod/openfga/preshared(T075 첫 배포 때는 둘 다 sentinel — 면제).
+#   (T082 보정 2026-12-23 — OpenFGA 두 경로는 블록 W′2(2026-12-22)가 실값으로 바꿨고 T082 PR-2부터 면제가 아니다 — 면제는 api_token 하나만 남는다.
+#   재구축 때 두 경로가 sentinel이면 게이트 2가 기동을 거부한다 · 교체 절차 = 모노레포 docs/runbooks/bootstrap.md §3 T082 L5 · 판정 = R′ post.)
 #   확인 셋 = dev 확인 통과 · O-3 prod `gate=PASS` 출력 · prod seed digest의 attestation 확인. GP-3 머지 명령은 세 확인을 받은 뒤에만 낸다.
 #
 # hook ES 운영 성질 넷(모노레포 apps/identity-admin/README.md 「단계 · sync-wave」 요약 — 복구 절차의 자리 = 런북 bootstrap.md §3 T075 「복구」):

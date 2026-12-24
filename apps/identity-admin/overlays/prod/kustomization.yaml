@@ -60,7 +60,7 @@ patches:
         value: "true"
       - op: add
         path: /data/JT_PLACEHOLDER_EXEMPT
-        value: "AUTHENTIK_API_TOKEN,OPENFGA_STORE_ID,OPENFGA_PRESHARED_KEY"
+        value: "AUTHENTIK_API_TOKEN"
   - target: {group: external-secrets.io, version: v1, kind: ExternalSecret, name: identity-admin-env}
     patch: |-
       - op: replace

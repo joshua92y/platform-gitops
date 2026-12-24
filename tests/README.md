@@ -543,7 +543,7 @@ yq · `sha256sum`(없으면 `shasum`)과 기본 셸 도구뿐). CI(`validate.yml
     overlay-clusterkind,file-name-mismatch,file-two-docs,ns-not-argocd}` · 14.1 `env-{forbidden,proxy,outside-ref,literal-override,sidecar-extra}` · `migrate-ref-
     {projected,pod}` · `envfrom-extra-cm` · `es-template-overrides-cm` · 14.2 `cm-{missing,placeholder,aud-form,cn-form,extra-key,second-configmap}` · 14.3 `ing-
     {host-alias,extra-path,admin-in-dev,priority,third-name,admin-entrypoint-web,only-foreign-host}` · `mw-extra-prefix` · 14.4 `val-{writes-prod-false,hosts-domain,
-    exempt-extra,env-same,team-domain,kafka-bootstrap}` · 14.5 `hook-{presync-postdelete,x-helm-postdelete,helm-predelete,tests-path}` · 14.6 `img-{no-entry,foreign,
+    exempt-extra,exempt-fga,env-same,team-domain,kafka-bootstrap}`(`exempt-fga` = T082 PR-2 — 이전 면제 값 셋은 dev · prod 값 FAIL · 상한 FAIL 0) · 14.5 `hook-{presync-postdelete,x-helm-postdelete,helm-predelete,tests-path}` · 14.6 `img-{no-entry,foreign,
     cronjob-no-deploy}` · 14.7 `kind-{tlsoption,secret}` · `svc-nodeport` · 14.8 `remote-{resource-https,git-ssh}` · `overlay-extra-dir` · `prod-{patch,cmgen}-from-dev` ·
     `base-component-outside` · `app-helmcharts` · `prod-nested-component-from-dev` · `base-nested-from-overlay` · 7.1 · 7.5 · 13.7 `argocd-path-platform` ·
     `argocd-placeholder-{projects,patch}` · `proj-in-platform` · `proj-prod-{whitelist-extra,dest-two,blacklist-short}`. (T075 보정 2026-11-18 — GP-1 리뷰) 11.7
