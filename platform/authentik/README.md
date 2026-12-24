@@ -2,28 +2,29 @@
 
 Authentik 2026.11.0을 ns `identity`에 둔다. 차트 `authentik` 2026.11.0(`helmCharts` — 저장소 `https://charts.goauthentik.io`)이 **`Deployment` 2**(`authentik-server` · `authentik-worker` — replica 1 · 노드
 `role=platform`) · 차트 **`Secret` `authentik`**(비밀 아닌 설정 17키) · **`Service` `authentik-server`**(ClusterIP · `http` 9000 → 9000 · `https` 443 → 9443)를 만들고, 이 디렉터리의 순수 매니페스트가
-**`ExternalSecret` 3**(store `vault-platform`)과 빈 자리표시 **`ConfigMap` 3**(블루프린트 — T081이 같은 이름으로 채운다)을 더한다. 합계 **G1 10장** — bootstrap 정리(§8 — 정리 PR이 ES
-`authentik-bootstrap`을 지운다) 뒤 9장, G2(§4)는 그 위에 Ingress `authentik`을 더해 10장이다.
+**`ExternalSecret` 2**(store `vault-platform`)과 빈 자리표시 **`ConfigMap` 3**(블루프린트 — T081이 같은 이름으로 채운다)을 더한다. 합계 **9장**(bootstrap 정리 뒤 — G1 동안은 ES
+`authentik-bootstrap`까지 10장이었고, 정리 PR(PR-D)이 그 ES와 worker env 셋을 지웠다 — §8). G2(§4)는 그 위에 Ingress `authentik`을 더해 10장이다.
 Argo CD Application **`platform-authentik` 하나**가 이 디렉터리를 적용한다(계약 `gitops-repo.md` §sync-wave 단일 표의 `authentik` 행). 값 · 꼴의 정본은 모노레포
 `specs/003-platform-foundation/design/t080-design.md`(D4 · D5 · C-1–C-31)와 계약 `gitops-repo.md` §validate.yml 4 「(T080) `platform/authentik` 렌더」 줄(검사 15 AK)이다.
 
 | 파일 | 내용 |
 |---|---|
 | `kustomization.yaml` | `resources` 2(ES · CM) + `helmCharts` authentik 2026.11.0(`releaseName: authentik` · ns `identity` · `includeCRDs: false` · values는 모두 `valuesInline`). 차트 함정 · 만들지 않는 것 · 되돌리기 요약은 머리 주석 |
-| `externalsecrets.yaml` | ExternalSecret 3(리소스 wave `"0"`): `authentik-db-owner` ← `platform/db/authentik/owner` `password` · `authentik-secret-key` ← `platform/authentik` `secret_key` · `authentik-bootstrap` ← `platform/authentik` `bootstrap_password` · `bootstrap_token` — template 없음 · Owner · Periodic 5m. `authentik-bootstrap`은 G1 전용이다(G2 전 정리 PR이 지운다 — §8) |
+| `externalsecrets.yaml` | ExternalSecret 2(리소스 wave `"0"`): `authentik-db-owner` ← `platform/db/authentik/owner` `password` · `authentik-secret-key` ← `platform/authentik` `secret_key` — template 없음 · Owner · Periodic 5m. G1 전용이던 `authentik-bootstrap`(← `platform/authentik` `bootstrap_password` · `bootstrap_token`)은 G2 전 정리 PR이 지웠다(§8 — 클러스터에 남은 ES는 운영자가 LX4에서 지운다) |
 | `configmaps-blueprints.yaml` | ConfigMap 3(리소스 wave `"0"`): `ak-bp-core` · `ak-bp-providers` · `ak-bp-events` — `data` 없음(블루프린트 적용 0) · worker가 `/blueprints/mounted/cm-<이름>`으로 마운트한다(optional 없음) |
 
-> **머지 → 자동 sync → wave "0"(ES 3 SecretSynced · CM 3 · 차트 Secret · Service) → wave "1"(Deployment 2 — 마지막 wave) → 첫 기동(migrate · bootstrap) → Ready.**
+> **머지 → 자동 sync → wave "0"(ES 2 SecretSynced · CM 3 · 차트 Secret · Service) → wave "1"(Deployment 2 — 마지막 wave) → 기동(migrate) → Ready.**
+> G1 첫 배포는 ES 3 · 첫 기동 bootstrap이었다. 정리 뒤의 이 트리에는 bootstrap env가 없다 — 빈 DB에 새로 배포하면 OOBE가 열린다(§5 「빈 DB 갈래」 · 다시 설치는 §5 「bootstrap 정리는 되돌리지 않는다」).
 > 머지 **전** §0의 선행 조건을 전부 확인한다 — 특히 **P1(kv `platform/authentik` 시드)**: 시드 전에 머지하면 wave "0"의 ES가 `SecretSyncedError`로 그 sync가 Failed가 되고, 같은 리비전으로는
 > 다시 시작하지 않는다(`platform/dragonfly/README.md` §1 증상표 첫 행과 같은 꼴). **머지 = 배포다**(automated).
 > G1에는 Ingress가 없다 — 공개 경로 0. `auth.joshuatech.dev` 공개는 bootstrap 정리(§8) 뒤의 G2(PR-B · §4)다.
 
-- **이 저장소에 비밀은 없다.** 매니페스트에는 kv **경로 · 키 이름**과 Secret **이름**만 있다. `secret_key` · bootstrap 두 값 · DB 비밀번호는 kv에만 있고(운영자 블록 시드), ESO가 만드는 Secret 3장에서
+- **이 저장소에 비밀은 없다.** 매니페스트에는 kv **경로 · 키 이름**과 Secret **이름**만 있다. `secret_key` · DB 비밀번호는 kv에만 있고(운영자 블록 시드 — bootstrap 두 값은 G1 동안만 있었다 · §8), ESO가 만드는 Secret 2장에서
   env `secretKeyRef`로만 들어간다. 차트 Secret `authentik`에는 비밀 아닌 설정만 실린다(`authentik.secret_key` · `authentik.postgresql.password`를 두지 않는다 — 비운 값은 차트 Secret에서 빠진다 · 검사 15.4).
 - **전역 `namespace:` 변환기 · `commonLabels`가 없다.** 순수 매니페스트는 각자 `metadata.namespace: identity`를 적는다(vault · reloader · cnpg-databases 선례).
 - 로컬 재현(리뷰어용 — 차트 내려받기에 네트워크가 필요하다):
   ```bash
-  kustomize build --enable-helm platform/authentik   # 문서 10(ConfigMap 3 · Deployment 2 · ExternalSecret 3 · Secret 1 · Service 1)
+  kustomize build --enable-helm platform/authentik   # 문서 9(ConfigMap 3 · Deployment 2 · ExternalSecret 2 · Secret 1 · Service 1)
   bash tests/validate.sh                             # FAIL 0 · 검사 15 AK 그룹 PASS 한 줄
   ```
 - **sync-wave 숫자는 여기 적지 않는다.** 정본은 계약 `gitops-repo.md` §sync-wave **단일 표**, 코드 사본은 `tests/validate.sh`의 `WAVE_TABLE` 하나뿐이다.
@@ -46,7 +47,7 @@ Argo CD Application **`platform-authentik` 하나**가 이 디렉터리를 적�
 
 ## 1. 첫 배포 순서 · 증상표
 
-순서: wave `"0"`(ES 3 · CM 3 · 차트 Secret `authentik` · Service `authentik-server`) → wave `"1"`(Deployment `authentik-server` · `authentik-worker`). ES가 SecretSynced(Healthy)여야 wave `"1"`이
+순서: wave `"0"`(ES 2(G1 첫 배포는 3) · CM 3 · 차트 Secret `authentik` · Service `authentik-server`) → wave `"1"`(Deployment `authentik-server` · `authentik-worker`). ES가 SecretSynced(Healthy)여야 wave `"1"`이
 적용된다 — 두 Deployment의 리소스 wave `"1"`은 values `global.deploymentAnnotations`에서 온다(차트 Secret · Service · CM은 wave 표시 없음 또는 `"0"`).
 
 첫 배포(G1):
@@ -160,7 +161,7 @@ G2 = `ingress.yaml`(Ingress `authentik` · 엔트리포인트 `websecure` · 경
   `availableReplicas` · 실행 파드의 판) · G1 점검 통과(OOBE 닫힘 · 보존 90일 · DB TLS verify-full · K8s 통합 꺼짐) · **bootstrap 정리 끝**(§8 — 정리 PR 머지 · ES `authentik-bootstrap` ·
   Secret 부재 · bootstrap 토큰 거부 · akadmin 새 비밀번호 · kv 두 키 부재 — LX 끝 줄이 모두 PASS) · 커밋 ②′의 단계 표식 `g2`(계약 「(T080)」 줄 → `tests/validate.sh`
   `AK_INGRESS_PHASE='g2'` — 계약 먼저). **정리 전에는 PR-B를 머지하지 않는다.**
-- PR-B 트리는 정리 PR 머지 뒤의 main에서 만든다 — 단계 `g2 · none` · 객체 10(G1 10 − ES `authentik-bootstrap` + Ingress `authentik`).
+- PR-B 트리는 정리 PR 머지 뒤의 main에서 만든다 — 단계 `g2 · none`(`AK_BOOTSTRAP_PHASE='none'`은 정리 PR이 이미 바꿨다 — PR-B는 `AK_INGRESS_PHASE`만) · 객체 10(지금 9 + Ingress `authentik`).
 - 공개 뒤 확인: `/` 302 · `/setup` HEAD 503 · `/if/admin/` 엣지 302(Access 앱 `auth-admin`).
 - 엣지 생존 판정 문구 변경(W-14 — `platform/traefik/README.md`와 같은 날).
 
@@ -188,9 +189,10 @@ Application `platform-authentik`은 `automated: {prune: false, selfHeal: true}`�
    않는다(그 단계의 entrypoint 전체를 소유하게 되고 import가 먼저 든다).
 
 - **G2만**: 위 「공개 경로 닫기」 1–4.
-- **전체**: (G2 뒤라면 「공개 경로 닫기」 1 · 2 먼저) → 전체 revert 머지 **뒤에**(git에 남은 채 지우면 selfHeal이 되살린다) Ingress(있으면) → Deployment 둘 → ES 셋(정리 뒤에는 둘 —
-  Secret이 GC된다) → CM 셋 · 차트 Secret · Service → 「공개 경로 닫기」 4(Ingress가 없어진 뒤). PVC 없음.
-- **bootstrap 정리는 되돌리지 않는다.** 다시 설치할 때 bootstrap이 필요하면 계약 「(T080)」 줄을 `worker-only`로 먼저 고치고 새 값으로 시드한다(블록 W는 `absent`일 때만 쓴다 — 정리 뒤 kv는
+- **전체**: (G2 뒤라면 「공개 경로 닫기」 1 · 2 먼저) → 전체 revert 머지 **뒤에**(git에 남은 채 지우면 selfHeal이 되살린다) Ingress(있으면) → Deployment 둘 → ES 둘(Secret이 GC된다 —
+  LX4 전이면 클러스터에 남은 `authentik-bootstrap`까지 · §8) → CM 셋 · 차트 Secret · Service → 「공개 경로 닫기」 4(Ingress가 없어진 뒤). PVC 없음.
+- **bootstrap 정리는 되돌리지 않는다.** 다시 설치할 때 bootstrap이 필요하면 계약 「(T080)」 줄을 `worker-only`로 먼저 고치고 새 값으로 시드한 뒤 정리 PR의 역(worker env 셋 · ES
+  `authentik-bootstrap` · `AK_BOOTSTRAP_PHASE='worker-only'`)을 머지한다 — kustomization 주석 「다시 넣지 않는다」의 유일한 예외다(블록 W는 `absent`일 때만 쓴다 — 정리 뒤 kv는
   `secret_key`만이라 W가 멈춘다 · 사람 판단).
 - DB `authentik`은 retain(`platform/cnpg-databases`) — **지우지 않는다**(지우면 모든 `sub`가 바뀐다 — TenantMembership 고아 · ADR 0007:30). 다시 설치하면 같은 `secret_key`를 쓴다.
 - **빈 DB 갈래**: DB `authentik`를 비우거나 새로 만들거나 정리 · bootstrap 이전 시점으로 되돌리는 모든 갈래는 **먼저 공개 경로를 닫는다**(「공개 경로 닫기」 1 · 2 — DB 일을 하기 전에 ·
@@ -251,9 +253,24 @@ Renovate는 사실상 수동(ruleset-branches) — GHSA를 사람이 본다.
 
 ## 8. 받아들인 위험 · 정리
 
-**정리 상태**: 아직(G1 — bootstrap 두 값이 살아 있다). 정리 PR이 이 줄을 「정리됨 <날짜>」 · LX 끝 줄 차례 · 복원 주의 조건부 기한(정리일 + ≈ 90일)으로 바꾼다.
+**정리 상태**: 진행 중(git 쪽만 끝 — 정리 PR(PR-D — worker env 셋 · ES `authentik-bootstrap` 제거 · 단계 표식 `none`)) → 「정리됨 <날짜>」. `<날짜>`는 라이브 정리의 끝 줄이
+아래 차례대로 모두 PASS한 날(LX11)이고, 운영자 · 컨트롤러가 다음 gitops PR(G2 = PR-B — §4)에서 이 줄을 「정리됨 YYYY-MM-DD」로 바꾸고 기한을 채운다 — 그 전까지 정리는 진행 중이다(G2 금지 — §4).
 
-- **Q4(bootstrap)는 G1 전용이다** — 만료 없는 superuser API 토큰 · akadmin 평문 비밀번호(`authentik-bootstrap`). 사본 범위 = 설계 §5-1 R-1(`externalsecrets.yaml` 머리 주석에 요약).
+- **LX 끝 줄 차례**(모두 PASS여야 「정리됨」 — 설계 합격선 10a · G2 관문 8):
+  LX3 `v1 x PASS prune-pending` →
+  LX4 `kubectl --kubeconfig <관리자 kubeconfig> -n identity get secret authentik-bootstrap -o name` = `NotFound` →
+  LX5 `v1 x PASS pruned`(`INFO revision server=<n> worker=<n>`) · `s0 post PASS` →
+  LX6 `x1 revoke PASS identifier=authentik-bootstrap-token sessions-deleted=<n> after=403(Token invalid/expired) others=<접두:수>`(앞 줄 `INFO revoked-at=<UTC ISO-8601>`) →
+  LX7 운영자 기록(`rv=DONE …` · 「Set password」 · 사생활 창 새 비밀번호 로그인 · 사생활 창 · 원래 창 로그아웃 · 값 0) →
+  LX8 psql `changed_after_revoke` = `t` · `akadmin_sessions` = `0` · `bootstrap_tokens` = `0` →
+  LX9 `r1=present(keys=bootstrap_password,bootstrap_token,secret_key, version=<n>)` · `x2=PASS kv/platform/authentik v<n+1> keys=secret_key readback=match destroyed=1-<n>`(앞 줄 `INFO put-at=<…>`) →
+  LX10 `r1=purged(keys=secret_key, version=<n+1>, destroyed=1-<n>)` →
+  LX11 `v1 x PASS purged`(LX9 끝 ≥ 6분 뒤).
+- **복원 주의 조건부 기한**: `<날짜>` + ≈ 90일 — 정리 이전 백업이 만료될 때까지(가장 긴 보존 — CNPG 베이스 백업 · WAL 30일 + 버킷 이전 판 60일 · Vault 스냅샷 30 + 60일 · K3s 번들 7 + 60 ≈ 67일 —
+  설계 §5-2 6). 그동안 아래 8(빈 DB · K3s 번들 갈래 — §5)이 선다. 빈 DB 갈래(공개 경로를 먼저 닫는다)는 기한이 없다.
+- **Q4(bootstrap)는 G1 전용이었다** — 만료 없는 superuser API 토큰 · akadmin 평문 비밀번호(`authentik-bootstrap`). 사본 범위 = 설계 §5-1 R-1(G1 동안 `externalsecrets.yaml` 머리 주석에 있던
+  요약 — 정리 PR이 그 ES와 함께 지웠다): Vault kv(판 이력) · ES가 만든 Secret(읽는 주체 — 클러스터 전 Secret 권한 컨트롤러 · argocd-server · Traefik · Reloader · 관리자 — 설계 §5-1 R-1) · worker env · DB `authentik`(토큰 평문 · 비밀번호 해시) → CNPG 베이스 백업 · WAL(≈ 90일) · 플랫폼 백업
+  버킷(K3s 번들 ≈ 67일 · Vault 스냅샷 ≈ 90일 — 둘 다 age 암호화).
   정리는 G1 점검 뒤 · G2 전이고 순서가 고정이다(설계 §5-2 · D9 LX0–LX11 · 절차 = 모노레포 런북 `docs/runbooks/bootstrap.md` §3 T080). **정리 전에는 G2를 하지 않는다**(§4).
   1. LX0 스냅샷 3종(정리 PR 머지 전 24시간 안 — 정리 PR은 helmCharts 블록을 바꾼다) → LX1 선행 조건 → LX2 정리 PR(PR-D — worker env 셋 · ES `authentik-bootstrap` 제거 · 단계 표식
      `none`) 머지 → LX3 블록 V `x` `prune-pending`.
