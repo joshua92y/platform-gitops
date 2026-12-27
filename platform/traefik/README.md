@@ -23,6 +23,13 @@ Namespace·PSA·NetworkPolicy는 `platform/policies/`, Application `platform-tra
 `bootstrap/argocd/ingress.yaml`, gitops PR #18 → main `54fdb59`)도 라이브가 됐다. 아래 §1·§3은 **T042 시점(2026-09-10)에 실행한 절차의
 기록**이며 되돌리기·재투입 때 그대로 다시 쓴다 — 단 §3 ③의 "노드 내부 curl" 판정은 승격 뒤 사정이 달라졌으므로 §9.2 D5(ii)를 따른다.
 
+> **(T080 G2 · 2026-12-27 기준)** 이 문서의 `auth.joshuatech.dev` **404** 기록(위 문단 · §1 ⓪ · §5 · §9.1)은 G2 전의 사실이고 고치지 않는다. G2 PR-B
+> (`platform/authentik/ingress.yaml`)부터 `auth.`는 Traefik 404(라우터 없음)가 아니라 **Authentik이 답한다** — `/` 302 · `/-/health/live/` 200 · 모르는 경로 = Authentik 404.
+> 그래서 다시 쓰는 판정(§3 ④ · §5 · §9.2 D5(ii) ② · ④)의 합격은 **「오리진이 만든 응답(200 · 302 · Authentik 404) · 52x 아님」**이다.
+> 302는 `Location`이 Cloudflare Access(`*.cloudflareaccess.com`)가 아닐 때만 오리진 응답이다 — 상태 줄만으로는 Access 엣지 302와 Authentik 302를 가르지 못한다(§5 표가
+> traefik. · argo.의 302를 버린 까닭). Access 앱 `auth-admin`은 `/if/admin/*`만 막으므로 루트의 302는 Authentik 것이어야 하고, `curl -sI https://auth.joshuatech.dev | grep -iE '^(HTTP|location)'`로
+> 함께 본다. Traefik 503(백엔드 Endpoints 없음)도 오리진 응답이라 443 생존은 합격이다 — Authentik 상태는 `platform/authentik/README.md` §1로 따로 본다.
+
 ---
 
 ## 1. ⚠ 머지 순서 규율 — prod `Ready=True` 확인 **뒤에만** 머지한다
@@ -37,6 +44,7 @@ curl -sI https://auth.joshuatech.dev | head -1
 #      프로토콜 표기(`HTTP/2` / `HTTP/1.1`)는 curl 빌드에 따라 다르다 — **상태 코드만 본다**
 #      (2026-09-10 워크스테이션 실측: `HTTP/1.1 526 <none>`).
 #      머지 전에 이미 404라면 어딘가 다른 경로로 인증서가 실려 있다는 뜻이므로 머지하지 말고 원인을 찾는다.
+#      (T080 G2 · 2026-12-27 기준 — 되돌리기·재투입 때 다시 쓰면 위 「404」 자리는 오리진이 만든 응답(`/` = Authentik 302)이다 · 52x가 아니면 성공 — §5)
 
 # ① Certificate가 prod로 발급 완료인가 (운영자 admin · certificates는 agent-view로도 읽힌다)
 kubectl -n kube-system get certificate wildcard-joshuatech-dev \
@@ -140,8 +148,11 @@ kubectl -n kube-system logs deploy/traefik --since=10m \
 
 # ④ ⚠ edge 검증 — 반드시 auth 루트로 한다 (§5)
 curl -sI https://auth.joshuatech.dev | head -1
-# 합격: 오리진이 만든 상태 코드(T042 시점에는 그 호스트의 Ingress가 없으므로 Traefik 404)
+# 합격: 오리진이 만든 응답(200 · 302 · Authentik 404) · 52x 아님 — T080 G2(2026-12-27 기준) 뒤 auth 루트는 Authentik이 답한다(`/` 302).
+#   (T042 시점에는 그 호스트의 Ingress가 없어 Traefik 404였다 — 기록)
+#   302면 Location도 본다: curl -sI https://auth.joshuatech.dev | grep -iE '^(HTTP|location)' — Location이 *.cloudflareaccess.com이면 Access 302라 오리진 응답이 아니다(머리 메모).
 # 불합격: 526 → 오리진 인증서 문제 확정. 다음 단계로 가지 말고 §6·§7.
+#   ⚠ Cloudflare에서 auth.를 막아 둔 동안(`platform/authentik/README.md` §5 「공개 경로 닫기」 — WAF Block)은 edge 403이라 이 판정을 쓰지 못한다.
 ```
 
 ---
@@ -187,6 +198,14 @@ sniStrict 투입(2026-09-10) 뒤에도 와일드카드 SAN이 `auth.joshuatech.d
 클라이언트 인증서를 내밀므로 이 검증은 **443 생존 판정**(§9.2 D5(ii) ②)으로 계속 쓴다. 단 여기서 보이는 것은 서버 인증서 계열(526)뿐이고,
 AOP 계열은 525 또는 520으로 나타난다(어느 쪽인지 미실측 — VD-7; 525는 §2 표의 sniStrict 매칭 실패에서도 나오므로 §9.2 D5(ii) ①·③으로 먼저 갈라낸다).
 
+**(T080 G2 · 2026-12-27 기준) 판정 문구 변경(W-14).** 위의 `404`는 `auth`에 Ingress가 없던 때(G2 전)의 기록이다. G2 PR-B(`platform/authentik/ingress.yaml` — 경로 `/`
+Prefix 하나 · 백엔드 `authentik-server` `http`)부터 `auth` 루트는 Authentik이 답한다 — `/` 302 · `/-/health/live/` 200 · 모르는 경로 = Authentik 404. Access 앱 `auth-admin`은
+여전히 `/if/admin/*`만 막으므로 루트가 오리진까지 닿는다는 위 표의 근거는 그대로이고, 바뀌는 것은 합격 코드뿐이다: **443 생존 = 오리진이 만든 응답(200 · 302 · Authentik 404) ·
+52x 아님**(526 = 서버 인증서 계열 · 525/520 = AOP 계열 유력 — 위와 같다). 302는 `Location`이 Access(`*.cloudflareaccess.com`)가 아닐 때만 오리진 응답이다 — 위 표가
+traefik. · argo.의 302를 버린 까닭이 상태 줄만으로는 Access 302를 가를 수 없다는 것이므로 `curl -sI … | grep -iE '^(HTTP|location)'`로 Location을 함께 본다. Traefik 503(백엔드 없음)도
+오리진 응답이다(443 생존은 합격 · Authentik 상태는 따로). Cloudflare에서 `auth.`를 막아 둔 동안(`platform/authentik/README.md` §5 「공개 경로 닫기」 — WAF Block ·
+edge 403)은 이 판정을 쓰지 못하고, G2를 되돌려 Ingress를 없애면(같은 README §5 「공개 경로 닫기」 3) 다시 Traefik 404가 합격이다.
+
 ---
 
 ## 6. 526 즉효 레버 — Cloudflare SSL `strict` → `full` (⚠ 존 전역)
@@ -211,8 +230,10 @@ AOP 계열은 525 또는 520으로 나타난다(어느 쪽인지 미실측 — V
 > 즉 지금의 526 뒤에도 **서비스 중인 사용자 트래픽은 없다** — 가용성 이득 0에 v1 존 전역 보안 저하만 남으므로 **당기지 않는다**.
 > 이 결론을 다시 볼 조건: 최종 사용자 요청이 이 클러스터의 Ingress에 직접 또는 간접으로 닿기 시작할 때 — 예: T080이 `platform/authentik`을 채운 뒤 사용자
 > 로그인이 `auth.joshuatech.dev`(Authentik · identity ns Ingress — 모노레포 계약 호스트 표)에 닿는 순간(브라우저 직접 · BFF 토큰 교환 간접 — 모노레포 계약
-> `bff-api.md` login · callback) · 운영 Worker의 BFF가 사용자 요청을 처리하며 `identity-m2m-prod`를 부르는 순간. 공개 로그인 호스트의 Ingress는 아직 없다
-> (`platform/authentik` 빈 뼈대 — T080).
+> `bff-api.md` login · callback) · 운영 Worker의 BFF가 사용자 요청을 처리하며 `identity-m2m-prod`를 부르는 순간. (T080 G2 · 2026-12-27 기준) 공개 로그인 호스트의
+> Ingress는 G2 PR-B의 `platform/authentik/ingress.yaml`(`auth.joshuatech.dev` — Access는 `/if/admin/*`만)이다 — 같은 `git grep` = 5파일. 앱 로그인 흐름(OIDC 공급자 ·
+> 블루프린트)은 T081 몫이라 최종 사용자 로그인 트래픽은 그 뒤에 생긴다(추론) — 이 결론은 T081에서 다시 본다. (T080 G2 정정 2026-12-27 — 이전 문구 「공개 로그인
+> 호스트의 Ingress는 아직 없다(`platform/authentik` 빈 뼈대 — T080).」)
 > Argo CD UI는 `port-forward`로 우회한다(§2).
 >
 > **T043 뒤의 판정 순서**
@@ -398,7 +419,10 @@ ssh … ubuntu@<노드 A> "echo | openssl s_client -connect 10.0.7.78:443 -serve
 
 # ② 443 생존 — edge 경유 auth 루트(§5). 보조: 공개 CT 로그(crt.sh)의 와일드카드 발급 이력.
 curl -sI https://auth.joshuatech.dev | head -1
-# 합격: 404(오리진 Traefik이 만든 코드 = 서버 인증서·AOP 둘 다 통과). 526 = 서버 인증서 계열(§7) · 525/520 = AOP 계열이 유력(§6 판정 ② — 525는 sniStrict 매칭 실패일 수도 있어 ①·③으로 먼저 갈라낸다).
+# 합격: 오리진이 만든 응답(200 · 302 · Authentik 404) · 52x 아님(= 서버 인증서·AOP 둘 다 통과) — T080 G2(2026-12-27 기준) 뒤 auth 루트는 Authentik `/` 302다
+#   (G2 전에는 오리진 Traefik 404였다 — 기록). 526 = 서버 인증서 계열(§7) · 525/520 = AOP 계열이 유력(§6 판정 ② — 525는 sniStrict 매칭 실패일 수도 있어 ①·③으로 먼저 갈라낸다).
+#   302면 Location도 본다(grep -iE '^(HTTP|location)') — *.cloudflareaccess.com이면 Access 302라 오리진 응답이 아니다 · Traefik 503(백엔드 없음)은 오리진 응답이다(머리 메모).
+#   ⚠ Cloudflare에서 auth.를 막아 둔 동안(`platform/authentik/README.md` §5 「공개 경로 닫기」 — WAF Block)은 edge 403이라 이 판정을 쓰지 못한다.
 
 # ③ TLSOption 반영 — spec + 로그 grep 6패턴(⚠ traefik.io는 운영자 admin 전용 — §8)
 kubectl -n kube-system get tlsoption default -o yaml
@@ -415,6 +439,9 @@ curl.exe -sI https://auth.joshuatech.dev/__probe-404
 kubectl -n kube-system logs deploy/traefik --since=5m | grep __probe-404 | tail -1
 # 합격: "TLSClientSubject":"CN=origin-pull.cloudflare.net,O=Cloudflare Inc.,L=San Francisco,ST=CA,C=US" · TLSVersion 1.3
 #   (traefik. 호스트는 api@internal이라 이 로그가 남지 않는다 — auth 등 8 호스트로 판정한다, §9.1)
+#   (T080 G2 · 2026-12-27 기준) G2 뒤 auth의 /__probe-404는 Traefik 404(라우터 없음)가 아니라 Authentik이 답한다(모르는 경로 = Authentik 404 — 오리진이 만든 응답).
+#   404는 액세스 로그 필터(400-599) 안이라 줄은 그대로 남고 TLSClientSubject 판정도 같다 — 그 줄의 라우터 · 서비스 필드는 Authentik Ingress 쪽이 된다
+#   (Authentik 404 · 로그 필드 꼴은 라이브 미실측 — G2 뒤 첫 사용 때 기록한다).
 
 # ⑤ AOP 음성(승격 뒤 정상) — 노드 내부 무인증서 직접 TLS는 거절돼야 한다. 판정은 http 코드가 아니라 -v의 TLS alert로 한다.
 ssh … ubuntu@<노드 A> "curl -skv --resolve traefik.joshuatech.dev:443:10.0.7.78 https://traefik.joshuatech.dev \
