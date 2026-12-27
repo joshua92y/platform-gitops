@@ -32,7 +32,6 @@ spec:
     # 차트 저장소(계약 "sourceRepos [gitops, 차트 저장소]"). 아래는 plan.md Primary Dependencies · research.md 기준의
     # **현재 알려진 값**이다. 컴포넌트를 kustomize `helmCharts` 로 인플레이트하면 Application source 는 gitops 저장소뿐이므로
     # 해당 줄은 그 컴포넌트 태스크의 PR 에서 지운다(설계 D7). 실행 사례는 아래 jetstack(T042)·hashicorp(T044)·external-secrets(T045) 문단이다.
-    - https://charts.goauthentik.io                # authentik
     - https://grafana.github.io/helm-charts        # monitoring(k8s-monitoring)
     # jetstack(cert-manager) 두 줄은 **지웠다(T042 PR-5)** — 위 D7 규칙을 처음으로 실행한 자리다.
     #   T042 는 설계 D1 = A(kustomize `helmCharts` 인플레이트)를 택했고, 그래서 `platform-cert-manager` 의 Application source 는
@@ -75,6 +74,11 @@ spec:
     #   아무것도 통제하지 않았다(이 저장소가 차트를 받는 곳도 그 ghcr.io 경로가 아니다). 컴포넌트(T082 PR-1 #67)보다 **뒤에** 지운다 — PR-1 을 관문 `skip`
     #   으로 두고 관문 경로 변경을 PR-2 의 승인 한 번에 모았다(설계 t082 C-14). 차트 출처 통제는 `tests/validate.sh` 검사 12.1 허용 목록의
     #   `openfga` · `https://openfga.github.io/helm-charts` 행이 맡는다. 확인 절차는 위와 같다.
+    # authentik 한 줄은 **지웠다(T080 PR-C)** — D7 규칙의 여덟 번째 실행. `platform-authentik` 도 kustomize `helmCharts` 인플레이트
+    #   (`platform/authentik/kustomization.yaml`, `repo: https://charts.goauthentik.io` — HTTPS helm repo 라 `oci://` 접두 없음)라
+    #   Application source 는 gitops 저장소뿐이고, 이 줄은 아무것도 통제하지 않았다. 컴포넌트(T080 PR-A #66)보다 **뒤에**, 따로 떼어 낸
+    #   작은 PR 로 지운다 — 관문 경로(`clusters/oci-k3s/projects`)의 need 승인이 첫 배포와 겹치지 않게 했다(설계 t080 C-11). 차트 출처 통제는
+    #   `tests/validate.sh` 검사 12.1 허용 목록의 `authentik` · `https://charts.goauthentik.io` 행(계약 §validate.yml 4 표)이 맡는다. 확인 절차는 위와 같다.
     # OCI 레지스트리 표기 질문(research.md 실측 메모 "OCI 차트는 repoURL 에 oci:// 없이 host/path" ↔ 설계 D7 의 `oci://` 접두사 형식)은
     #   **답 없이 닫혔다** — 두 형식을 함께 두던 쌍(jetstack · strimzi · openfga)이 모두 인플레이트로 사라져 sourceRepos 에 OCI 표기가 남지 않는다.
     #   `platform/*/kustomization.yaml` 의 `oci://` 는 kustomize `helmCharts[].repo` 규칙이지 Argo CD 의 repoURL 표기 규칙이 아니다. Application
