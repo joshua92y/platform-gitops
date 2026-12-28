@@ -9,12 +9,13 @@
 #   - data-model.md §8(kv platform/authentik = secret_key · bootstrap_password · bootstrap_token — bootstrap 둘은 G2 전 정리까지 / kv platform/db/authentik/owner)
 #   설계: 모노레포 specs/003-platform-foundation/design/t080-design.md(D4 · D5 · C-1–C-28).
 #
-# 단계: G1 = 이 파일 + externalsecrets.yaml + configmaps-blueprints.yaml(Ingress 없음 — 공개 경로 0) → bootstrap 정리(G2 전 — README §8) →
-#   G2 = ingress.yaml(라이브 Traefik ≥ 3.7.18 판정 · 정리 끝 뒤 · README §4).
-#   검사 15 AK의 단계 표식(계약 「(T080)」 줄이 정본 · tests/validate.sh가 사본): AK_INGRESS_PHASE = g1(Ingress 0) → g2(정확히 1 — G2 PR이 바꾼다) ·
+# 단계: 이 트리 = G2 — 이 파일 + externalsecrets.yaml + configmaps-blueprints.yaml + ingress.yaml(공개 진입점 auth.joshuatech.dev — 라이브 Traefik ≥ 3.7.18 판정 ·
+#   bootstrap 정리 끝 뒤 · README §4). G1 동안은 ingress.yaml 없이 셋(공개 경로 0)이었고, 그 뒤 bootstrap 정리(G2 전 — README §8)를 거쳐 G2 PR-B가 ingress.yaml을 더했다.
+#   검사 15 AK의 단계 표식(계약 「(T080)」 줄이 정본 · tests/validate.sh가 사본): AK_INGRESS_PHASE = g2(Ingress 정확히 1 — G2 PR-B · G1 동안은 g1(Ingress 0)) ·
 #   AK_BOOTSTRAP_PHASE = none(G2 전 bootstrap 정리 — README §8 · G1 동안은 worker-only). 표식은 계약 줄을 먼저 고친 뒤 바꾼다.
 #
-# ⚠ 머지 = 배포다(automated). 머지 전에 운영자가 kv platform/authentik를 시드한다(README §0 P1 — 모노레포 블록 R · W). 시드 전에 머지하면 wave "0" ES가
+# ⚠ 머지 = 배포다(automated). G1 첫 배포 · 다시 설치는 머지 전에 운영자가 kv platform/authentik를 시드한다(README §0 P1 — 모노레포 블록 R · W · G2 PR-B의 관문은
+#   README §4 — 정리 뒤 kv는 secret_key만이다). 시드 전에 머지하면 wave "0" ES가
 #   SecretSyncedError → 그 sync가 Failed → 같은 리비전으로는 다시 시작하지 않는다(platform/dragonfly/README.md §1 증상표 첫 행과 같은 꼴).
 # ⚠ 차트 함정(렌더 실측 2026-12-03 — 설계 D4-6):
 #   - 최상위 키(image · nodeSelector · env · volumes · replicas · strategy · containerSecurityContext · 프로브 셋 …)는 차트 가드가 렌더를 실패시킨다
@@ -34,8 +35,10 @@
 # 이 디렉터리가 만들지 "않는" 것: Namespace · PSA 라벨 · NetworkPolicy(→ platform/policies/) · CNPG Database · DatabaseRole · 그 비밀번호 ES(→ platform/cnpg-databases/) ·
 #   CA 미러 pg-main-ca(→ platform/kafka-topics/) · 블루프린트 내용(→ T081 — 아래 자리표시 CM 셋과 같은 이름) · Vault 값(운영자 시드) · Redis/Dragonfly 연결(2025.10부터 불필요).
 #
-# 되돌리기(README §5): Application prune:false — revert 머지는 객체를 지우지 않는다. 공개 진입점 먼저(G2: kubectl -n identity delete ingress authentik) →
-#   Deployment 둘 → ES 둘(Secret이 GC된다) → CM 셋 · 차트 Secret · Service. DB `authentik`은 retain(platform/cnpg-databases) — 다시 설치하면 같은 secret_key를 쓴다.
+# 되돌리기(README §5): Application prune:false · selfHeal — revert 머지는 객체를 지우지 않고, git에 남은 객체를 손으로 지우면 selfHeal이 곧바로 되살린다.
+#   G2 뒤에는 README §5 「공개 경로 닫기」가 먼저다(Cloudflare WAF 사용자 정의 규칙 Block → 닫힘 확인 — kubectl delete ingress부터 하지 않는다 · Ingress는 그 제거 PR
+#   머지 뒤에만 지운다) → 전체 revert 머지 뒤에 Ingress → Deployment 둘 → ES 둘(Secret이 GC된다) → CM 셋 · 차트 Secret · Service → 규칙 삭제(「공개 경로 닫기」 4).
+#   DB `authentik`은 retain(platform/cnpg-databases) — 다시 설치하면 같은 secret_key를 쓴다.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
@@ -43,6 +46,7 @@ kind: Kustomization
 resources:
   - externalsecrets.yaml          # 리소스 wave "0" — ExternalSecret 2(db owner · secret_key) — bootstrap ES는 G2 전 정리로 지웠다(README §8)
   - configmaps-blueprints.yaml    # 리소스 wave "0" — 빈 자리표시 ConfigMap 3(ak-bp-core · ak-bp-providers · ak-bp-events — T081이 같은 이름으로 채운다)
+  - ingress.yaml                  # (G2) 공개 진입점 — README §4
 
 helmCharts:
   - name: authentik
