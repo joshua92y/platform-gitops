@@ -234,6 +234,13 @@ edge 403)은 이 판정을 쓰지 못하고, G2를 되돌려 Ingress를 없애�
 > Ingress는 G2 PR-B의 `platform/authentik/ingress.yaml`(`auth.joshuatech.dev` — Access는 `/if/admin/*`만)이다 — 같은 `git grep` = 5파일. 앱 로그인 흐름(OIDC 공급자 ·
 > 블루프린트)은 T081 몫이라 최종 사용자 로그인 트래픽은 그 뒤에 생긴다(추론) — 이 결론은 T081에서 다시 본다. (T080 G2 정정 2026-12-27 — 이전 문구 「공개 로그인
 > 호스트의 Ingress는 아직 없다(`platform/authentik` 빈 뼈대 — T080).」)
+> (T081 재검토 2026-12-30 — 결론: **당기지 않는다**) 위 「다시 볼 조건」은 T081에서 처음 선다 — `auth.`에 로그인 트래픽이 생긴다(운영자 개인 계정 첫 로그인 · 소셜 연결 —
+> 모노레포 설계 `t081-design.md` L13 · tester의 검토된 블록 첫 자동 로그인 — L21). 그러나 그 트래픽은 운영자 · 시험 신원뿐이고 서비스 중인 최종 사용자 트래픽이 아니다 — 웹 BFF가
+> 최종 사용자 요청으로 `auth.`(토큰 교환)와 `identity-m2m-prod`를 부르는 운영 Worker는 T093 배포 · T094 apex 도메인 전환 뒤다(추론). 그래서 526 뒤에 막히는 쪽은 여전히
+> 운영자 · 시험뿐이고 운영자는 port-forward로 우회한다(Authentik UI — `platform/authentik/README.md` §3) — 가용성 이득 0은 그대로이고, 레버의 대가(아래 — 존 하나에 하나뿐인
+> `ssl` 값이라 v1 매출 경로의 오리진 검증까지 꺼진다 · 되돌림 자동 검출 없음)도 그대로다. 526은 오리진 서버 인증서 결함의 신호다 — 레버는 그 결함을 고치지 않고 신호만 가리므로
+> 답은 근본 복구(§7)다. 다음 조건 = 운영 Worker(T093)가 최종 사용자 요청으로 `auth.` · `identity-m2m-prod`를 부르기 시작할 때 — 그때 이 판정을 다시 하고, 결론이 「당긴다」로
+> 바뀌면 사용자에게 여쭌다.
 > Argo CD UI는 `port-forward`로 우회한다(§2).
 >
 > **T043 뒤의 판정 순서**
@@ -441,7 +448,13 @@ kubectl -n kube-system logs deploy/traefik --since=5m | grep __probe-404 | tail 
 #   (traefik. 호스트는 api@internal이라 이 로그가 남지 않는다 — auth 등 8 호스트로 판정한다, §9.1)
 #   (T080 G2 · 2026-12-27 기준) G2 뒤 auth의 /__probe-404는 Traefik 404(라우터 없음)가 아니라 Authentik이 답한다(모르는 경로 = Authentik 404 — 오리진이 만든 응답).
 #   404는 액세스 로그 필터(400-599) 안이라 줄은 그대로 남고 TLSClientSubject 판정도 같다 — 그 줄의 라우터 · 서비스 필드는 Authentik Ingress 쪽이 된다
-#   (Authentik 404 · 로그 필드 꼴은 라이브 미실측 — G2 뒤 첫 사용 때 기록한다).
+#   (T081 정정 2026-12-30 — G2 뒤 첫 기록 · 이전 문구 「(Authentik 404 · 로그 필드 꼴은 라이브 미실측 — G2 뒤 첫 사용 때 기록한다).」) G2 뒤 이 ④ 명령은 아직 돌리지 않았고
+#   가까운 실측이 둘 있다(모노레포 런북 docs/runbooks/bootstrap.md §3 T080 기록 칸 L15 · L16 · build-notes 「T080 결과」 VD-T080-a):
+#   · Authentik 404 — 2026-12-28 L15(VD-T080-a): auth.의 모르는 경로 = 404 · text/html; charset=utf-8 · 6828 B · Authentik 표지 있음 · Traefik 서명 0.
+#   · 액세스 로그 줄 — 2026-12-28 L16: 모르는 경로(블록 P 표식 /__t080-ip-<영숫자 12>) GET 404 · cf-cache-status=DYNAMIC → Traefik 액세스 로그에 그 표식 줄 정확히 1
+#     (블록 V ip — v1 ip marker-lines=1 clienthost=private cf-connecting-ip=present).
+#   그 줄의 TLSClientSubject · TLSVersion · 라우터 · 서비스 필드는 블록 V가 읽지 않아(ClientHost와 CF-Connecting-IP 헤더만) 아직 미실측이다(위 「판정도 같다」 ·
+#   「Authentik Ingress 쪽」은 추론) — 이 ④를 다음에 쓸 때 기록한다.
 
 # ⑤ AOP 음성(승격 뒤 정상) — 노드 내부 무인증서 직접 TLS는 거절돼야 한다. 판정은 http 코드가 아니라 -v의 TLS alert로 한다.
 ssh … ubuntu@<노드 A> "curl -skv --resolve traefik.joshuatech.dev:443:10.0.7.78 https://traefik.joshuatech.dev \

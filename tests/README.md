@@ -621,7 +621,14 @@ yq · `sha256sum`(없으면 `shasum`)과 기본 셸 도구뿐). CI(`validate.yml
     (기존 픽스처는 모두 이 갈래다 — `positive`의 `platform/authentik`은 ES만 · 15.11 허용 자리). 그룹 PASS 줄은 15.x FAIL이 하나도 없을 때만 찍는다.
   - 픽스처: 전용 트리 `fixtures/ak-render/<사례>/platform/authentik/`(G1 렌더의 Secret · Service · Deployment 둘 = `chart-render.yaml` + D4-2 · D4-3 그대로 + 사례별 변이
     하나 — helm 0 · 네트워크 0 · 차트 Secret 해시 어노테이션 두 곳은 저엔트로피 표식) · helm 사례 넷(`ak-helm-guard` · `ak-chart-pin` · `helm-src/authentik-allow` ·
-    `pol-port-authentik`) + 변이 사례 `ak-chart-pin-nover`(`ak-chart-pin` 트리). **모든 사례가 단계 표식을 명시한 `validate.sh` 사본**(`tests/.tmp/validate.ak-<조합>.sh`
+    `pol-port-authentik`) + 변이 사례 `ak-chart-pin-nover`(`ak-chart-pin` 트리). (T081 보정 2026-12-30) 이 픽스처들의 `externalsecrets.yaml`은 대부분 G1 꼴이다(D4-2 그대로 —
+    ES 3 · 머리 주석 「⚠ kv platform/authentik 세 키가 머지 전에 있어야 한다(README §0 P1)」). 그 주석이 없는 사례는 열이다 — ES 변이 사례 여덟(`ak-es-datafrom` ·
+    `ak-es-gjson` · `ak-es-missing` · `ak-es-noprop` · `ak-es-noprop-none` · `ak-es-orphan` · `ak-es-rr-version` · `ak-es-target-manifest`) · `ak-ns-es` · `ak-ok-none`(그중
+    `ak-es-missing` · `ak-es-noprop-none` · `ak-ok-none`은 ES 2). 정리 PR(PR-D) 뒤 실제 `platform/authentik/externalsecrets.yaml`은 ES 2 ·
+    머리 주석 「⚠ kv platform/authentik 키 secret_key가 있어야 한다(README §0 P1)」라, 픽스처의 「세 키」 주석은 실제 트리의 시드 조건이 아니다(세 키는 G1 첫 배포 · 다시 설치의
+    P1 — `platform/authentik/README.md` §0). 같은 까닭으로 `ak-ok-g2`의 `ingress.yaml` 사본 머리 주석에는 실제 파일이 고친(T081 정정 2026-12-30) 옛 Q6 · Q7 문구
+    (「측정 뒤 결정까지」 · 「SPA 경로만」)가 남는다. 픽스처 바이트는 바꾸지 않는다 — 단계는 사례마다 아래 `validate.sh` 사본의 표식이 정한다(T080 PR-D 선례 — 사례 · 기대 · 픽스처
+    변경 0). **모든 사례가 단계 표식을 명시한 `validate.sh` 사본**(`tests/.tmp/validate.ak-<조합>.sh`
     — 조합 여섯 + 변이 조합 둘)으로 돌아 실제 `validate.sh`의 표식
     (PR-B `g2` · PR-D `none`)이 사례 기대에 닿지 않는다(설계 C-9). 사례 표 · 조항 · 사본 열의 정본은 설계 D5-4(113사례)다. 설계 D5-5의 변이 검사에서 살아남은
     자리마다 사례를 더했다 — FAIL 줄을 하나씩 지운 사본에서 사례 18(`validate.tests.sh` 줄 끝 주석 「(변이)」 · 사본 조합 `bad` · `pinsnover` 포함), FAIL 줄 하나를
