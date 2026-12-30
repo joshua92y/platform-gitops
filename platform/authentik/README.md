@@ -83,7 +83,7 @@ bootstrap 정리(§8 — LX0–LX11) 중:
 | ES가 `property not found`로 `SecretSyncedError` | Vault 키를 ES보다 먼저 지웠다(순서 위반) | 멈추고 사용자 판단 |
 | LX6 뒤 블록 S0 · S1 `STOP token-unrecognized` | 정리가 bootstrap 토큰을 지웠다(**기대** — 보안 사건 아님) | S0 = L9 · LX5 · S1 = L9 · RV = L11 · LX7에서만 쓴다(§3) — LX6 뒤에는 S0 · S1을 돌리지 않는다 |
 | LX8 psql `changed_after_revoke` = `f` | LX7(비밀번호 교체)이 끝나지 않았거나 LX6보다 먼저 했다 | LX7부터 다시(`revoked-at`이 ` (client-clock)`이면 PC 시계도 본다 · 사람 판단) — Vault 정리(LX9) · G2 금지 |
-| LX8 psql `akadmin_sessions` > 0 | 로그아웃하지 않은 akadmin UI 세션이 남았다 | UI에서 로그아웃하거나(LX7의 사생활 창 · 원래 창 둘 다) 관리 인터페이스 akadmin → 「Credentials / Tokens」 → 「Sessions」(또는 사용자 목록에서 akadmin을 골라 「Revoke Sessions」)에서 그 세션을 지운다 — 그 화면에 들어간 로그인도 세션 하나를 만드니 끝에 로그아웃한 뒤 LX8 다시. 그 전까지 Vault 정리(LX9) · G2 금지 |
+| LX8 psql `akadmin_sessions` > 0 | akadmin UI 세션 행이 남았다 — 2026.11.0은 UI 로그아웃 뒤에도 세션 행을 지우지 않는다(2026-12-24 PR-D LX8 실측: LX7의 사생활 창 · 원래 창을 로그아웃한 뒤 `akadmin_sessions` = `2`) | port-forward UI에 보통 창으로 akadmin 로그인 → 관리 인터페이스 → 디렉터리 → 사용자 → akadmin → 「Sessions」 탭에서 세션을 **모두** 지운다(지금 세션은 마지막 — 그 창은 로그아웃 상태가 된다) → LX8 다시(`0` 확인 — 2026-12-24 다시 친 LX8 = `t` · `0` · `0`). 그 전까지 Vault 정리(LX9) · G2 금지. (T081 정정 2026-12-30 — 모노레포 런북 `docs/runbooks/bootstrap.md` §3 T080 LX7 행(T080 보정 2026-12-24)과 같은 뜻 · 이전 문구: 원인 칸 「로그아웃하지 않은 akadmin UI 세션이 남았다」 · 대응 칸 「UI에서 로그아웃하거나(LX7의 사생활 창 · 원래 창 둘 다) 관리 인터페이스 akadmin → 「Credentials / Tokens」 → 「Sessions」(또는 사용자 목록에서 akadmin을 골라 「Revoke Sessions」)에서 그 세션을 지운다 — 그 화면에 들어간 로그인도 세션 하나를 만드니 끝에 로그아웃한 뒤 LX8 다시. …」) |
 | LX8 psql `bootstrap_tokens` ≥ 1 | bootstrap 토큰 행이 남았다 — 블록 X의 403이 비활성 사용자 꼴이었거나 bootstrap 재적용으로 다시 생겼다 | STOP — 멈추고 사용자(보안 사건 여부는 사용자 판단 · §8 6). 그 전까지 Vault 정리(LX9) · G2 금지 |
 | LX9 뒤 블록 RV `rv=FAIL read` | Vault에 bootstrap 값이 없다(**기대**) | 정리 뒤 관리 UI는 운영자 비밀번호 관리자의 새 값으로 들어간다(§8) — RV를 쓰지 않는다 |
 
@@ -93,7 +93,7 @@ G2 뒤:
 
 | 증상 | 원인 | 대응 |
 |---|---|---|
-| `HEAD https://auth.joshuatech.dev/setup` ≠ 503 또는 `GET /`의 Location = `/setup` | Authentik이 빈 DB로 떠 OOBE(`/if/flow/initial-setup/`)가 **공개 호스트**에 열렸다 — 정리 뒤에는 bootstrap env가 없다 | **곧바로 공개 경로를 닫는다**(§5 「공개 경로 닫기」 1 · 2 — 운영자가 Cloudflare 대시보드에서 WAF 사용자 정의 규칙 `(http.host eq "auth.joshuatech.dev")` · 동작 Block → 익명 `HEAD https://auth.joshuatech.dev/setup` = 403(`cf-mitigated: challenge` 아님) 확인). `kubectl delete ingress`부터 하지 않는다 — `ingress.yaml`이 git에 있는 동안 Application의 selfHeal이 곧바로 되살린다(Ingress는 제거 PR 머지 뒤에만 지운다 — §5 「공개 경로 닫기」 3). 그 뒤 사용자 판단(보안 사건 여부 · 먼저 마친 쪽이 akadmin을 가진다 · Ingress까지 없앨지 — §5 「공개 경로 닫기」 3) |
+| `HEAD https://auth.joshuatech.dev/setup` ≠ 503 또는 `GET /`의 Location = `/setup` | Authentik이 빈 DB로 떠 OOBE(`/if/flow/initial-setup/`)가 **공개 호스트**에 열렸다 — 정리 뒤에는 bootstrap env가 없다 | **곧바로 공개 경로를 닫는다**(§5 「공개 경로 닫기」 1 · 2 — 운영자가 Cloudflare 대시보드에서 WAF 사용자 정의 규칙 `(http.host wildcard "auth.joshuatech.dev*")`(대소문자 · 끝 점 · 포트 꼴 포함) · 동작 Block → 익명 `HEAD https://auth.joshuatech.dev/setup`과 끝 점 Host 꼴 `HEAD https://auth.joshuatech.dev./setup`이 둘 다 403(`cf-mitigated: challenge` 아님) 확인 · 그 규칙은 OpenTofu 소유 entrypoint에 더하는 것이라 그 규칙이 있는 동안 모노레포 `infra/cloudflare`를 apply하지 않는다 — §5 「공개 경로 닫기」 4)(T081 정정 2026-12-30 — 이전 문구 「(§5 「공개 경로 닫기」 1 · 2 — 운영자가 Cloudflare 대시보드에서 WAF 사용자 정의 규칙 `(http.host eq "auth.joshuatech.dev")` · 동작 Block → 익명 `HEAD https://auth.joshuatech.dev/setup` = 403(`cf-mitigated: challenge` 아님) 확인)」). `kubectl delete ingress`부터 하지 않는다 — `ingress.yaml`이 git에 있는 동안 Application의 selfHeal이 곧바로 되살린다(Ingress는 제거 PR 머지 뒤에만 지운다 — §5 「공개 경로 닫기」 3). 그 뒤 사용자 판단(보안 사건 여부 · 먼저 마친 쪽이 akadmin을 가진다 · Ingress까지 없앨지 — §5 「공개 경로 닫기」 3) |
 
 ---
 
@@ -194,12 +194,23 @@ Application `platform-authentik`은 `automated: {prune: false, selfHeal: true}`�
 
 **공개 경로 닫기**(G2 뒤 · 순서 고정):
 
-1. 운영자가 Cloudflare 대시보드에서 존 `joshuatech.dev`의 WAF 사용자 정의 규칙(단계 `http_request_firewall_custom`) 하나를 만든다 — 식 `(http.host eq "auth.joshuatech.dev")` ·
-   동작 **Block**. 즉시 닫히고 OpenTofu와 가장 덜 묶인 길이다(`auth` DNS 레코드 · Access 앱 `auth-admin` · Rate Limiting 규칙은 OpenTofu 소유라 대시보드에서 바꿔도 다음 `tofu apply`가
-   되돌린다 · 새 Access 앱은 응답이 로그인 리다이렉트라 닫힘 확인이 덜 곧다 · `auth.`는 터널 호스트가 아니다). 그동안 `auth.` 전부가 닫힌다(로그인 · OIDC discovery 포함 — 의도).
+1. 운영자가 Cloudflare 대시보드에서 존 `joshuatech.dev`의 WAF 사용자 정의 규칙(단계 `http_request_firewall_custom`) 하나를 그 단계의 존 entrypoint에 **더한다** — 식
+   `(http.host wildcard "auth.joshuatech.dev*")` · 동작 **Block** · 그 entrypoint에 이미 있는 규칙(`auth_block_encoded_path_separators` — OpenTofu 소유 · 4)은 건드리지 않는다.
+   호스트 조건은 그 규칙과 같은 꼴이다 — wildcard는 대소문자를 무시하고 끝 점(`auth.joshuatech.dev.`) · 포트 꼴까지 덮는다(모노레포 계약 hna:45 · `infra/cloudflare/security.tf`).
+   끝 점 Host 요청은 엣지를 지나 Authentik에 닿는다(2026-12-28 컨트롤러 익명 GET — `/` 302 `/flows/…` · 모노레포 build-notes 「T080 결과」 〔80-22〕) — `eq` 꼴이 그 요청까지
+   막는지는 미실측이라 쓰지 않는다 · 이 단계가 Free에서 wildcard를 받는 것은 2026-12-28 L18b apply가 보였다.
+   즉시 닫히고 코드 변경이 없는 길이다(`auth` DNS 레코드 · Access 앱 `auth-admin` · Rate Limiting 규칙은 OpenTofu 소유라 대시보드에서 바꿔도 다음 `tofu apply`가
+   되돌린다 · 새 Access 앱은 응답이 로그인 리다이렉트라 닫힘 확인이 덜 곧다 · `auth.`는 터널 호스트가 아니다). 이 단계의 entrypoint도 OpenTofu 소유라 이 비상 규칙이 있는 동안은
+   모노레포 `infra/cloudflare`를 apply하지 않는다(4). 그동안 `auth.` 전부가 닫힌다(로그인 · OIDC discovery 포함 — 의도).
+   (T081 정정 2026-12-30 — 2026-12-28 L18b apply부터 이 단계의 entrypoint를 OpenTofu가 소유한다(4) · 식의 호스트 조건을 `eq`에서
+   `auth_block_encoded_path_separators`와 같은 wildcard 꼴로 바꿨다(모노레포 런북 `docs/runbooks/bootstrap.md` §3 T080 공개 OOBE 증상 행 ①과 같은 글) · 이전 문구
+   「하나를 만든다 — 식 `(http.host eq "auth.joshuatech.dev")` ·
+   동작 **Block**. 즉시 닫히고 OpenTofu와 가장 덜 묶인 길이다(`auth` DNS 레코드 · …)」)
 2. 닫힘 확인(공개 요청으로만 — 블록 V `g1`의 Setup 판정은 port-forward라 공개 쪽을 보지 못한다): 익명 `HEAD https://auth.joshuatech.dev/setup`(자격 헤더 0)이 403이고
    `cf-mitigated: challenge`가 아니다(그 값이면 챌린지라 닫힌 것이 아니다 — 동작을 Block으로) · 같은 꼴 `GET https://auth.joshuatech.dev/-/health/live/`도 403(Authentik이면 `/setup`
-   503 · 200 · health 200) · 대시보드 Security → Events에 그 규칙의 Block이 보인다. Block 응답의 헤더 꼴 · 응답 코드 · 전파 시간은 라이브 미실측이다 — 첫 사용 때 기록한다.
+   503 · 200 · health 200) · 끝 점 Host 꼴 하나(`HEAD https://auth.joshuatech.dev./setup`)도 403 — 보낸 요청의 Host에 끝 점이 남았는지 함께 본다(도구가 끝 점을 지우면
+   표준 꼴과 같은 표본이다 · 추론) · 대시보드 Security → Events에 그 규칙의 Block이 보인다. Block 응답의 헤더 꼴 · 응답 코드 · 전파 시간은 라이브 미실측이다 — 첫 사용 때
+   기록한다. (T081 보정 2026-12-30 — 끝 점 Host 표본 · 1의 호스트 조건과 짝 · 모노레포 런북 같은 행 ②)
 3. Ingress까지 없앨 때만(G2 되돌리기): 계약 「(T080)」 줄의 Ingress 단계를 `g1`로 먼저 고치고(이전 문구를 남긴다 · 오래 닫으면 hna:25 공개 경로 문장도 같은 커밋) gitops PR(PR-B의 역 —
    `tests/validate.sh`의 `AK_INGRESS_PHASE='g1'` · 머리 표 한 줄 · `ingress.yaml` 삭제 · kustomization `resources` 한 줄 삭제 · 이 README §4 · §5 · `platform/traefik/README.md` 엣지 판정
    문구(W-14 — G1 꼴 `auth` 404로))을 머지한 **뒤에** `kubectl --kubeconfig <관리자 kubeconfig> -n identity delete ingress authentik`(prune false라 머지만으로는 남고, git에 없으면
@@ -207,9 +218,17 @@ Application `platform-authentik`은 `automated: {prune: false, selfHeal: true}`�
    `waiting for pruning confirmation of …/authentik`(Ingress)에서 멈추는 것이 **기대**다 — Application `Prune=confirm`(§1 정리 표 첫 행 · PR-D LX2 실측 2026-12-24). 그 PR의
    배포 쪽 변경은 Ingress 삭제뿐이라 멈춰도 놓치는 적용이 없고, `kubectl delete`로 prune 대기 객체가 없어지면 풀린다(PR-D LX4 꼴 — 삭제 뒤 `Synced` · `Healthy`). `deletion-approved`
    주석은 쓰지 않는다(`prune: false`라 주석을 달아도 Ingress는 지워지지 않는다).
-4. 규칙은 OpenTofu 밖이다 — 모노레포 `infra/cloudflare`는 그 단계를 선언하지 않아(`security.tf`는 `http_ratelimit` · `http_request_firewall_managed`만) `tofu plan` · `apply`가 보지도
-   지우지도 않는다. 만든 · 지운 시각과 규칙 이름을 모노레포 런북 §4 T080 기록 칸에 적고, 다시 열 때(블록 V `g1` Setup 판정 503 뒤) 또는 3 뒤에 대시보드에서 지운다 — OpenTofu로 옮기지
-   않는다(그 단계의 entrypoint 전체를 소유하게 되고 import가 먼저 든다).
+4. 1의 비상 규칙은 OpenTofu가 소유한 entrypoint 안에 들어간다 — 모노레포 `infra/cloudflare/security.tf`의 `cloudflare_ruleset.waf_custom`(룰셋 `joshuatech-waf-custom` · 규칙
+   `auth_block_encoded_path_separators` — `auth.` 경로의 `%2F` · `%5C` · `%3B` · `;` = 엣지 403)이 단계 `http_request_firewall_custom`의 존 entrypoint를 통째로 소유한다(2026-12-28
+   L18b apply부터 · 모노레포 계약 `hostnames-and-access.md` 「auth-admin」 항목의 「(T080 보정 2026-12-28 ②)」 — hna:45). 그래서 비상 규칙이 있는 동안 `tofu -chdir=infra/cloudflare plan`에는
+   `cloudflare_ruleset.waf_custom` 제자리 변경(비상 규칙을 지우는 drift)이 보이고, apply하면 비상 규칙이 지워져 공개 경로가 다시 열린다 — **그동안 그 스택은 apply하지 않는다**
+   (비상 규칙을 지운 뒤, 또는 계약을 먼저 고쳐 코드로 옮긴 뒤). 만든 · 지운 시각과 규칙 이름 · 닫힘 확인 응답을 모노레포 런북 §4 T080 기록 칸에 적고, 다시 열 때(블록 V `g1`
+   Setup 판정 503 뒤) 또는 3 뒤에 대시보드에서 **비상 규칙 하나만** 지운다 — `auth_block_encoded_path_separators`(OpenTofu 소유)는 그대로 두고, 그 뒤 `infra/cloudflare` plan에
+   `waf_custom` 변경이 없어야 한다.
+   (T081 정정 2026-12-30 — 모노레포 계약 hna:45 「(T080 보정 2026-12-28 ②)」 · 런북 `docs/runbooks/bootstrap.md` §3 T080 공개 OOBE 증상 행과 같은 뜻으로 맞췄다(이 정정 전에는 그 런북 행을 따랐다 —
+   모노레포 build-notes 「T080 결과」 인계) · 이전 문구 「규칙은 OpenTofu 밖이다 — 모노레포 `infra/cloudflare`는 그 단계를 선언하지 않아(`security.tf`는 `http_ratelimit` ·
+   `http_request_firewall_managed`만) `tofu plan` · `apply`가 보지도 지우지도 않는다. … 대시보드에서 지운다 — OpenTofu로 옮기지 않는다(그 단계의 entrypoint 전체를 소유하게 되고
+   import가 먼저 든다).」)
 
 - **G2만**: 위 「공개 경로 닫기」 1–4.
 - **전체**: (G2 뒤라면 「공개 경로 닫기」 1 · 2 먼저) → 전체 revert 머지 **뒤에**(git에 남은 채 지우면 selfHeal이 되살린다) Ingress(있으면) → Deployment 둘 → ES 둘(Secret이 GC된다 —
@@ -309,6 +328,8 @@ PASS한 날(LX0–LX11 · LX11 = 2026-12-24)이다. 「진행 중」이던 이 �
      **로그인 화면이 떠야** 증명이다 — 곧바로 관리 화면이 열리면 그 창을 닫고 다른 브라우저로 확인한다) → 사생활 창 · 원래 창 로그아웃 → 클립보드 비움. 확인이 안 되면 원래 창은
      로그아웃하지 않고 그 창에서 다시 바꾼 뒤 다시 확인한다 — 그래도 안 되면 STOP(클립보드는 비우고 원래 창은 연 채 사용자에게 여쭌다 — 복구 링크는 마지막 길). 브라우저의 비밀번호
      저장 제안은 거절한다.
+     (T081 보정 2026-12-30) 2026.11.0은 이 UI 로그아웃(사생활 창 · 원래 창) 뒤에도 akadmin 세션 행이 남는다(2026-12-24 PR-D LX8 실측 `akadmin_sessions` = `2`) — 로그아웃으로
+     LX8의 세션 `0`을 기대하지 않는다. LX8이 `0`이 아니면 §1 정리 표 그 행대로 관리 화면 「Sessions」 탭에서 세션을 모두 지운 뒤 LX8을 다시 친다(모노레포 런북 LX7 행과 같은 뜻).
   6. LX8 운영자 psql(관리자 kubeconfig · 토큰 0): akadmin 비밀번호 장치의 `password_change_date` > `revoked-at`(`changed_after_revoke` = `t`) · akadmin 세션 = `0` · bootstrap 토큰 행
      (`authentik_core_token`의 이름 `authentik-bootstrap-token` — 이름 · 수만 · 토큰 값 0) = `0`(`bootstrap_tokens`) — 기대 `t` · `0` · `0`. 아니면 STOP: `f` · 세션 > 0 = §1 정리 표 ·
      `bootstrap_tokens` ≥ 1 = 토큰 행이 남았다(블록 X의 403이 비활성 사용자 꼴이었거나 bootstrap 재적용으로 다시 생겼다) — 멈추고 사용자(보안 사건 여부는 사용자 판단).
@@ -318,6 +339,15 @@ PASS한 날(LX0–LX11 · LX11 = 2026-12-24)이다. 「진행 중」이던 이 �
 
   차례를 바꾸지 않는다 — env · ES(LX2–LX5) → 토큰(LX6) → 비밀번호(LX7) → 확인(LX8) → Vault(LX9). 토큰을 env보다 먼저 지우면 env의 토큰 값으로 재적용 때 되살아나고, Vault를 ES보다
   먼저 정리하면 ES가 「property 없음」으로 멈춘다(§1 정리 표).
-- **Q6(Rate Limiting 공백)** — 자격 POST에 엣지 Rate Limiting 없음 — 측정 뒤 결정(VD-T080-ip).
-- **Q7** — G2부터 T081까지 hna:45 보상 통제 넷 가운데 서 있는 것은 Rate Limiting(`/if/flow/*` — SPA 경로만)뿐이다 · 그 사이 관리 UI는 Access(`/if/admin/*`)에, 로그인은 강한 akadmin
-  비밀번호에 기댄다.
+- **Q6(Rate Limiting 공백)** — **닫힘: 사용자 결정 2026-12-28 Q6 = A**(모노레포 build-notes 「T080 결과」): 존 Rate Limiting 규칙(Free 1개 · `ip.src` + `cf.colo.id` · 10 s에
+  60회 · block 10 s)에 Authentik 실행기 절을 더했고(L18), 같은 날 E1이 그 절을 경로 토큰 일치 `(http.request.uri.path wildcard "*flows*executor*")`로 바꿨다(호스트 조건 없음 ·
+  wildcard = 대소문자 무시 · `*`는 `/`도 넘는다 — `%2F` · `;` 꼴 실행기 경로도 센다 · L18b). 같은 L18b에서 WAF 사용자 정의 규칙 W(`auth_block_encoded_path_separators` —
+  `auth.` 경로의 `%2F` · `%5C` · `%3B` · `;` = 엣지 403 · §5 「공개 경로 닫기」 4)를 더했다. 정본 = 모노레포 `infra/cloudflare/security.tf` · 계약 hna:45. 받아들인 잔여: 규칙이
+  실행기 요청을 세는지는 구성 증거(apply 수락 · 다음 plan No changes · 식 읽기 대조)뿐이다 — 이벤트 관찰 0 · 부하 시험 없음(VD-T080-rl). Authentik은 모든 클라이언트를 사설 IP
+  하나로 보므로(VD-T080-ip — 갈래 (나) 뭉침) 클라이언트별 제한은 이 엣지 규칙(`ip.src`)뿐이다(실제 IP = T081). (T081 정정 2026-12-30 — 이전 문구 「자격 POST에 엣지 Rate
+  Limiting 없음 — 측정 뒤 결정(VD-T080-ip).」)
+- **Q7** — G2부터 T081까지 hna:45 보상 통제 넷 가운데 서 있는 것은 Rate Limiting(`/if/flow/*` · 실행기 절 — E1 wildcard `*flows*executor*`)뿐이고, 엣지 통제 W(인코딩 구분자 ·
+  `;` 차단 — Q6)가 더해졌다(`platform-admin` WebAuthn · Reputation 바인딩 · 서비스 계정 권한 한정 = T081 · T083). 그 사이 관리 UI의 실제 장벽은 Authentik 로그인(강한 akadmin
+  비밀번호)이고 Access(`/if/admin/*`)는 그 앞의 겹이다 — W 적용 전에는 `/if%2Fadmin/` · `/if/;x/admin/` 꼴이 Access 없이 관리 SPA 껍데기를 냈고(관리 데이터 `/api/v3`는 원래 공개라
+  Authentik 로그인만 지켰다) W 뒤 그 꼴은 엣지 403이다(계약 hna:45). (T081 정정 2026-12-30 — 이전 문구 「Rate Limiting(`/if/flow/*` — SPA 경로만)뿐이다 · 그 사이 관리 UI는
+  Access(`/if/admin/*`)에, 로그인은 강한 akadmin 비밀번호에 기댄다.」)
